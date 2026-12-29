@@ -1,0 +1,43 @@
+#!/bin/bash
+# Recheck a fixed integration scenario against the same version on both hosts.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+test "$#" = 2 && [[ $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+unit=$1
+id=$2
+cd "$(dirname "$0")/../.."
+case "$unit" in
+    fragment)
+        trace=FRAGMENT-TRACE
+        docs=(docs/m1-range.md)
+        modules=(proof/Range.lean proof/Fragment.lean proof/FragmentMain.lean)
+        cfiles=(include/cf_range.h src/cf_range.c tools/verification/wp/env.sh
+                verification/range/{bounded.c,bounded.sh,wp.sh,wp-goals.txt,range.acsl})
+        ;;
+    *) exit 64 ;;
+esac
+export COREFLOCK_UNIT=$unit
+out=".local/verification/$id"
+mkdir -p .local/verification
+mkdir "$out"
+v=verification/$unit
+common=("docs/m1-$unit.md" "${docs[@]}" "tests/$unit/events.txt" "tests/$unit/expected.txt")
+spec=(proof/lean-toolchain proof/lakefile.toml "${modules[@]}" "$v/lean.sh" "$v/theorems.txt")
+kernel=("${cfiles[@]}" "tests/$unit/replay.c" tests/ledger/detectors.c verification/runtime.sh
+        "$v/c.sh" "$v/reference.txt")
+shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{scenario-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
+awk -v tag="$trace" '
+    $0 == tag "-BEGIN" {starts++; active=1; next}
+    $0 == tag "-END" {ends++; active=0; next}
+    active {print}
+    END {if (active || starts != 1 || ends != 1) exit 1}
+' "$out/lean.log" > "$out/checked.trace"
+test -s "$out/checked.trace"
+diff -u "tests/$unit/expected.txt" "$out/checked.trace"
+shasum -a 256 -c "$out/inputs" > "$out/before-c"
+bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+shasum -a 256 -c "$out/inputs" > "$out/after-c"
+echo "PASS $unit Linux AMD64 $id"
