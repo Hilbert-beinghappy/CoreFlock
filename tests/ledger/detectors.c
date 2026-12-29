@@ -5,6 +5,8 @@
 #include "cf_bytes.h"
 #elif defined(TEST_CELL)
 #include "cf_cell.h"
+#elif defined(TEST_USE)
+#include "cf_use.h"
 #elif defined(TEST_LEASE)
 #include "cf_lease.h"
 #else
@@ -20,6 +22,8 @@ _Static_assert(sizeof(struct cf_span) == 15, "intentional range ABI mismatch");
 _Static_assert(sizeof(struct cf_payload) == 3, "intentional bytes ABI mismatch");
 #elif defined(BAD_ABI) && defined(TEST_CELL)
 _Static_assert(sizeof(struct cf_cell) == 23, "intentional cell ABI mismatch");
+#elif defined(BAD_ABI) && defined(TEST_USE)
+_Static_assert(sizeof(struct cf_evidence) == 31, "intentional use ABI mismatch");
 #elif defined(BAD_ABI) && defined(TEST_LEASE)
 _Static_assert(sizeof(struct cf_lease) == 23, "intentional lease ABI mismatch");
 #elif defined(BAD_ABI)

@@ -9,6 +9,7 @@ fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
+    use) unit=use; suite=use; overflow=4294967296 ;;
     cell) unit=cell; suite=bytes; overflow=4294967296 ;;
     bytes) unit=bytes; suite=bytes; overflow=4294967296 ;;
     lease) unit=lease; suite=lease; overflow=4294967296 ;;
@@ -18,7 +19,7 @@ events="tests/$suite/events.txt"
 expected="tests/$suite/expected.txt"
 sources=("src/cf_$unit.c" "tests/$suite/replay.c")
 if [[ $unit == cell ]]; then sources=(src/cf_cell.c src/cf_slot.c src/cf_bytes.c tests/cell/replay.c); fi
-if [[ $unit == bytes ]]; then sources+=(src/cf_slot.c); fi
+if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
@@ -78,6 +79,7 @@ case_no=0
 prefix="0 0 1 0"
 if [[ $unit == lease ]]; then prefix="0 0 1"; fi
 if [[ $suite == bytes ]]; then prefix="0 0 1 0 0 0"; fi
+if [[ $unit == use ]]; then prefix="2 17 3 4 0 31 5 20 0 31 17 5 4 100 1"; fi
 for bad in '' "$prefix" "$prefix $overflow" "$prefix -1" "$prefix 1 2"; do
     name="invalid-$(( ++case_no ))"
     printf '%s\n' "$bad" > "runtime/$name.in"
