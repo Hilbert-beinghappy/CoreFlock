@@ -9,6 +9,7 @@ fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
+    lease) unit=lease; suite=lease; overflow=4294967296 ;;
     *) exit 64 ;;
 esac
 events="tests/$suite/events.txt"
@@ -16,7 +17,7 @@ expected="tests/$suite/expected.txt"
 sources=("src/cf_$unit.c" "tests/$suite/replay.c")
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
-if [[ $unit == range ]]; then common+=(-DTEST_RANGE); fi
+if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
 fail() { report "FAIL $*"; exit 1; }
@@ -70,7 +71,9 @@ for cc in gcc-13 clang-18; do
 done
 
 case_no=0
-for bad in '' '0 0 1 0' "0 0 1 0 $overflow" '0 0 1 0 -1' '0 0 1 0 1 2'; do
+prefix="0 0 1 0"
+if [[ $unit == lease ]]; then prefix="0 0 1"; fi
+for bad in '' "$prefix" "$prefix $overflow" "$prefix -1" "$prefix 1 2"; do
     name="invalid-$(( ++case_no ))"
     printf '%s\n' "$bad" > "runtime/$name.in"
     capture "$name" runtime/clang-18-release < "runtime/$name.in"

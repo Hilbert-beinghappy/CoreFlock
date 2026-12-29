@@ -1,6 +1,8 @@
 /* Deliberately broken, separately compiled controls. Never link into replay. */
 #if defined(TEST_RANGE)
 #include "cf_range.h"
+#elif defined(TEST_LEASE)
+#include "cf_lease.h"
 #else
 #include "cf_slot.h"
 #endif
@@ -10,6 +12,8 @@
 
 #if defined(BAD_ABI) && defined(TEST_RANGE)
 _Static_assert(sizeof(struct cf_span) == 15, "intentional range ABI mismatch");
+#elif defined(BAD_ABI) && defined(TEST_LEASE)
+_Static_assert(sizeof(struct cf_lease) == 23, "intentional lease ABI mismatch");
 #elif defined(BAD_ABI)
 _Static_assert(sizeof(struct cf_slot) == 15, "intentional slot ABI mismatch");
 #elif defined(BAD_THREAD)
