@@ -6,7 +6,9 @@ umask 077
 test "$#" = 2 && [[ $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
 unit=$1
 id=$2
+suite=$unit
 case "$unit" in
+    cell) lib=Cell; suite=bytes; rules=CELL-RULES; trace=CELL-TRACE ;;
     bytes) lib=Bytes; rules=BYTES-RULES; trace=BYTES-TRACE ;;
     lease) lib=Lease; rules=LEASE-rules; trace=LEASE-TRACE ;;
     *) exit 64 ;;
@@ -17,13 +19,20 @@ out=".local/verification/$id"
 mkdir -p .local/verification
 mkdir "$out"
 v=verification/$unit
-common=("docs/m1-$unit.md" "tests/$unit/events.txt" "tests/$unit/expected.txt")
-spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean "proof/$lib.lean"
-      "proof/${lib}Bridge.lean" "proof/${lib}Rules.lean" "proof/${lib}Main.lean" "$v/lean.sh" "$v/theorems.txt")
+common=("docs/m1-$unit.md" "tests/$suite/events.txt" "tests/$suite/expected.txt")
+spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean
+      "proof/${lib}Bridge.lean" "proof/${lib}Rules.lean" "$v/lean.sh" "$v/theorems.txt")
 kernel=(include/cf_slot.h "include/cf_$unit.h" "src/cf_$unit.c" "tests/$unit/replay.c"
         tests/ledger/detectors.c verification/runtime.sh tools/verification/wp/env.sh
         "$v"/{c.sh,reference.txt,bounded.sh,bounded.c,wp.sh,wp-goals.txt,mutations.sh} "$v/$unit.acsl")
-if [[ $unit == bytes ]]; then kernel+=(src/cf_slot.c); fi
+if [[ $unit == cell ]]; then
+    common+=(docs/m1-slot.md docs/m1-bytes.md)
+    spec+=(proof/Bridge.lean proof/Bytes.lean proof/BytesMain.lean proof/BytesBridge.lean)
+    kernel+=(src/cf_slot.c src/cf_bytes.c include/cf_bytes.h verification/slot.acsl verification/bytes/bytes.acsl)
+else
+    spec+=("proof/$lib.lean" "proof/${lib}Main.lean")
+    if [[ $unit == bytes ]]; then kernel+=(src/cf_slot.c); fi
+fi
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{unit-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
@@ -38,7 +47,7 @@ extract() {
 extract "$rules" > "$out/checked.acsl"
 diff -u "$v/$unit.acsl" "$out/checked.acsl"
 extract "$trace" > "$out/checked.trace"
-diff -u "tests/$unit/expected.txt" "$out/checked.trace"
+diff -u "tests/$suite/expected.txt" "$out/checked.trace"
 shasum -a 256 -c "$out/inputs" > "$out/before-c"
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
 shasum -a 256 -c "$out/inputs" > "$out/after-c"
