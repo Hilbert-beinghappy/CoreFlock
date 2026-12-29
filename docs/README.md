@@ -112,3 +112,14 @@ Run `bash tools/verification/unit-ci use BATCH_ID`. Linux AMD64 batch `use-ci-03
 The [fragmentation scenario](m1-fragment.md) exercises the existing range primitives on two independently aligned RAM allocations of 67,108,864 B and 32 B. The test checks every byte against the live tags or zero after each event. The first pool has 33,554,432 B free in four gaps. Its largest gap is 8,388,608 B, giving 75% external fragmentation. One contiguous 16 MiB request fails, two 8 MiB cuts succeed, and a subsequent drain permits a full 64 MiB loan. The small pool checks alignment, duplicate return and rollback when the second cut fails.
 
 Run `bash tools/verification/scenario-ci fragment BATCH_ID`. In Linux AMD64 Docker batch `fragment-ci-01` (input manifest SHA-256 `07533a559a13a5eace2fe858dec190efdf7596a859eda0b16caecce74c15d4af`), 41 Lean theorems and both 39-step replays matched the independent reference. All four compiler configurations and four sanitizer runs with controls passed. TSan encountered 17 pre-main layout conflicts and its control encountered 15. WP and CBMC rechecked the existing range kernel with 60 proved goals, 112 bounded properties and 27 witnesses. These counts overlap the range results above. The test harness exercises two fixed scripts and makes no claim about general allocation policies, GPU memory or physical page residency.
+
+## Complete core linkage
+
+Batch `link-ci-01` compiled all six previously checked kernels together. The [ABI probe](../verification/link/c.sh) checks 10 C structures and 10 public signatures. GCC and Clang in both build modes produced AMD64 shared libraries with precisely the registered exports. An added entry failed the export check in all four builds. Clang also produced little-endian AArch64 freestanding objects in both modes, and the architecture check rejected an AMD64 object mixed into each set. These objects did not run. Native ARM64 Linux Docker testing under E02 remains open.
+
+Run the following from a reviewed working tree after checking the six kernels. Use a fresh batch name.
+
+```bash
+COREFLOCK_UNIT=link bash tools/verification/batch c BATCH_ID verification/link/c.sh \
+  src/cf_{slot,range,lease,bytes,cell,use}.c include/cf_{slot,range,lease,bytes,cell,use}.h
+```
