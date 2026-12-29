@@ -1,16 +1,18 @@
 # CoreFlock
 
-CoreFlock aims to share spare computing capacity while each machine keeps control of its own resources. The first component is a C17 state machine for fixed-size slots. It decides when a reservation can become a live allocation and when a slot may be reused.
+CoreFlock aims to share spare computing capacity while each machine keeps control of its own resources. The current C17 core handles [slot accounting](m1-slot.md), [byte ranges](m1-range.md), [lease transfers](m1-lease.md), [byte access](m1-bytes.md), [managed cells](m1-cell.md) and [last use](m1-use.md). The [integrated checks](m1-amd64.md) cover these components on Linux AMD64 in Docker. Distributed RAM, GPU execution and the cluster CLI remain pending.
 
-See the [slot protocol and trace format](m1-slot.md), [C interface](../include/cf_slot.h) and [Lean model](../proof/Ledger.lean). This component manages metadata. No network service, physical memory allocator or GPU workload ships with it.
+Each change to a core starts with a Lean specification, examples and a check of theorem dependencies. The C checks cover the source contracts, bounded properties, a comparison with the executable model and separate sanitizer runs. Local controllers must supply authenticated receipts, ordered events and exclusive access. The tests use controlled inputs for those assumptions.
 
 ## Reproduce the checks
+
+To check the [published input manifest](m1-amd64.sha256) from this revision, run `shasum -a 256 -c docs/m1-amd64.sha256` at the repository root. With the two approved Docker workers configured, run `bash tools/verification/m1-ci BATCH_ID` followed by `bash tools/verification/report BATCH_ID`. Use a fresh identifier of 1 to 38 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. A complete run checks the six modules, three scenarios and combined linkage. The report rejects incomplete runs and rechecks both the inputs and the collected logs. It summarizes local evidence and does not issue a release decision.
 
 Use a fresh, offline Linux AMD64 Docker workspace per batch. In the proof container, provide Lean 4.37.1 with Lake and Std, Bash and GNU command-line tools. Run `bash verification/lean.sh` from the repository root. The verifier builds without a prior Lake cache, checks [the theorem inventory](../verification/theorems.txt), rejects an early-release claim and compares each step with an independently prepared trace.
 
 For the C container, use GCC 13.3.0, Clang 18.1.3, compiler-rt, GNU binutils and the pinned [WP](../tools/verification/wp/README.md) and [CBMC](../tools/verification/cbmc/README.md) tools. Run `bash verification/c.sh` only after the generated rules and trace match [the ACSL reference](../verification/slot.acsl) and [the expected result](../tests/ledger/expected.txt). The C checks require a non-root user, writable batch directory and isolated temporary space.
 
-The tested sequence is `bash tools/verification/ci BATCH_ID`. Use a fresh identifier per attempt. It sends explicit inputs, checks the proof output against the C contract and compares file hashes again before and after the C build. A failed or incomplete command blocks the batch. Raw evidence stays in the controlled workspaces and local logs under `.local/verification/`.
+The slot and range subset runs with `bash tools/verification/ci BATCH_ID`. Use a fresh identifier per attempt. It sends explicit inputs, checks the proof output against the C contract and compares file hashes again before and after the C build. A failed or incomplete command blocks the batch. Raw evidence stays in the controlled workspaces and local logs under `.local/verification/`.
 
 Remote transport is site-specific. Set `COREFLOCK_REMOTE` to a trusted Bash adapter or provide `tools/build/remote` locally. It takes a role (`lean` or `c`) followed by `put` or `sh`. The first must extract the tar stream into the role's persistent workspace without overwriting files. The second must execute standard input as a Bash script in that same workspace and propagate its exit status. The operator must approve the source, enforce isolation and restrict the workspace. Never run unreviewed pull requests with access to workstations.
 
