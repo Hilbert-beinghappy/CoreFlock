@@ -12,6 +12,7 @@ case "${1:-slot}" in
     fragment) unit=range; suite=fragment; overflow=4294967296 ;;
     use) unit=use; suite=use; overflow=4294967296 ;;
     cell) unit=cell; suite=bytes; overflow=4294967296 ;;
+    lifetime) unit=cell; suite=lifetime; overflow=4294967296 ;;
     bytes) unit=bytes; suite=bytes; overflow=4294967296 ;;
     lease) unit=lease; suite=lease; overflow=4294967296 ;;
     *) exit 64 ;;
@@ -20,6 +21,7 @@ events="tests/$suite/events.txt"
 expected="tests/$suite/expected.txt"
 sources=("src/cf_$unit.c" "tests/$suite/replay.c")
 if [[ $unit == cell ]]; then sources=(src/cf_cell.c src/cf_slot.c src/cf_bytes.c tests/cell/replay.c); fi
+if [[ $suite == lifetime ]]; then sources=(src/cf_cell.c src/cf_slot.c src/cf_bytes.c src/cf_use.c tests/lifetime/replay.c); fi
 if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
@@ -79,6 +81,7 @@ done
 case_no=0
 prefix="0 0 1 0"
 if [[ $suite == fragment ]]; then prefix="8388608 0 0"; fi
+if [[ $suite == lifetime ]]; then prefix="0 0 0 1 0 0 3 2"; fi
 if [[ $unit == lease ]]; then prefix="0 0 1"; fi
 if [[ $suite == bytes ]]; then prefix="0 0 1 0 0 0"; fi
 if [[ $unit == use ]]; then prefix="2 17 3 4 0 31 5 20 0 31 17 5 4 100 1"; fi
@@ -141,3 +144,4 @@ for tool in address undefined leak thread; do
     fi
     report "E05 $tool PASS (control exit=$rc, $pattern)"
 done
+echo "COMPLETE runtime ${1:-slot}"

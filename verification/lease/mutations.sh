@@ -35,13 +35,16 @@ sha256sum "$work/trace.c" "$out/compiler" > "$out/evidence"
 
 replay() {
     local src=$1 base=$2 rows=$3 rc=0
-    local cmd=("${cc[@]}" "$src" "$work/trace.c" -o "$work/replay")
+    local binary="$work/${base##*/}.replay"
+    test ! -e "$binary"
+    local cmd=("${cc[@]}" "$src" "$work/trace.c" -o "$binary")
     printf '%q ' "${cmd[@]}" > "$base.command"
     "${cmd[@]}"
+    test -f "$binary" && test -s "$binary" && test -x "$binary" || exit 1
     head -n "$rows" "$events" > "$base.stdin"
-    timeout 10s "$work/replay" < "$base.stdin" > "$base.stdout" 2> "$base.stderr" || rc=$?
+    timeout 10s "$binary" < "$base.stdin" > "$base.stdout" 2> "$base.stderr" || rc=$?
     echo "$rc" > "$base.exit"
-    sha256sum "$src" "$work/replay" "$base".{command,stdin,stdout,stderr,exit} >> "$out/evidence"
+    sha256sum "$src" "$binary" "$base".{command,stdin,stdout,stderr,exit} >> "$out/evidence"
 }
 
 test "$(wc -l < "$events")" -eq 35
@@ -100,6 +103,7 @@ control() {
     test "$rc" = 1
     sha256sum "$base".{patch,predicted,output,reference,actual,events,diff} >> "$out/evidence"
     echo "Caught $name at $suite row $row (exit=$(cat "$base.exit"), mutant state=$wrong)"
+    echo "CONTROL $name"
 }
 
 control stale-boot pre 3 's/e\.boot != s->boot/e.boot > s->boot/' '1 8 4294967295 4 1 1 4'
@@ -116,3 +120,4 @@ control lost-reboot input 15 's/mode == s->mode && k != 9/mode == s->mode/' \
     '0 7 1 6 2 1 4' '0 7 1 6 2 1 4 0 1 0 0 0 0 4'
 sha256sum --strict -c "$out/inputs"
 sha256sum "$out/evidence"
+echo "COMPLETE mutations lease"

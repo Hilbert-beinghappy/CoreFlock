@@ -15,7 +15,7 @@ spec=(proof/Range.lean proof/RangeMain.lean proof/RangeBridge.lean proof/RangeRu
       proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean proof/Main.lean
       proof/Bridge.lean verification/lean.sh verification/theorems.txt)
 kernel=(include/cf_slot.h src/cf_slot.c tests/ledger/replay.c tests/ledger/detectors.c
-        verification/c.sh verification/runtime.sh verification/bounded.sh verification/bounded.c
+        verification/c.sh verification/runtime.sh verification/gates.sh verification/bounded.sh verification/bounded.c
         verification/wp.sh verification/wp-goals.txt verification/slot.acsl verification/reference.txt
         tools/verification/wp/env.sh verification/mutations.sh)
 layout=(include/cf_range.h src/cf_range.c tests/range/replay.c
@@ -33,9 +33,11 @@ sed -n '/^RANGE-TRACE-BEGIN$/,/^RANGE-TRACE-END$/{ /^RANGE-/!p; }' "$out/lean.lo
 diff -u tests/range/expected.txt "$out/range.trace"
 shasum -a 256 -c "$out/inputs" > "$out/before-c"
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+test "$(grep -Fxc "COMPLETE C slot" "$out/c.log")" = 1
 shasum -a 256 -c "$out/inputs" > "$out/after-c"
 echo "PASS fixed-slot Linux AMD64 $id"
 COREFLOCK_UNIT=range bash tools/verification/batch c "$id-range" "${range[@]}" "${layout[@]}" \
-    tests/ledger/detectors.c verification/runtime.sh tools/verification/wp/env.sh 2>&1 | tee "$out/range.log"
+    tests/ledger/detectors.c verification/runtime.sh verification/gates.sh tools/verification/wp/env.sh 2>&1 | tee "$out/range.log"
+test "$(grep -Fxc "COMPLETE C range" "$out/range.log")" = 1
 shasum -a 256 -c "$out/inputs" > "$out/after-range"
 echo "PASS byte ranges Linux AMD64 $id"

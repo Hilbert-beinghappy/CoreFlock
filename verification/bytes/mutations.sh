@@ -75,6 +75,7 @@ control() {
     test "$(grep -c '^+[^+]' "$patch")" = 1
     sha256sum "$patch" >> "$out/evidence"
     check "$name" "$src" "$@"
+    echo "CONTROL $name"
 }
 
 check clean "$core"
@@ -99,3 +100,4 @@ control wrong-lane 's/case 1: p->b1 =/case 1: p->b0 =/' frame.write1
 control adjacent-wipe 's/^        p->b3 = 0;$/& p[1].b0 = 0;/' bytes.right
 sha256sum --strict -c "$out/inputs"
 sha256sum "$out/evidence"
+echo "COMPLETE mutations bytes"

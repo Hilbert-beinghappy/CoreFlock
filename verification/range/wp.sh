@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 export LC_ALL=C
+source verification/gates.sh
 source tools/verification/wp/env.sh
 mkdir range-wp
 src=src/cf_range.c
@@ -49,11 +50,12 @@ sed '0,/ensures .*result == 0 ==>/s/\*out == \\old(\*out);/*out != \\old(*out);/
   "$src" > range-wp/bad-frame.c
 sed -n '/^\/\*@/,/^\*\//p' range-wp/bad-frame.c > range-wp/bad-frame.acsl
 test "$(grep -Fc '*out != \old(*out);' range-wp/bad-frame.acsl)" = 1
-if cmp -s range-wp/bad-frame.acsl "$contract"; then exit 1; fi
+rc=0
+cmp -s range-wp/bad-frame.acsl "$contract" || rc=$?
+test "$rc" = 1
 frama-c -machdep x86_64 -cpp-extra-args=-Iinclude -wp -wp-fct cf_add \
   -wp-prover qed,z3 -wp-timeout 3 range-wp/bad-frame.c > range-wp/bad-frame.log 2>&1
-grep -E 'typed_cf_add_ensures_3 : (Unknown|Failed|Timeout|Invalid)' range-wp/bad-frame.log
-awk '/Proved goals:/ {if ($6-$4 == 1) caught++} END{exit caught!=1}' range-wp/bad-frame.log
+check_bad_frame range range-wp "$contract"
 echo 'Range refusal mismatch caught by contract comparison'
 
 test -s "$goals" || { echo 'Range WP inventory not approved' >&2; exit 1; }

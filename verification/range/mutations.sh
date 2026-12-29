@@ -17,13 +17,16 @@ sha256sum "$core" include/cf_range.h "$driver" "$events" "$oracle" verification/
 
 replay() {
     local src=$1 base=$2 rows=$3 rc=0
-    local cmd=("${cc[@]}" "$src" "$driver" -o "$work/replay")
+    local binary="$work/${base##*/}.replay"
+    test ! -e "$binary"
+    local cmd=("${cc[@]}" "$src" "$driver" -o "$binary")
     printf '%q ' "${cmd[@]}" > "$base.command"
     "${cmd[@]}"
+    test -f "$binary" && test -s "$binary" && test -x "$binary" || exit 1
     head -n "$rows" "$events" > "$base.events"
-    timeout 10s "$work/replay" < "$base.events" > "$base.actual" 2> "$base.err" || rc=$?
+    timeout 10s "$binary" < "$base.events" > "$base.actual" 2> "$base.err" || rc=$?
     echo "$rc" > "$base.exit"
-    sha256sum "$src" "$work/replay" "$base".{command,events,actual,err,exit} >> "$out/evidence"
+    sha256sum "$src" "$binary" "$base".{command,events,actual,err,exit} >> "$out/evidence"
 }
 
 test "$(wc -l < "$events")" -eq 72
@@ -61,6 +64,7 @@ control() {
     test "$rc" = 1
     sha256sum "$base".{patch,predicted,reference,diff} >> "$out/evidence"
     echo "Caught $name at row $row (exit=$(cat "$base.exit"), expected mutant result=$wrong)"
+    echo "CONTROL $name"
 }
 
 control add-refusal-write 5 's/if (y > UINT64_MAX - x) return 0u;/if (y > UINT64_MAX - x) { *out = 0u; return 0u; }/' reject
@@ -72,3 +76,4 @@ control merge-overlap 57 's/l\.hi != r\.lo/l.hi < r.lo/' '1 0 8 43 44 45 46'
 control merge-gap 59 's/l\.hi != r\.lo/l.hi > r.lo/' '1 0 8 43 44 45 46'
 sha256sum --strict -c "$out/inputs"
 sha256sum "$out/evidence"
+echo "COMPLETE mutations range"
