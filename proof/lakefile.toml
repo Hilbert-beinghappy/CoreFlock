@@ -7,6 +7,9 @@ warningAsError = true
 [[lean_lib]]
 name = "Ledger"
 
+[[lean_lib]]
+name = "Bridge"
+
 [[lean_exe]]
 name = "ledger"
 root = "Main"

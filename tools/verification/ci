@@ -1,0 +1,29 @@
+#!/bin/bash
+# Only dispatch reviewed local inputs. Do not run a public fork on a workstation.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+id=$1
+cd "$(dirname "$0")/../.."
+out=".local/verification/$id"
+mkdir -p .local/verification
+mkdir "$out"
+common=(docs/m1-slot.md tests/ledger/events.txt tests/ledger/expected.txt)
+spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean proof/Main.lean
+      proof/Bridge.lean verification/lean.sh verification/theorems.txt)
+kernel=(include/cf_slot.h src/cf_slot.c tests/ledger/replay.c tests/ledger/detectors.c
+        verification/c.sh verification/runtime.sh verification/bounded.sh verification/bounded.c
+        verification/wp.sh verification/wp-goals.txt verification/slot.acsl verification/reference.txt
+        tools/verification/wp/env.sh verification/mutations.sh)
+shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
+sed -n '/^RULES-BEGIN$/,/^RULES-END$/{ /^RULES-/!p; }' "$out/lean.log" > "$out/checked.acsl"
+diff -u verification/slot.acsl "$out/checked.acsl"
+sed -n '/^TRACE-BEGIN$/,/^TRACE-END$/{ /^TRACE-/!p; }' "$out/lean.log" > "$out/checked.trace"
+diff -u tests/ledger/expected.txt "$out/checked.trace"
+shasum -a 256 -c "$out/inputs" > "$out/before-c"
+bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+shasum -a 256 -c "$out/inputs" > "$out/after-c"
+echo "PASS fixed-slot Linux AMD64 $id"

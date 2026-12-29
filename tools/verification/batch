@@ -1,0 +1,98 @@
+#!/bin/bash
+# Run from the repository root. Only named, role-appropriate inputs are sent.
+set -euo pipefail
+export LC_ALL=C COPYFILE_DISABLE=1
+umask 077
+
+reject() { echo "batch: $*" >&2; exit 64; }
+test "$#" -ge 3 || reject 'expected lean|c BATCH verification/ROLE.sh [FILE ...]'
+role=$1
+batch=$2
+shift 2
+case "$role" in lean|c) ;; *) reject 'invalid role' ;; esac
+[[ $batch =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || reject 'invalid batch name'
+root=$(cd "$(dirname "$0")/../.." && pwd -P)
+test "$(pwd -P)" = "$root" || reject 'run from the repository root'
+remote=${COREFLOCK_REMOTE:-"$root/tools/build/remote"}
+test -f "$remote" || reject 'set COREFLOCK_REMOTE to the approved transport adapter'
+stage=$(mktemp -d "${TMPDIR:-/tmp}/coreflock.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+mkdir "$stage/$batch"
+printf 'role=%s\nbatch=%s\n' "$role" "$batch" > "$stage/$batch/BATCH"
+inputs=(BATCH)
+runner="verification/$role.sh"
+for file in "$@"; do
+  [[ $file =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)+$ ]] ||
+    reject 'invalid path'
+  case "$file" in
+    proof/*|verification/*|src/*|include/*|tests/*|tools/verification/*) ;;
+    docs/m1-*.md) [[ ${file#docs/} != */* ]] || reject 'nested document' ;;
+    *) reject 'input outside permitted directories' ;;
+  esac
+  lower=$(printf '%s' "$file" | tr 'A-Z' 'a-z')
+  case "$lower" in
+    *private*|*secret*|*credential*|*id_rsa*|*id_ed25519*|*password*|*/ssh/*|*/local/*)
+      reject 'private input' ;;
+    *.sh|*.tsv|*.txt|*.json|*.jsonl|*.csv|*.md|*.in|*.out|*.events|*.trace|*.expected) ;;
+    *) case "$role:$lower" in
+         lean:*.lean|lean:proof/lean-toolchain|lean:proof/lakefile.toml) ;;
+         c:*.c|c:*.h|c:*.inc|c:*.cmake|c:*/makefile|c:*.acsl) ;;
+         *) reject 'unsupported type for this role' ;;
+       esac ;;
+  esac
+  case "$role:$lower" in
+    lean:src/*|lean:include/*|lean:verification/c.sh|c:proof/*|c:verification/lean.sh)
+      reject 'wrong role for input' ;;
+  esac
+  path=$file
+  while :; do
+    test ! -L "$path" || reject 'symlink in input path'
+    [[ $path == */* ]] || break
+    path=${path%/*}
+  done
+  test -f "$file" && test "$(find "$file" -prune -links 1 -print)" = "$file" ||
+    reject 'expected a regular file with one link'
+  dest="$stage/$batch/$file"
+  test ! -e "$dest" || reject 'duplicate input'
+  mkdir -p "${dest%/*}"
+  cat "$file" > "$dest"
+  if grep -Eiq -- '-----BEGIN .*PRIVATE KEY-----|(^|[[:space:]])(password|api_key|access_token|secret_key)[[:space:]]*[:=]' "$dest"; then
+    reject 'possible credential in input'
+  else
+    test "$?" = 1 || reject 'cannot check input'
+  fi
+  inputs+=("$file")
+done
+test -s "$stage/$batch/$runner" || reject "include a nonempty $runner"
+(
+  cd "$stage/$batch"
+  shasum -a 256 "${inputs[@]}" > SHA256SUMS
+)
+digest=$(shasum -a 256 "$stage/$batch/SHA256SUMS" | cut -d ' ' -f 1)
+[[ $digest =~ ^[a-f0-9]{64}$ ]] || reject 'invalid manifest digest'
+echo "$role $batch SHA256SUMS $digest"
+(
+  cd "$stage"
+  tar --format=ustar --uid 0 --gid 0 --uname root --gname root -cf - "$batch/SHA256SUMS" "${inputs[@]/#/$batch/}"
+) | /bin/bash "$remote" "$role" put
+
+# The child cannot consume the rest of the SSH command stream. Require both
+# a successful remote exit and a fresh final record from the outer shell.
+marker="verified $digest ${stage##*/}"
+set +e
+/bin/bash "$remote" "$role" sh <<RUN | awk -v marker="$marker" '
+  { last = $0; if (last != marker) print }
+  END { if (last != marker) { print "batch: missing completion record" > "/dev/stderr"; exit 1 } }'
+set -euo pipefail
+cd '$batch'
+printf '%s  SHA256SUMS\n' '$digest' | sha256sum -c -
+sha256sum --strict -c SHA256SUMS
+export COREFLOCK_ROLE='$role' COREFLOCK_BATCH='$batch' COREFLOCK_MANIFEST_SHA256='$digest'
+/bin/bash -euo pipefail '$runner' </dev/null
+printf '\n%s\n' '$marker'
+RUN
+results=("${PIPESTATUS[@]}")
+set -e
+test "${results[0]}" = 0 || exit "${results[0]}"
+test "${results[1]}" = 0 || exit "${results[1]}"
+echo "PASS $role $batch"

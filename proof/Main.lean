@@ -1,9 +1,10 @@
-import Ledger
+import Bridge
 open Ledger
 
 def fields (s : Slot) := [s.phase, s.gen, s.seq, s.used]
 
 def main (args : List String) : IO Unit := do
+  if args = ["--acsl"] then return ← IO.println acslRules
   let [path] := args | throw (IO.userError "expected events file")
   let mut b := initial
   let mut count := 0
