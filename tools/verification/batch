@@ -20,7 +20,11 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/$batch"
 printf 'role=%s\nbatch=%s\n' "$role" "$batch" > "$stage/$batch/BATCH"
 inputs=(BATCH)
-runner="verification/$role.sh"
+case "${COREFLOCK_UNIT:-default}" in
+  default) runner="verification/$role.sh" ;;
+  lease|range) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
+  *) reject 'unsupported verification unit' ;;
+esac
 for file in "$@"; do
   [[ $file =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)+$ ]] ||
     reject 'invalid path'
@@ -41,7 +45,7 @@ for file in "$@"; do
        esac ;;
   esac
   case "$role:$lower" in
-    lean:src/*|lean:include/*|lean:verification/c.sh|c:proof/*|c:verification/lean.sh)
+    lean:src/*|lean:include/*|lean:verification/c.sh|lean:verification/*/c.sh|c:proof/*|c:verification/lean.sh|c:verification/*/lean.sh)
       reject 'wrong role for input' ;;
   esac
   path=$file
