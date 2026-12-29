@@ -5,12 +5,18 @@ export LC_ALL=C
 ulimit -c 0
 test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
-events=tests/ledger/events.txt
-expected=tests/ledger/expected.txt
 fixture=tests/ledger/detectors.c
-sources=(src/cf_slot.c tests/ledger/replay.c)
+case "${1:-slot}" in
+    slot) unit=slot; suite=ledger; overflow=4294967296 ;;
+    range) unit=range; suite=range; overflow=18446744073709551616 ;;
+    *) exit 64 ;;
+esac
+events="tests/$suite/events.txt"
+expected="tests/$suite/expected.txt"
+sources=("src/cf_$unit.c" "tests/$suite/replay.c")
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
+if [[ $unit == range ]]; then common+=(-DTEST_RANGE); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
 fail() { report "FAIL $*"; exit 1; }
@@ -41,7 +47,7 @@ check_trace() {
 
 test -s "$events" && test -s "$expected" || fail 'empty fixture'
 test "$(wc -l < "$events")" = "$(wc -l < "$expected")" || fail 'incomplete trace'
-sha256sum "${sources[@]}" include/cf_slot.h "$fixture" "$events" "$expected" | tee runtime/inputs
+sha256sum "${sources[@]}" "include/cf_$unit.h" "$fixture" "$events" "$expected" | tee runtime/inputs
 for cc in gcc-13 clang-18; do
     "$cc" --version | tee "runtime/$cc.version"
     if [[ $cc == gcc-13 ]]; then version=$("$cc" -dumpfullversion); else version=$("$cc" -dumpversion); fi
@@ -50,7 +56,7 @@ for cc in gcc-13 clang-18; do
         *) fail "$cc version mismatch" ;;
     esac
     capture "$cc.control" "$cc" "${common[@]}" -DBAD_ABI -fsyntax-only "$fixture"
-    if (( rc == 0 )) || ! grep -Fq 'intentional slot ABI mismatch' "runtime/$cc.control.err"; then
+    if (( rc == 0 )) || ! grep -Fq "intentional $unit ABI mismatch" "runtime/$cc.control.err"; then
         fail "$cc failed to reject a wrong ABI"
     fi
     for mode in debug release; do
@@ -64,7 +70,7 @@ for cc in gcc-13 clang-18; do
 done
 
 case_no=0
-for bad in '' '0 0 1 0' '0 0 1 0 4294967296' '0 0 1 0 -1' '0 0 1 0 1 2'; do
+for bad in '' '0 0 1 0' "0 0 1 0 $overflow" '0 0 1 0 -1' '0 0 1 0 1 2'; do
     name="invalid-$(( ++case_no ))"
     printf '%s\n' "$bad" > "runtime/$name.in"
     capture "$name" runtime/clang-18-release < "runtime/$name.in"
@@ -76,8 +82,8 @@ done
 # A retry is only for a documented pre-main runtime failure. Keep every log,
 # require an actual tested run, and never alter ASLR, seccomp or test flags.
 run_detector() {
-    local name=$1 input=$2 attempt
-    for ((attempt=1; attempt<=12; ++attempt)); do
+    local name=$1 input=$2 attempt max_starts=48
+    for ((attempt=1; attempt<=max_starts; ++attempt)); do
         capture "$name" "runtime/$name" < "$input"
         if [[ $tool != thread || $rc == 0 ]] ||
            ! grep -Eq '^ThreadSanitizer: CHECK failed: tsan_platform_linux.cpp:[0-9]+ .*personality.*ADDR_NO_RANDOMIZE' "runtime/$name.err" ||
@@ -90,7 +96,7 @@ run_detector() {
         done
         report "TSan pre-main layout conflict ($name attempt=$attempt exit=$rc)"
     done
-    report "E05 TSan BLOCKED (no usable layout after 12 starts)"
+    report "E05 TSan BLOCKED (no usable layout after $max_starts starts)"
     exit 77
 }
 for tool in address undefined leak thread; do

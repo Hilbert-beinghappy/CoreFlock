@@ -40,3 +40,25 @@ The first proof attempts included tactic errors and a timeout. A first C run exp
 The input slot must be initialized, valid, exclusively owned and in the current pool epoch. The zero initializer represents the empty state. A caller must verify current authorization, bind reconciliation evidence to the current quarantine episode, reject duplicate evidence and perform physical cleanup. A repeated quarantine within the same operation does not change the generation or sequence number.
 
 The Lean kernel checks the logical relation. Translation of its clauses to ACSL text, the C layout and preprocessing model, Frama-C, Qed, Why3, Z3, CBMC and the compiler remain part of the trust boundary. The checks do not certify machine code, an external allocator, cross-thread ownership transfer, ARM64 or the complete system.
+
+## Byte range operations
+
+[The layout protocol](m1-range.md) applies to offsets within a single parent pool. See the [API](../include/cf_range.h), [proofs](../proof/Range.lean) and [contract correspondence](../proof/RangeBridge.lean). The range checks run in a separate C workspace after the slot checks in the same CI command.
+
+| C function | Returns | Lean correspondence and writes on success |
+|---|---:|---|
+| `cf_add` | 2 | `addRelation` checks remaining headroom, then writes one sum |
+| `cf_mul` | 2 | `mulRelation` and `mulGuard` cover zero and the exact division bound, then write one product |
+| `cf_align` | 2 | `alignRelation` rejects zero alignment. The only write occurs in `cf_add` |
+| `cf_carve` | 3 | `carveRelation` checks both ends after `cf_align` writes a private temporary. One assignment commits the three spans |
+| `cf_merge` | 2 | `mergeRelation` requires ordered adjacency. Two endpoint writes follow the final refusal, with no callbacks or observers between them |
+
+All offsets, lengths and alignments are native unsigned 64-bit values. An output must be valid, initialized and exclusively owned through return. Each span occupies 16 B, with endpoints at offsets 0 and 8. A plan contains three spans at offsets 0, 16 and 32, totalling 48 B. No heap, retained reference or shared write is involved. The native layout has no wire representation. The caller retains responsibility for base-address alignment, common parent identity, ownership and whether spans can be reused.
+
+`Range.clausesExact` covers the status, decision, refusal and success clauses. `Range.contractExact` relates those clauses to the optional result. The renderer's field names, guards, logic definitions and ACSL syntax require review. CI compares [its output](../proof/RangeRules.lean) with the [frozen annotations](../verification/range/range.acsl) and the source. The rejection witness for adding one to the largest representable value keeps 41 unchanged.
+
+CBMC uses a single writer, two symbolic neighbors and unwind bound 2 with unwinding assertions. Addition and merging range over all 64-bit inputs. Multiplication, alignment and carving use [enumerated input families](../verification/range/bounded.sh) around small values, divisibility boundaries and overflow. The deductive checks use the full contract domain.
+
+Batch `range-ci-02` on Linux AMD64 (input manifest SHA-256 `af929cd11eb7085996a18d55e470811c3b815641274cd00b38e19ae6b2dab896`) rebuilt 68 listed Lean theorems across slots and ranges. Both GCC and Clang in Debug and Release reproduced the slot trace and 72 range cases (42 accepted, 30 refused). The range checks proved all 60 [WP goals](../verification/range/wp-goals.txt), passed 112 bounded properties, reached 27 witnesses and caught seven [source mutations](../verification/range/mutations.sh). All four sanitizers ran each suite and identified their controls. The slot regression proved the same 73 WP goals as before.
+
+WP initially timed out on a whole-struct merge. Assigning the same endpoints individually resolved the proof. The deliberately inconsistent addition frame timed out separately and was rejected by the exact annotation comparison. An earlier batch stopped after 12 TSan startup failures. The current cap is 48, restricted to the recorded pre-main collision. The passing run had 4 and 9 such failures on the slot tests and controls, and 17 and 2 on the range tests and controls. The runner retains all attempts and requires real execution for both.
