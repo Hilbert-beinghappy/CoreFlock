@@ -86,7 +86,7 @@ marker="verified $digest ${stage##*/}"
 set +e
 /bin/bash "$remote" "$role" sh <<RUN | awk -v marker="$marker" '
   { last = $0; if (last != marker) print }
-  END { if (last != marker) { print "batch: missing completion record" > "/dev/stderr"; exit 1 } }'
+  END { if (last != marker) exit 1 }'
 set -euo pipefail
 cd '$batch'
 printf '%s  SHA256SUMS\n' '$digest' | sha256sum -c -
@@ -97,6 +97,8 @@ printf '\n%s\n' '$marker'
 RUN
 results=("${PIPESTATUS[@]}")
 set -e
+# Emit diagnostics only after awk has flushed the final line of proof output.
+if (( results[1] != 0 )); then echo 'batch: missing completion record' >&2; fi
 test "${results[0]}" = 0 || exit "${results[0]}"
 test "${results[1]}" = 0 || exit "${results[1]}"
 echo "PASS $role $batch"

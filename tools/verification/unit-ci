@@ -7,6 +7,7 @@ test "$#" = 2 && [[ $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
 unit=$1
 id=$2
 case "$unit" in
+    bytes) lib=Bytes; rules=BYTES-RULES; trace=BYTES-TRACE ;;
     lease) lib=Lease; rules=LEASE-rules; trace=LEASE-TRACE ;;
     *) exit 64 ;;
 esac
@@ -22,6 +23,7 @@ spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean "proof/$lib.lea
 kernel=(include/cf_slot.h "include/cf_$unit.h" "src/cf_$unit.c" "tests/$unit/replay.c"
         tests/ledger/detectors.c verification/runtime.sh tools/verification/wp/env.sh
         "$v"/{c.sh,reference.txt,bounded.sh,bounded.c,wp.sh,wp-goals.txt,mutations.sh} "$v/$unit.acsl")
+if [[ $unit == bytes ]]; then kernel+=(src/cf_slot.c); fi
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{unit-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
