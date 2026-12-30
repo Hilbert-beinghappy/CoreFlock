@@ -15,9 +15,10 @@ test "${GITHUB_ACTIONS:-}" = true
 test "${CF_RUNNER_TYPE:-}" = github-hosted
 test "${RUNNER_ARCH:-}" = ARM64
 test "$(uname -sm)" = 'Linux aarch64'
+reserve_kib=4194304
 check_space() {
-    df -Pk . | awk 'NR==2 {print "ARM64 available KiB", $4
-                            ok=($4 ~ /^[0-9]+$/ && $4 >= 4194304)}
+    df -Pk . | awk -v floor_kib="$reserve_kib" 'NR==2 {print "ARM64 available KiB", $4
+                            ok=($4 ~ /^[0-9]+$/ && $4 >= floor_kib)}
                     END {if (!ok) exit 74}'
 }
 check_space
