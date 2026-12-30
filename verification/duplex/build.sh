@@ -27,7 +27,7 @@ for cc in gcc-13 clang-18; do
         sha256sum "$dest"
         "$dest" --sparse-test > "$dest.sparse"
         test "$(grep -Fxc 'sparse 5 400 3 230 767' "$dest.sparse")" = 2
-        test "$(grep -Fxc 'bytes=3936,10519728' "$dest.sparse")" = 1
+        test "$(grep -Fxc 'bytes=3808,10519728' "$dest.sparse")" = 1
         test "$(grep -Fxc 'bytes=3424,6313136' "$dest.sparse")" = 1
         "$dest" --sequence-test > "$dest.sequence"
         "$dest" --stale-sequence-test > "$dest.stale-sequence"

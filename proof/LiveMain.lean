@@ -93,3 +93,5 @@ def main : IO Unit := do
     let p := SpacedData.step spaced ⟨tick,lane,48,0⟩
     IO.println s!"{p.1} {p.2.ctrl} {p.2.data}"
     spaced := p.2
+  for (b,v) in [(0,1),(0,2),(383,2),(384,1),(767,2),(768,1),(0,0),(1,3)] do
+    IO.println (BinaryManifest.offset b v)
