@@ -270,3 +270,15 @@ The original swap diagnostic retains its 360-second alarm. Attempts 51 and 52 en
 Run 53 used the Linux AMD64 GCC release executable from duplex-ci-29 (SHA-256 `beee21eeaa5ed95d04eb3f99853d1088a5b28882abf178ce90b054b10e1343a5`). The sampled path changed from direct to relay and back to direct. Both peers reported 10 settled pairs and 21 completed object transfers, ending at operation 341. Neither peer completed a 32-pair round. Both returned status 1. The failure cause is unresolved. The path change alone disqualifies this attempt, so no timing from it enters the formal budget. Both workers, temporary forwards and the temporary engine were removed.
 
 For each attempt, the [path replay](../tests/duplex/live.c) starts at zero. A trusted observer labels a direct sample 1, an explicitly permitted relay 2 and missing or unauthorized evidence 0. A change or invalid observation sets state 3 permanently for this attempt. State zero supplies no evidence. The replay includes the direct–relay–direct sequence from run 53. Agreement across samples cannot establish path continuity between observations or replace the completion and timing checks.
+
+### Swap recalibration 54
+
+Both resident peers completed [96 settled pairs](m2-swap-54.csv) and matched [192 object movements](m2-move-54.csv). All 11 paired path observations reported direct connectivity. Both peers verified the two TLS channels and returned status zero. The Linux AMD64 release executable from `duplex-ci-30` matched the run 53 executable byte for byte. Both temporary workers and forwards were removed.
+
+| Round | A elapsed ms | B elapsed ms | A slowest pair ms | B slowest pair ms |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 92953 | 92948 | 4223 | 4224 |
+| 1 | 149021 | 149676 | 14203 | 14204 |
+| 2 | 135361 | 137888 | 11760 | 11717 |
+
+Each endpoint wrote 9,392 control bytes and 201,919,664 data bytes, including warmup. The slowest 32-pair interval was 149,676 ms. The exchange component alone projects to 3,592,224 ms for 768 pairs, or 10,776,672 ms with the threefold margin. This excludes initial fill, setup and cleanup. The fixture uses repeatable payloads. It does not establish high-entropy pool throughput or account for TLS and transport retries.
