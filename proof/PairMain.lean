@@ -2,20 +2,20 @@ import Pair
 open Pair
 
 def matchLane (field : String) (lane : Nat) : List String :=
-  let l := "s->" ++ field ++ "."
+  let l := "v." ++ field ++ "_"
   let names := ["here","peer","job","attempt","boot","remote","generation"]
-  (names.map fun f => l ++ "key." ++ f ++ " == s->key." ++ f) ++
+  (names.map fun f => l ++ f ++ " == v." ++ f) ++
     [l ++ "lane == " ++ toString lane,l ++ "ref != 0",l ++ "flags == 31"]
 
-def terms := ["((s->key.here == 1 && s->key.peer == 2) || (s->key.here == 2 && s->key.peer == 1))",
-              "s->key.job != 0","s->key.attempt != 0","s->key.boot != 0","s->key.remote != 0",
-              "s->key.generation != 0","s->stop == 0","s->tick < s->expiry","s->expiry <= 7200000"] ++
-              matchLane "ctrl" 1 ++ matchLane "data" 2 ++ ["s->ctrl.ref != s->data.ref"]
+def terms := ["0 < v.here","v.here <= 2","0 < v.peer","v.peer <= 2","v.here != v.peer",
+              "v.job != 0","v.attempt != 0","v.boot != 0","v.remote != 0",
+              "v.generation != 0","v.stop == 0","v.tick < v.expiry","v.expiry <= 7200000"] ++
+              matchLane "ctrl" 1 ++ matchLane "data" 2 ++ ["v.ctrl_ref != v.data_ref"]
 
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected pair events")
   IO.println "ACSL-BEGIN"
-  IO.println "/*@ requires \\valid_read(s);\n    requires \\initialized(s);\n    assigns \\nothing;"
+  IO.println "/*@ assigns \\nothing;"
   let guard := "(" ++ String.intercalate " && " terms ++ ")"
   for (label,g,n) in [("allow",guard,1),("deny","!" ++ guard,0)] do
     IO.println s!"    behavior {label}:\n      assumes {g};\n      ensures \\result == {n};"
