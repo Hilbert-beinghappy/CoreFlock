@@ -1,0 +1,42 @@
+name: Native ARM64
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  c17:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify the pinned Ubuntu Base and compiler packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -sm)" = 'Linux aarch64'
+          base=ubuntu-base-24.04.5-base-arm64.tar.gz
+          cd "$RUNNER_TEMP"
+          curl -fsSL --proto '=https' --retry 3 -O "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/$base"
+          echo "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2  $base" | sha256sum -c -
+          docker import --platform linux/arm64 "$base" coreflock-verify:noble-24.04.5-arm64
+          cd "$GITHUB_WORKSPACE"
+          manifest=$PWD/verification/arm64/packages.sha256
+          mkdir -p .local/arm64/noble
+          cd .local/arm64/noble
+          while read -r hash file; do
+            [[ $file =~ ^pool/[a-zA-Z0-9/_.+~-]+\.deb$ && $file != *..* ]]
+            curl -fsSL --proto '=https' --retry 3 --create-dirs -o "$file" "https://ports.ubuntu.com/ubuntu-ports/$file"
+          done < "$manifest"
+          sha256sum --strict -c "$manifest"
+      - name: Build and replay in offline containers
+        env:
+          CF_RUNNER_TYPE: ${{ runner.environment }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in library resident duplex; do
+            bash tools/verification/arm64 "hosted-$suite" "$suite"
+          done

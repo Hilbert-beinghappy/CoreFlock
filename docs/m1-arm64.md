@@ -6,9 +6,9 @@ All 36 native executions matched the expected output byte for byte with empty st
 
 ## Reproduction
 
-Use a native ARM64 Mac with Docker Desktop, GNU timeout and the desktop-linux context. Verify the signed SHA256SUMS for Ubuntu Base 24.04.5 arm64 at the [Ubuntu Base archive](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/). The compressed rootfs SHA-256 is `a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2`. Import the tarball with `docker import --platform linux/arm64 ubuntu-base-24.04.5-base-arm64.tar.gz coreflock-verify:noble-24.04.5-arm64`. The runner checks the uncompressed layer digest.
+The [pull request workflow](../.github/workflows/native-arm64.yml) runs the library, resident process and paired streams on a GitHub-hosted Linux ARM64 machine. It downloads the [Ubuntu Base archive](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/) and 52 [compiler packages](../verification/arm64/packages.sha256), checks their pinned hashes and imports the base image. A missing package or digest mismatch stops the job. The [runner](../tools/verification/arm64) verifies the uncompressed layer and checks the input manifest again after each suite.
 
-Populate `.local/arm64/noble/` with the 52 [pinned packages](../verification/arm64/packages.sha256), preserving their pool paths relative to https://ports.ubuntu.com/ubuntu-ports/. Keep a verified cache because package versions may rotate. Run `bash tools/verification/arm64 NEW_BATCH_ID` from the repository root. The container rechecks package and input hashes before using a temporary sysroot. It runs without network, host mounts or privileges. Logs stay under `.local/verification/NEW_BATCH_ID/`.
+The compiler runs in a fresh offline Docker container with a read-only root and temporary working storage. The hosted runner needs four available GiB for this isolated check. The results below describe the original Mac batches.
 
 The input manifest SHA-256 was `b6ae64d3258a6627618dd6cf1716e270c3e3bc891a4f8cad9bb6ac44814deefb`. The log SHA-256 was `c4dfdb7e9c845bbfd025ac4686ff511b2086680d2888156fbe3b3d736a956eca`. The log records outputs and build hashes. Use the input manifest to distinguish changes to validation logic.
 

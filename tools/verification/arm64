@@ -11,21 +11,16 @@ case "$suite" in
     *) exit 64 ;;
 esac
 cd "$(dirname "$0")/../.."
-# Explicit opt-in for a tmpfs-only local run. Leave both build hosts unchanged.
-case ${COREFLOCK_ARM_EPHEMERAL:-0} in
-    0) reserve_kib=33554432 ;;
-    1) reserve_kib=4194304 ;;
-    *) exit 64 ;;
-esac
+test "${GITHUB_ACTIONS:-}" = true
+test "${CF_RUNNER_TYPE:-}" = github-hosted
+test "${RUNNER_ARCH:-}" = ARM64
+test "$(uname -sm)" = 'Linux aarch64'
 check_space() {
-    df -k /private/tmp | awk -v floor_kib="$reserve_kib" '
-      NR==2 {print "ARM64 available KiB", $4, "reserve KiB", floor_kib
-             ok=($4 ~ /^[0-9]+$/ && $4 >= floor_kib)}
-      END {if (!ok) exit 74}'
+    df -Pk . | awk 'NR==2 {print "ARM64 available KiB", $4
+                            ok=($4 ~ /^[0-9]+$/ && $4 >= 4194304)}
+                    END {if (!ok) exit 74}'
 }
 check_space
-test "$(uname -sm)" = 'Darwin arm64'
-test "$(docker context show)" = desktop-linux
 test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = linux/arm64
 test "$(docker info --format '{{.Architecture}}')" = aarch64
 image=${COREFLOCK_ARM_IMAGE:-coreflock-verify:noble-24.04.5-arm64}
@@ -78,8 +73,8 @@ fi
 for file in "${files[@]}"; do test -f "$file" && test ! -L "$file" || exit 1; done
 shasum -a 256 "${files[@]}" > "$batch/inputs"
 check_space
-tar --format=ustar --uid 0 --gid 0 --uname root --gname root -cf - "${files[@]}" -C "$batch" inputs -C "$PWD/$cache" "${packages[@]}" |
-  timeout -k 10s 300s docker run -i --rm --label "org.coreflock.arm64=$1" --platform linux/arm64 --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 3500m --memory-swap 3500m --cpus 5 --user 1000:1000 --tmpfs /work:rw,nosuid,nodev,exec,size=2400m,uid=1000,gid=1000,mode=700 --tmpfs /tmp:rw,nosuid,nodev,exec,size=512m,mode=1777 --log-driver none -w /work "$id" /bin/bash -euc '
+tar --format=ustar --owner=0 --group=0 -cf - "${files[@]}" -C "$batch" inputs -C "$PWD/$cache" "${packages[@]}" |
+  timeout -k 10s 300s docker run -i --rm --label "org.coreflock.arm64=$1" --platform linux/arm64 --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 3500m --memory-swap 3500m --cpus 4 --user 1000:1000 --tmpfs /work:rw,nosuid,nodev,exec,size=2400m,uid=1000,gid=1000,mode=700 --tmpfs /tmp:rw,nosuid,nodev,exec,size=512m,mode=1777 --log-driver none -w /work "$id" /bin/bash -euc '
     tar -xf -
     sha256sum --strict -c inputs
     if [[ $1 == m1 ]]; then bash verification/arm64/check.sh; else bash verification/arm64/worker.sh "$1"; fi
