@@ -16,7 +16,7 @@ trace=tests/duplex/expected.txt
 shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tests/duplex/live.txt tools/verification/{duplex-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" tests/duplex/live.txt 2>&1 | tee "$out/lean.log"
-grep -Fx 'AUDITED 153 declarations' "$out/lean.log"
+grep -Fx 'AUDITED 157 declarations' "$out/lean.log"
 grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
 grep -Fx "$(shasum -a 256 tests/duplex/live.txt | cut -d ' ' -f1)  live" "$out/lean.log"
 shasum -a 256 -c "$out/inputs" > "$out/before"

@@ -70,6 +70,7 @@ static int object_exchange(struct streams f, struct meter *meter, unsigned char 
             for (uint32_t i=0; i<key.total; ++i) buf[i] = (unsigned char)(i%251u);
         if (!verified(limit,buf,spec)) return 0;
     } else memset(buf,0xff,key.total);
+    waits = (struct poll_times){0};
     uint64_t begin,arrived,checked,done;
     if (!sample_ms(&begin)) return 0;
     uint32_t pos = 0;
@@ -93,6 +94,9 @@ static int object_exchange(struct streams f, struct meter *meter, unsigned char 
     const struct ping expected = packet(key.binding,key.op,key.total,2);
     if (memcmp(&ack,&expected,sizeof ack) || !sample_ms(&done) ||
         setup > begin || begin > arrived || arrived > checked || checked > done) return 0;
+    if (report && printf("wait %u %d %llu %llu %llu\n",key.op,tx,
+        (unsigned long long)waits.lane[1],(unsigned long long)waits.lane[0],
+        (unsigned long long)waits.sleep) < 0) return 0;
     if (report && printf("object %u %u %d %llu %llu %llu %llu\n",key.op,key.total,tx,
         (unsigned long long)(begin-setup),(unsigned long long)(arrived-begin),
         (unsigned long long)(checked-arrived),(unsigned long long)(done-begin)) < 0) return 0;

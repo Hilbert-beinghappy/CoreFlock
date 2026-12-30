@@ -47,4 +47,9 @@ static inline unsigned supervisor_ticket(unsigned pair_id, unsigned event)
     if (!pair_id || pair_id > 96 || event < 2 || event > 5) return 0;
     return 4u*(pair_id-1u) + event;
 }
+static inline uint64_t wait_add(uint64_t total, uint64_t first, uint64_t last)
+{
+    if (last < first || last-first >= UINT64_MAX-total) return UINT64_MAX;
+    return total + (last-first);
+}
 #endif

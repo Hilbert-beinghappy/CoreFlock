@@ -98,7 +98,17 @@ void check_duplex(void)
     __CPROVER_assert(!req || (req >= 2 && req <= 385), "duplex.tickets");
     __CPROVER_assert(!next || (bytes == 1 && n == g && s == lane &&
         next == (s == 5 ? 2 : s+1)), "duplex.supervisor");
+    uint64_t prior;
+    __CPROVER_havoc_object(&prior);
+    const uint64_t sum = wait_add(prior,start,now);
+    __CPROVER_assert((sum != UINT64_MAX) == (now >= start && now-start < UINT64_MAX-prior),
+                      "duplex.wait_valid");
+    __CPROVER_assert(sum == UINT64_MAX || (sum >= prior && sum-prior == now-start),
+                      "duplex.wait_exact");
+    __CPROVER_assert(wait_add(UINT64_MAX,start,now) == UINT64_MAX, "duplex.wait_latched");
 #ifdef WITNESSES
+    __CPROVER_cover(sum == UINT64_MAX-1 && now > start);
+    __CPROVER_cover(sum == UINT64_MAX && now > start && prior < UINT64_MAX);
     __CPROVER_cover(next == 2 && req == 385);
     __CPROVER_cover(beat == 24);
     __CPROVER_cover(phase == 7);
