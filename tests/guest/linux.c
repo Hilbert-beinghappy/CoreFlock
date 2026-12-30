@@ -115,6 +115,20 @@ static int inspect(struct cf_mapping *m, int removed)
     return 0;
 }
 
+static int round_trip(volatile uint8_t *p, size_t size)
+{
+    if (size != 16777216) return 0;
+    for (uint32_t i=0; i<size; ++i) p[i] = marker(i);
+    for (uint32_t i=0; i<size; ++i) {
+        const uint8_t b = p[i];
+        if (b != marker(i)) return 0;
+        p[i] = invert(b);
+    }
+    for (uint32_t i=0; i<size; ++i)
+        if (p[i] != invert(marker(i))) return 0;
+    return 1;
+}
+
 uint32_t perform(uint32_t a)
 {
     struct cf_mapping *const m = &run.m;
@@ -145,6 +159,7 @@ uint32_t perform(uint32_t a)
             if (run.test == FILE_EVIDENCE) m->file = 4096;
             else m->count = 0;
         }
+        if (run.test == SECOND && !round_trip(run.p,run.len)) return 1;
         run.verdict = cf_check_mapping(m);
         run.measured = 1;
         return run.verdict != m->mode+1u;
@@ -158,12 +173,17 @@ uint32_t perform(uint32_t a)
     }
 }
 
-static int once(enum scenario test)
+static int once(enum scenario test, size_t need)
 {
     memset(&run,0,sizeof run);
+    if (test < FULL && !single_fits(805306368,16777216,need)) {
+        if (locked_bytes() != 0) return 10;
+        return printf("%zu 0 8 0 0\n",need) < 0 ? 12 : 0;
+    }
     run.test = test;
     run.pages = test >= FULL ? 200704u : 4096u;
     run.len = (size_t)run.pages * 4096u;
+    if (run.len != need) return 13;
     run.locklen = run.len - (test == SHORT ? 4096u : 0u);
     struct cf_mapping *const m = &run.m;
     m->need = run.len;
@@ -192,11 +212,12 @@ int main(int argc, char **argv)
         lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;
     if (!strcmp(argv[1],"small")) {
         for (unsigned i = FIRST; i <= SECOND; ++i) {
-            const int rc = once((enum scenario)i);
+            const int rc = once((enum scenario)i,16777216);
             if (rc) return rc;
         }
+        if (once(SECOND,805306369) || once(SECOND,1610612736)) return 23;
     } else if (!strcmp(argv[1],"full")) {
-        if (once(FULL) || once(AGAIN)) return 21;
+        if (once(FULL,822083584) || once(AGAIN,822083584)) return 21;
     } else return 22;
     return ferror(stdout) || fflush(stdout) != 0 || ferror(stderr);
 }

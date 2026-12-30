@@ -72,3 +72,9 @@ Guest.short
 Guest.split
 Guest.backed
 Guest.kinds
+Single.bounded
+Single.neverFull
+Single.small
+Single.noScratch
+Single.inversion
+Single.index

@@ -30,7 +30,21 @@ void check_guest(void)
     __CPROVER_assert(r.order == ((done & 32u) ? 1234567u : (done & 64u) ? 123467u :
         (done & 16u) ? 12347u : (done & 8u) ? 1237u : (done & 4u) ? 127u :
         (done & 128u) ? 17u : 1u), "guest.order");
+    uint64_t stable,scratch,need;
+    __CPROVER_havoc_object(&stable);
+    __CPROVER_havoc_object(&scratch);
+    __CPROVER_havoc_object(&need);
+    const int ok = single_fits(stable,scratch,need);
+    __CPROVER_assert(!ok || (need && need+scratch <= 822083584), "guest.budget");
+    __CPROVER_assert(!single_fits(stable,scratch,1610612736), "guest.refuse");
+    __CPROVER_assert(!single_fits(stable,scratch,805306369), "guest.excess");
+    __CPROVER_assert(single_fits(805306368,16777216,16777216), "guest.small");
+    __CPROVER_assert(invert(invert(marker(stop))) == marker(stop) &&
+                     invert(marker(stop)) != marker(stop), "guest.invert");
+    __CPROVER_assert(stop >= 16777216 || stop+1 <= 16777216, "guest.index");
 #ifdef WITNESSES
+    __CPROVER_cover(ok && need == 805306368);
+    __CPROVER_cover(ok && need == 16777216);
     __CPROVER_cover(!r.errors && !r.cancel && r.order == 1234567);
     __CPROVER_cover(r.first == 1);
     __CPROVER_cover(r.first == 4 && r.order == 12347);
