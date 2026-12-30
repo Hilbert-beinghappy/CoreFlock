@@ -8,11 +8,17 @@ unit=$1
 id=$2
 cd "$(dirname "$0")/../.."
 case "$unit" in
+    lifetime)
+        trace=LIFETIME-TRACE
+        docs=(docs/m1-use.md docs/m1-cell.md)
+        modules=(proof/{Ledger,Bytes,Use,Lifetime,LifetimeMain}.lean)
+        cfiles=(include/cf_{slot,bytes,cell,use}.h src/cf_{slot,bytes,cell,use}.c verification/lifetime/mutations.sh)
+        ;;
     fragment)
         trace=FRAGMENT-TRACE
         docs=(docs/m1-range.md)
         modules=(proof/Range.lean proof/Fragment.lean proof/FragmentMain.lean)
-        cfiles=(include/cf_range.h src/cf_range.c tools/verification/wp/env.sh
+        cfiles=(include/cf_range.h src/cf_range.c tools/verification/wp/env.sh tests/range/replay.c
                 verification/range/{bounded.c,bounded.sh,wp.sh,wp-goals.txt,range.acsl})
         ;;
     *) exit 64 ;;
@@ -25,7 +31,7 @@ v=verification/$unit
 common=("docs/m1-$unit.md" "${docs[@]}" "tests/$unit/events.txt" "tests/$unit/expected.txt")
 spec=(proof/lean-toolchain proof/lakefile.toml "${modules[@]}" "$v/lean.sh" "$v/theorems.txt")
 kernel=("${cfiles[@]}" "tests/$unit/replay.c" tests/ledger/detectors.c verification/runtime.sh
-        "$v/c.sh" "$v/reference.txt")
+        verification/gates.sh "$v/c.sh" "$v/reference.txt")
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{scenario-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
@@ -39,5 +45,6 @@ test -s "$out/checked.trace"
 diff -u "tests/$unit/expected.txt" "$out/checked.trace"
 shasum -a 256 -c "$out/inputs" > "$out/before-c"
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+test "$(grep -Fxc "COMPLETE C $unit" "$out/c.log")" = 1
 shasum -a 256 -c "$out/inputs" > "$out/after-c"
 echo "PASS $unit Linux AMD64 $id"

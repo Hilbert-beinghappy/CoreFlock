@@ -123,3 +123,17 @@ Run the following from a reviewed working tree after checking the six kernels. U
 COREFLOCK_UNIT=link bash tools/verification/batch c BATCH_ID verification/link/c.sh \
   src/cf_{slot,range,lease,bytes,cell,use}.c include/cf_{slot,range,lease,bytes,cell,use}.h
 ```
+
+## A continuous two-cell lifetime
+
+The [53-step scenario](m1-lifetime.md) keeps the same two cells alive. The [Lean proof](../proof/Lifetime.lean) partitions the 48 B array into 40 B of metadata and two disjoint 4 B payloads. The [C replay](../tests/lifetime/replay.c) checks fields and offsets on the target ABI, counts available bytes from events and compares all data against an independent logical copy. It sends the outcome of `cf_use` to the same live `cf_cell_step` object in one serialized window.
+
+In Linux AMD64 Docker batch `life-ci-01`, 90 listed Lean theorems passed, including dependencies. The four compiler builds and four separate sanitizer runs matched all 1,325 fields. New borrowers read zero at the old data and padding offsets, the neighboring cold byte remained 77, and the final balance was 8 B free with no outstanding use or wipe receipts. TSan logged four pre-main layout conflicts on the control. The test caught an unauthorized read at step 13, missed revocation at 20 and early return at 25. The fixed trace does not cover every guard in the synthetic policy adapter. The local authority table, time and evidence are test inputs. No external identity service or concurrent policy implementation is exercised.
+
+Run `bash tools/verification/scenario-ci lifetime BATCH_ID`. The ordered input manifest for this run has SHA-256 `9f3ac5842b96c63b27c9f225f6945bc892f86442e82f9c60dac4537d027fcb90`.
+
+### Verification integrity
+
+The operator needs GNU `timeout` for the 90 s upload and 240 s execution transport limits. An expired connection cannot certify the remote job. Each new run needs its own identifier. A previous run of the use checks lost its completion record. Batch `use-ci-04` repeated both stages successfully.
+
+The [gate supervisor](../verification/gates.sh) checks actual compiler outputs, status records, named proof goals, witnesses and mutation controls. Both a truncated child and a child emitting only a completion line were rejected. Each fault gets an independent output path. The two deliberate changes to rejection contracts must differ at the specified clause and contradict a concrete replay. A negative solver timeout remains inconclusive. All obligations for unchanged production contracts still require a valid result.

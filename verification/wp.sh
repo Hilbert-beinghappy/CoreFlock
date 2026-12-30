@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 export LC_ALL=C
+source verification/gates.sh
 source tools/verification/wp/env.sh
 mkdir wp-results
 sed -n '/^\/\*@/,/^\*\//p' src/cf_slot.c | diff -u verification/slot.acsl -
@@ -43,11 +44,12 @@ echo 'WP proved all scheduled obligations'
 # This variant lies about one field of the rejection frame. First the
 # Lean-to-ACSL comparison must reject it, then WP must leave that goal open.
 sed '/ensures .*result == 0 ==>/s/s->used ==/s->used !=/' src/cf_slot.c > wp-results/bad-frame.c
-if cmp -s wp-results/bad-frame.c src/cf_slot.c; then exit 1; fi
+rc=0
+cmp -s wp-results/bad-frame.c src/cf_slot.c || rc=$?
+test "$rc" = 1
 sed -n '/^\/\*@/,/^\*\//p' wp-results/bad-frame.c > wp-results/bad-frame.acsl
-if cmp -s wp-results/bad-frame.acsl verification/slot.acsl; then exit 1; fi
+test "$(grep -Fc 's->used != \old(s->used)' wp-results/bad-frame.acsl)" = 1
 frama-c -machdep x86_64 -cpp-extra-args=-Iinclude -wp -wp-fct cf_step \
   -wp-prover qed,z3 -wp-timeout 3 wp-results/bad-frame.c > wp-results/bad-frame.log 2>&1
-grep -E 'typed_cf_step_ensures_3 : (Unknown|Failed|Timeout|Invalid)' wp-results/bad-frame.log
-awk '/Proved goals:/ {if ($6-$4 == 1) caught++} END{exit caught!=1}' wp-results/bad-frame.log
+check_bad_frame slot wp-results verification/slot.acsl
 echo 'E03 refusal mismatch caught by contract comparison (see Ledger.refusalWitness)'

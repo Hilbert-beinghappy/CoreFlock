@@ -56,6 +56,7 @@ control() {
     diff -u "$base.expected" "$base.actual"
     sha256sum "$base.c" "$testfile" "$base.log" >> mutations/evidence
     echo "E04 $name caught (exit=$rc): $*"
+    echo "CONTROL $name"
 }
 
 # Grant while leaving the whole slot free, then falsely release a partial acquisition.
@@ -73,3 +74,4 @@ control stale 's/if (e\.gen != g ||/if (e.gen > g ||/' \
     step.exact-decision step.no-wrap step.phase
 sha256sum --strict -c mutations/inputs
 sha256sum mutations/evidence
+echo "COMPLETE mutations slot"

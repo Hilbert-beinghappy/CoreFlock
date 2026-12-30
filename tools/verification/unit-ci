@@ -24,7 +24,7 @@ common=("docs/m1-$unit.md" "tests/$suite/events.txt" "tests/$suite/expected.txt"
 spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean
       "proof/${lib}Bridge.lean" "proof/${lib}Rules.lean" "$v/lean.sh" "$v/theorems.txt")
 kernel=(include/cf_slot.h "include/cf_$unit.h" "src/cf_$unit.c" "tests/$unit/replay.c"
-        tests/ledger/detectors.c verification/runtime.sh tools/verification/wp/env.sh
+        tests/ledger/detectors.c verification/runtime.sh verification/gates.sh tools/verification/wp/env.sh
         "$v"/{c.sh,reference.txt,bounded.sh,bounded.c,wp.sh,wp-goals.txt,mutations.sh} "$v/$unit.acsl")
 if [[ $unit == cell ]]; then
     common+=(docs/m1-slot.md docs/m1-bytes.md)
@@ -51,5 +51,6 @@ extract "$trace" > "$out/checked.trace"
 diff -u "tests/$suite/expected.txt" "$out/checked.trace"
 shasum -a 256 -c "$out/inputs" > "$out/before-c"
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+test "$(grep -Fxc "COMPLETE C $unit" "$out/c.log")" = 1
 shasum -a 256 -c "$out/inputs" > "$out/after-c"
 echo "PASS $unit Linux AMD64 $id"

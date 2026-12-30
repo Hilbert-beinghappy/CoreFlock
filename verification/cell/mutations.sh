@@ -68,6 +68,7 @@ control() {
     test "$(grep -c '^+[^+]' "$patch")" = 1
     sha256sum "$patch" >> "$out/evidence"
     check "$name" "$src" "$@"
+    echo "CONTROL $name"
 }
 
 check clean "$core"
@@ -81,3 +82,4 @@ control lost-wipe 's/c->wiped = 1u;/c->wiped = 0u;/' cell.receipt
 control refusal-consumes 's/if (ok) c->wiped/c->wiped/' cell.refusal cell.receipt
 sha256sum --strict -c "$out/inputs"
 sha256sum "$out/evidence"
+echo "COMPLETE mutations cell"

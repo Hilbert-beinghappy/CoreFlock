@@ -15,6 +15,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd -P)
 test "$(pwd -P)" = "$root" || reject 'run from the repository root'
 remote=${COREFLOCK_REMOTE:-"$root/tools/build/remote"}
 test -f "$remote" || reject 'set COREFLOCK_REMOTE to the approved transport adapter'
+command -v timeout >/dev/null || reject "GNU timeout is required to bound transport stalls"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/coreflock.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/$batch"
@@ -22,7 +23,7 @@ printf 'role=%s\nbatch=%s\n' "$role" "$batch" > "$stage/$batch/BATCH"
 inputs=(BATCH)
 case "${COREFLOCK_UNIT:-default}" in
   default) runner="verification/$role.sh" ;;
-  bytes|cell|fragment|lease|lifetime|link|range|use) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
+  bytes|capacity|cell|fragment|lease|lifetime|link|range|use) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
   *) reject 'unsupported verification unit' ;;
 esac
 for file in "$@"; do
@@ -78,13 +79,13 @@ echo "$role $batch SHA256SUMS $digest"
 (
   cd "$stage"
   tar --format=ustar --uid 0 --gid 0 --uname root --gname root -cf - "$batch/SHA256SUMS" "${inputs[@]/#/$batch/}"
-) | /bin/bash "$remote" "$role" put
+) | timeout -k 10s 90s /bin/bash "$remote" "$role" put
 
 # The child cannot consume the rest of the SSH command stream. Require both
 # a successful remote exit and a fresh final record from the outer shell.
 marker="verified $digest ${stage##*/}"
 set +e
-/bin/bash "$remote" "$role" sh <<RUN | awk -v marker="$marker" '
+timeout -k 10s 240s /bin/bash "$remote" "$role" sh <<RUN | awk -v marker="$marker" '
   { last = $0; if (last != marker) print }
   END { if (last != marker) exit 1 }'
 set -euo pipefail
