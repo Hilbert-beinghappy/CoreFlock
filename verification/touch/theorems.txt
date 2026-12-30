@@ -4,6 +4,8 @@ Touch.unique
 Touch.touched
 Touch.unchanged
 Touch.interior
+Touch.sameFrame
+Touch.flatFrame
 Touch.outside
 Touch.refuse
 Touch.post

@@ -59,6 +59,22 @@ theorem interior (s : Memory) (n tag j offset : Nat) (a : 0 < offset) (b : offse
   unfold head at h
   omega
 
+theorem sameFrame (old new : Memory) (n : Nat) :
+    (∀ j < n, ∀ o, 0 < o → o < 4096 → new (head j+o) = old (head j+o)) ↔
+    (∀ x < 4096*n, x % 4096 ≠ 0 → new x = old x) := by
+  unfold head
+  constructor
+  · intro h x hx r
+    have b := h (x / 4096) (by omega) (x % 4096) (by omega) (by omega)
+    rw [show x/4096 * 4096 + x%4096 = x by omega] at b
+    exact b
+  · intro h j hj o a b
+    exact h (j*4096+o) (by omega) (by omega)
+
+theorem flatFrame (s : Memory) (n tag : Nat) :
+    ∀ x < 4096*n, x % 4096 ≠ 0 → pass s tag n x = s x :=
+  (sameFrame s (pass s tag n) n).mp (fun j _ o a b => interior s n tag j o a b)
+
 theorem outside (s : Memory) (n tag k : Nat) (a : n*4096 ≤ k) :
     pass s tag n k = s k := by
   apply unchanged

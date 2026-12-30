@@ -5,6 +5,7 @@ suite=$1
 case "$suite" in
     mapping) export_name=cf_check_mapping; overflow=18446744073709551616; rows=34
              prefix=$(head -1 tests/mapping/events.txt | cut -d ' ' -f 1-19) ;;
+    touch) export_name=cf_touch; overflow=4294967296; prefix='1'; rows=12 ;;
     pace) export_name=cf_permit; overflow=4294967296; prefix='0 0 1 0 1'; rows=22 ;;
     *) exit 64 ;;
 esac
