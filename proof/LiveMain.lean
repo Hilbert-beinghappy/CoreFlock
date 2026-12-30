@@ -66,3 +66,6 @@ def main : IO Unit := do
   for (p,d,e,a,b) in [(2,0,1,0,0),(4,0,1,2103296,2103296),(4,1,1,2103296,2103296),
                       (4,0,0,2103296,2103296),(4,0,1,2103296,2103295),(3,0,1,0,0)] do
     IO.println (BeforeDecision.classify p d e a b)
+  for events in [[1,4,2,3],[1,2,3,3]] do
+    for phase in LostReply.trace 1 events do
+      IO.println phase

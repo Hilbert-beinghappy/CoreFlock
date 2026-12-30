@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #ifndef CF_TEST_OBJECT_H
 #define CF_TEST_OBJECT_H
+#include "cf_decision.h"
 #include "cf_chunk.h"
 #include "cf_octets.h"
 #include "cf_receipt.h"

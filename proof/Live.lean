@@ -1,3 +1,4 @@
+import Decision
 import Lane
 import ObjectTrial
 import Pace
@@ -600,3 +601,22 @@ theorem terminate (p t : Nat) : Resident.consume p t t p 0 true = 0 := by
 
 theorem control : 3248 + 64 + 16 + 16 + 16 = 3360 ∧ 3248 + 16 + 16 = 3280 := by decide
 end BeforeDecision
+
+namespace LostReply
+def trace (phase : Nat) : List Nat → List Nat
+  | [] => [phase]
+  | event :: rest => phase :: trace (Decision.step 6 1 6 1 phase event) rest
+
+theorem promise : trace 1 [1,4,2,3] = [1,2,2,3,4] := by decide
+theorem settle : trace 1 [1,2,3,3] = [1,2,3,4,4] := by decide
+
+theorem lookup (g i : Nat) (hg : 0 < g) (hi : 0 < i) :
+    Decision.step g i g i (Decision.step g i g i 1 1) 4 = 2 := by
+  simp [Decision.step,Decision.valid,hg,hi]
+
+theorem noSecondRelease (g i : Nat) :
+    Decision.step g i g i (Decision.step g i g i 3 3) 3 = Decision.step g i g i 3 3 :=
+  Decision.replay _ _ _ _ _ _
+
+theorem accounting : 3248+64+16+16+5*16 = 3424 ∧ 3248+64+16+16+4*16 = 3408 := by decide
+end LostReply
