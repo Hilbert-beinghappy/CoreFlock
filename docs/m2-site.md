@@ -1,0 +1,11 @@
+# Physical placement check
+
+Before counting two workers, resolve each authenticated observation against the current owner-approved registry. Use a single trusted registry namespace for both endpoints. Assign nonzero, collision-free 32-bit references to physical hosts, resource roots, engines and worker instances. Never derive independent IDs from remote contexts, addresses or image names. The epoch changes on engine or worker replacement. Refuse missing or ambiguous evidence and exhaustion of the registry. Read both observations in one stable interval.
+
+The check consumes two 48-byte records by value. Each record carries the expected host, root, engine, instance and epoch, the five corresponding observations, a current-connection flag and an owner-verification flag. Return one only if the snapshots match, both flags are exactly one and all four identities differ across workers. Epoch numbers may coincide on different hosts. Return zero otherwise. No mutation, I/O, capacity arithmetic or allocation occurs. Policy, lease and resource checks remain independent. The caller must invalidate the decision on disconnect or any registry change.
+
+## Verification
+
+Run `bash tools/verification/worker-ci site NEW_BATCH` with the configured private adapters. Batch `site-ci-01` checked nine Lean declarations, the generated contract, a rejected same-host counterexample and 41 reference rows. The C inventory contains one function with two returns, no stores and no calls. Frama-C WP proved 89 obligations covering the two exhaustive and disjoint behaviors and the empty write set. CBMC checked seven properties and six witnesses over arbitrary 32-bit fields with a bound of five. The test also reverses the two inputs to check symmetry. Five mutations removed the host, root, engine, epoch and owner checks individually. All five were detected.
+
+Both Linux AMD64 compilers passed debug, release, invalid ABI and replay checks. The address, undefined behavior, leak and thread sanitizer controls passed after 15 TSan startup conflicts. Library batch `lib-ci-04` exported 22 functions and linked 24 replay suites in each of the four configurations. These results cover the predicate on supplied snapshots. The collector and the registry that issue those snapshots require separate verification.
