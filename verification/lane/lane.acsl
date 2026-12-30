@@ -1,0 +1,13 @@
+/*@ assigns \nothing;
+    behavior stop:
+      assumes (k != 1 || t > 18000000 || c == 0 || e+c >= t || r != 0 || next > t);
+      ensures \result == 4294967295;
+    behavior send:
+      assumes !(k != 1 || t > 18000000 || c == 0 || e+c >= t || r != 0 || next > t) && (next <= e && bytes > 0 && ((lane == 0 && bytes <= 1024) || (lane == 1 && bytes <= 16384)));
+      ensures \result == e+1;
+    behavior wait:
+      assumes !(k != 1 || t > 18000000 || c == 0 || e+c >= t || r != 0 || next > t) && !(next <= e && bytes > 0 && ((lane == 0 && bytes <= 1024) || (lane == 1 && bytes <= 16384)));
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
