@@ -1,0 +1,11 @@
+Visit.firstUnique
+Visit.secondUnique
+Visit.localUnique
+Visit.halves
+Visit.reject
+Progress.exact
+Progress.advance
+Progress.replay
+Progress.stopped
+Progress.terminal
+Progress.prefixCount

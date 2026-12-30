@@ -69,6 +69,7 @@ check_bounded() {
         mapping) paths=(mapping-bounded); checks=(step:212:6) ;;
         touch) paths=(touch-bounded); checks=(step:22:6) ;;
         octets) paths=(octets-bounded); checks=(step:14:6) ;;
+        progress) paths=(progress-bounded); checks=(step:34:5) ;;
         visit) paths=(visit-bounded); checks=(step:28:5) ;;
         decimal) paths=(decimal-bounded); checks=(step:11:6) ;;
         admission) paths=(admission-bounded); checks=(step:10:6) ;;
@@ -93,7 +94,7 @@ check_bounded() {
         IFS=: read -r name props hits <<< "$entry"
         proof="${paths[0]}/$name"
         cover="$proof-witnesses"
-        if [[ $model == bytes || $model == pace || $model == mapping || $model == touch || $model == trial || $model == pair || $model == hello || $model == chunk || $model == service || $model == site || $model == admission || $model == visit || $model == decimal || $model == receipt || $model == octets ]]; then cover="${paths[0]}/witnesses"; fi
+        if [[ $model == bytes || $model == pace || $model == mapping || $model == touch || $model == trial || $model == pair || $model == hello || $model == chunk || $model == service || $model == site || $model == admission || $model == progress || $model == visit || $model == decimal || $model == receipt || $model == octets ]]; then cover="${paths[0]}/witnesses"; fi
         printf '0\n' | cmp - "$proof.exit"
         printf '0\n' | cmp - "$cover.exit"
         grep -Fq -- '--unwinding-assertions' "$proof.command"
