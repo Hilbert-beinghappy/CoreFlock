@@ -14,10 +14,10 @@ case "$unit" in
         modules=(proof/{Ledger,Bytes,Use,Lifetime,LifetimeMain}.lean)
         cfiles=(include/cf_{slot,bytes,cell,use}.h src/cf_{slot,bytes,cell,use}.c verification/lifetime/mutations.sh)
         ;;
-    fragment)
-        trace=FRAGMENT-TRACE
+    fragment|capacity)
         docs=(docs/m1-range.md)
-        modules=(proof/Range.lean proof/Fragment.lean proof/FragmentMain.lean)
+        if [[ $unit == fragment ]]; then trace=FRAGMENT-TRACE; mod=Fragment; else trace=CAPACITY-TRACE; mod=Capacity; fi
+        modules=(proof/Range.lean "proof/$mod.lean" "proof/${mod}Main.lean")
         cfiles=(include/cf_range.h src/cf_range.c tools/verification/wp/env.sh tests/range/replay.c
                 verification/range/{bounded.c,bounded.sh,wp.sh,wp-goals.txt,range.acsl})
         ;;

@@ -230,7 +230,7 @@ run_gates() {
     case "$target" in
         slot) suite=ledger ;;
         cell) suite=bytes ;;
-        fragment) model=range; gates=(runtime bounded wp) ;;
+        capacity|fragment) model=range; gates=(runtime bounded wp) ;;
         lifetime) model=cell; gates=(runtime) ;;
         bytes|range|lease|use) ;;
         *) return 64 ;;
