@@ -29,5 +29,16 @@ int main(void)
             if (printf("%u\n",finish_span(key,pos,end,count,pos+count==key.total)) < 0) return 1;
         }
     }
+    for (unsigned mode=1; mode<=3; ++mode)
+        for (unsigned s=1; s<=2; ++s)
+            if (printf("%d\n",active_flow(mode,s)) < 0) return 1;
+    for (unsigned r=0; r<3; ++r)
+        for (unsigned s=1; s<=2; ++s)
+            for (unsigned i=0; i<32; i+=31)
+                if (printf("%u\n",flow_op(r,s,i)) < 0) return 1;
+    const unsigned ticks[] = {0,9999,10000,29999,30000};
+    for (unsigned b=0; b<2; ++b)
+        for (unsigned j=0; j<5; ++j)
+            if (printf("%u\n",remaining(0,ticks[j],object_budget(b!=0))) < 0) return 1;
     return fflush(stdout) != 0;
 }

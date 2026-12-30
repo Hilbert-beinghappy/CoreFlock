@@ -127,3 +127,41 @@ Each row below covers 16 transfers. Measure from the source after fixture creati
 | 2097152 | B | 802 | 928 |
 
 Source write times include permit waits and pipe backpressure. Source verification is included in setup. The source performs no extra digest pass after writing. Receiver read times include waiting for the source. Receiver verification covers a byte comparison and digest check. Queue wait, transport overhead, retries below TLS, saturated cancellation, publication and recovery remain separate measurements. The 45-second alarm included launcher delay on B. Its wrapper elapsed time was approximately 44 seconds.
+
+## Sustained transfers
+
+Within each fresh binding select A to B, B to A, or both. Each mode runs three successive rounds with one outstanding 2 MiB object per active sender and 32 objects per direction per round. Operation numbers 129 through 320 separate sender, round and index. Each concurrent worker owns a distinct buffer. One sends payloads and waits for receipts. The other verifies payloads and sends receipts. Serialize write authorization and debit the same clocks throughout. Do not reset the budget between rounds. A mismatch invalidates the joint run. The fixture measures transport only and cannot publish a slot.
+
+The final argument selects `a2b`, `b2a` or `both`. Runs 24 through 30 allowed 210 seconds per sustained diagnostic including the initial wait on B, with ten seconds per object. The receiver checks every byte and its digest before acknowledging. A mutex serializes permit decisions and a separate mutex prevents concurrent hash helpers inheriting each other's pipe writers. Each lane has one writer. Joins precede counter reconciliation. The offline test includes one simultaneous object per sender. The OS schedule and hashing subprocess are outside the symbolic operation and accounting model.
+
+The duplex-ci-07 and duplex-arm-07 batches audited 132 declarations and exercised 155 CBMC properties, 16 witnesses and 460 trace rows. AMD64 sanitizers passed after 26 TSan startup conflicts. The GCC release digest was `23ed676022db638dd04d3813767fe24c78b984160d3fd69cff5210d8a354182b`.
+
+[Run 24](m2-flow-24-incomplete.csv) failed during the third A to B round. A measured 20,100 and 56,953 ms for the first two rounds and exited with status 1 after reporting 69 sends. The collected B output contained 64 completed receives and no final process status. The sample cannot establish what happened to the last five operations on B. Exclude the whole run from successful throughput results.
+
+Run 27 stopped during certificate retrieval before the workload. The table reports local monotonic intervals in milliseconds, starting before thread creation and ending after the last receipt and join. For each round divide the aggregate payload by the longer interval. The clocks are independent. The intervals exclude authentication and warmup.
+
+| Run | Direction | Round | A ms | B ms | Payload MiB/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [25](m2-flow-25.csv) | B → A | 0 | 31060 | 31117 | 2.057 |
+| 25 | B → A | 1 | 25263 | 25244 | 2.533 |
+| 25 | B → A | 2 | 23282 | 23293 | 2.748 |
+| [26](m2-flow-26.csv) | A → B | 0 | 21149 | 21146 | 3.026 |
+| 26 | A → B | 1 | 27642 | 27640 | 2.315 |
+| 26 | A → B | 2 | 52214 | 52209 | 1.226 |
+| [32](m2-flow-32.csv) | Both | 0 | 102596 | 102514 | 1.248 |
+| 32 | Both | 1 | 103031 | 103033 | 1.242 |
+| 32 | Both | 2 | 100716 | 100717 | 1.271 |
+
+Each active direction completed 32 distinct operations per round with 67,108,864 payload bytes, 196,608 bytes of segment headers and 512 receipt bytes in reverse. Runs 25 and 26 used the original deadlines. Run 32 used the revised deadlines below. The nine accepted rounds account for 805,306,368 verified payload bytes across 384 operations. The fixture repeats identical content. The counts distinguish operation identities within each binding. No application retries occurred. Both processes returned zero on each accepted run. Sampled paths were direct. The totals omit lower-layer framing and retransmissions. Peak resource use requires separate instrumentation.
+
+[Run 28](m2-flow-28-incomplete.csv) ended with status 1 on both endpoints before the first round completed. Both logged 21 A to B and 32 B to A operations. Neither process identified the failing call. Exclude all of these operations from the successful totals.
+
+[Run 29](m2-flow-29-incomplete.csv) ended with status 1 on A after 185 reports. A measured 49,025 and 68,339 ms for rounds zero and one. By the time the collector reached B, its temporary endpoint was gone. Exclude the run. Subsequent collectors return the logs on each existing process connection.
+
+[Run 30](m2-flow-30-incomplete.csv) returned 96 observations and status 1 on each endpoint. The first round took 50,685 ms on A and 50,678 ms on B. Exclude the run. No precise failure site was recorded.
+
+From run 31, bound each whole object by 30 seconds including preparation, pacing, verification and receipt. Keep 10 seconds for the single-object matrix. The slowest complete unidirectional round took 52.214 s for 64 MiB. Allow twice that duration for each of three simultaneous rounds and round the total up to 360 seconds for setup. Heartbeats and reads cannot refresh either deadline. Preserve the original failed trials and check the same exact counts and content. Record the failing operation and elapsed time on abort.
+
+Batch `duplex-ci-09` on Linux AMD64 audited 135 declarations and compared 470 trace rows. CBMC passed 156 properties and covered 16 witnesses. GCC 13 and Clang 18 passed debug and release builds. All four sanitizer checks passed with their negative controls. The log counted 35 TSan startup conflicts before successful executions. The release binary SHA-256 was `e9ef729252786fc2cb12a57ee01cdaf16088225cb8d4fdfe2fde2519af4470b7`. This revision has no native ARM64 result.
+
+[Run 31](m2-flow-31-incomplete.csv) failed after 72 reports on each side. Round zero took 113,820 ms on A and 113,837 ms on B. Operation 228 reached the time limit at 30,013 ms on B and 30,019 ms on A. The reverse operation 198 also failed at 4,499 ms on A and 3,907 ms on B. Both processes returned 1. These elapsed times identify the expired operation but do not isolate the network or scheduling cause.

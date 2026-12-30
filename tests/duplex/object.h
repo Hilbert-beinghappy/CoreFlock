@@ -43,4 +43,19 @@ static inline uint32_t finish_span(struct trial_key k, uint32_t pos, uint32_t en
         k.op,pos,end,k.total,k.op,count,1,1,1,digest
     });
 }
+
+static inline unsigned flow_op(unsigned round, unsigned sender, unsigned index)
+{
+    if (round >= 3 || (sender != 1 && sender != 2) || index >= 32) return 0;
+    return 129u + 64u*round + 32u*(sender-1u) + index;
+}
+
+static inline int active_flow(unsigned mode, unsigned sender)
+{
+    return (sender == 1 || sender == 2) && (mode == sender || mode == 3);
+}
+static inline uint32_t object_budget(_Bool sustained)
+{
+    return sustained ? 30000u : 10000u;
+}
 #endif

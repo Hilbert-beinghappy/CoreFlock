@@ -103,3 +103,21 @@ theorem width (n : Nat) : (group n).length * 16 ≤ 32 := by
   unfold group
   split <;> simp
 end Adjacent
+
+namespace StreamWindow
+
+def budget (sustained : Bool) : Nat := if sustained then 30000 else 10000
+
+theorem bounded (b : Bool) : 0 < budget b ∧ budget b ≤ 30000 := by
+  cases b <;> decide
+
+theorem absolute (s n : Nat) (b : Bool)
+    (h : Deadline.remaining s n (budget b) > 0) :
+    s ≤ n ∧ n - s < 30000 := by
+  have e := (Deadline.exact s n (budget b)).mp h
+  have a := bounded b
+  omega
+
+theorem cutoff (s : Nat) (b : Bool) :
+    Deadline.remaining s (s + budget b) (budget b) = 0 := Deadline.boundary _ _
+end StreamWindow

@@ -44,3 +44,29 @@ def row (total pos : Nat) :=
 theorem boundaries : [8192,65536,262144,2097152].map (fun n => row n 0) = [2,1,1,1] := by decide
 theorem lastByte : row 2097152 2097151 = 2 := by decide
 end ObjectTrial
+
+namespace Sustained
+
+def operation (round sender index : Nat) := 129 + 64*round + 32*(sender-1) + index
+
+theorem bounds (r s i : Nat) (a : r < 3) (b : s = 1 ∨ s = 2) (c : i < 32) :
+    129 ≤ operation r s i ∧ operation r s i ≤ 320 := by
+  unfold operation
+  omega
+
+theorem unique (r s i u t j : Nat) (b : s = 1 ∨ s = 2)
+    (c : i < 32) (d : t = 1 ∨ t = 2) (e : j < 32)
+    (h : operation r s i = operation u t j) : r = u ∧ s = t ∧ i = j := by
+  unfold operation at h
+  omega
+
+def schedule (mode sender : Nat) : Bool :=
+  (sender == 1 || sender == 2) && (mode == sender || mode == 3)
+
+theorem both (m : Nat) : (schedule m 1 && schedule m 2) = true ↔ m = 3 := by
+  simp [schedule]
+  omega
+
+theorem accounting : 32*2097152 = 67108864 ∧ 32*128*48 = 196608 ∧
+    3*4*32*2097152 = 805306368 := by decide
+end Sustained

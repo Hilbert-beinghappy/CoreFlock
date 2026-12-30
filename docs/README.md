@@ -19,6 +19,8 @@ The trial action enum now uses the tag `enum cf_trial_action` so it can coexist 
 
 ## Implementation status
 
+The [two-host measurements](m2-duplex.md) use the [C test supervisor](../tests/duplex/peer.c) and [object transfer loops](../tests/duplex/objects.h). The supervisor connects the resident process to authenticated control and data streams.
+
 CoreFlock aims to share spare computing capacity while each machine keeps control of its own resources. The current C17 core handles [slot accounting](m1-slot.md), [byte ranges](m1-range.md), [lease transfers](m1-lease.md), [byte access](m1-bytes.md), [managed cells](m1-cell.md) and [last use](m1-use.md). The [integrated checks](m1-amd64.md) cover these components on Linux AMD64 in Docker. Distributed RAM, GPU execution and the cluster CLI remain pending.
 
 Each change to a core starts with a Lean specification, examples and a check of theorem dependencies. The C checks cover the source contracts, bounded properties, a comparison with the executable model and separate sanitizer runs. Local controllers must supply authenticated receipts, ordered events and exclusive access. The tests use controlled inputs for those assumptions.

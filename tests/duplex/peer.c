@@ -34,6 +34,22 @@ static int wait_ms(struct deadline limit)
     return (int)remaining(limit.start,now,limit.budget);
 }
 
+static pthread_mutex_t meter_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Reserve in the same order as the shared monotonic observations. */
+static uint32_t reserve(struct meter *meter, struct deadline limit, unsigned lane, size_t size)
+{
+    if (pthread_mutex_lock(&meter_lock)) return 2;
+    uint64_t now;
+    uint32_t permit;
+    if (lane > 1 || size > (lane ? 16384u : 1024u) || !sample_ms(&now) ||
+        !remaining(limit.start,now,limit.budget))
+        permit = cf_permit(&meter->state,0,0,0,1);
+    else permit = charge(meter,now,lane,(uint32_t)size);
+    if (pthread_mutex_unlock(&meter_lock)) _exit(3);
+    return permit;
+}
+
 /* All calls for one paired exchange share a single monotonic start. */
 static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd, void *buf, size_t size, int send_bytes)
 {
@@ -49,10 +65,7 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
         if (ready != 1 || !(event.revents & event.events) ||
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
         if (meter && send_bytes) {
-            uint64_t now;
-            if (!sample_ms(&now) || !remaining(limit.start,now,limit.budget) ||
-                lane > 1 || size > (lane ? 16384u : 1024u)) return 0;
-            const uint32_t permit = charge(meter,now,lane,(uint32_t)size);
+            const uint32_t permit = reserve(meter,limit,lane,size);
             if (permit == 2) return 0;
             if (!permit) {
                 if (poll(NULL,0,1) < 0 && errno != EINTR) return 0;
@@ -167,7 +180,9 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (poll(&reply,1,0) != 0) return 1;
     }
     if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
-    if (report != 1 && !matrix(f,&mtr,role,g,report,report ? 16u : 1u)) return 1;
+    if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report,report ? 16u : 1u)) return 1;
+    if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
+    if (report >= 3 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
                          (unsigned long long)mtr.bytes[1]) < 0) return 1;
     return fflush(stdout) != 0;
@@ -175,7 +190,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    alarm(45);
+    alarm(report >= 3 ? 360u : 45u);
     struct local_loop loop = {0};
     pthread_t thread;
     unsigned count = 0;
@@ -232,7 +247,14 @@ int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
     if (argc == 1) return stalled() || check(0) || check(1);
-    if (argc != 3 && (argc != 4 || strcmp(argv[3],"objects"))) return 2;
+    if (argc != 3 && argc != 4) return 2;
+    const char *modes[] = {"objects","a2b","b2a","both"};
+    int mode = 1;
+    if (argc == 4) {
+        mode = 0;
+        for (int i=0; i<4; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
+        if (!mode) return 2;
+    }
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;
     uint32_t g = 0;
     for (const char *p=argv[2]; *p; ++p) {
@@ -242,5 +264,5 @@ int main(int argc, char **argv)
         g = g*10u + digit;
     }
     if (!role || !g) return 2;
-    return run((struct streams){3,4,5,6},role,g,argc == 4 ? 2 : 1);
+    return run((struct streams){3,4,5,6},role,g,mode);
 }
