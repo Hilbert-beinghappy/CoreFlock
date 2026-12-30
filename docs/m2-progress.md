@@ -1,0 +1,5 @@
+# RAM completion records
+
+The single owner starts at cursor 1 after both pools have been verified. Consume exactly one completion at a time in four consecutive groups of N records. Groups cover local U verification and inversion, remote V exchange and inversion, local V verification, and remote U exchange. Each exchange also names the evicted local block. Both outbound versions are 2. Input versions are 1 on the first pass and 2 on the second. Local records use UINT32_MAX for the absent eviction and zero for the absent outbound version.
+
+Each record binds a nonzero attempt and its cursor to the actual block, input version, final version, eviction and outbound version. The verifier supplies a positive check only after content, version and ownership evidence is complete, including cleanup on exchange. The client cannot provide this check. This validator neither hashes nor moves data. A mismatch cancels the attempt with cursor zero. Retain terminal results outside the validator. Only 4N+1 indicates complete coverage. Do not reuse attempt IDs.
