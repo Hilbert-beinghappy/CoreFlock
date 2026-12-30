@@ -18,7 +18,13 @@ void check_window(void)
     __CPROVER_assert(d <= t, "window.limit");
     __CPROVER_assert(!d || d > 3ULL*l, "window.cleanup");
     __CPROVER_assert(full <= UINT32_MAX || !d, "window.wide");
+    __CPROVER_assert(n != 384 || t > 18000000 || f+2ULL*x < 500000 || !d,
+                     "window.saturated");
+    __CPROVER_assert(n != 384 || f != 139719 || x != 217004 || t > 18000000 || !d,
+                     "window.locked75");
 #ifdef WITNESSES
+    __CPROVER_cover(n == 384 && f == 139719 && x == 217004 && l == 1 && t == 18000000 && !d);
+    __CPROVER_cover(n == 384 && f == 99999 && x == 200000 && l == 12 && d == 18000000);
     __CPROVER_cover(d == UINT32_MAX);
     __CPROVER_cover(d && d == t && n == 1536);
     __CPROVER_cover(valid && !d && full > UINT32_MAX);

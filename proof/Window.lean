@@ -53,3 +53,29 @@ theorem lastMillisecond :
     deadline 384 131824 149676 825889 18000000 = 0 ∧
     deadline 384 131824 149676 825888 17999999 = 0 := by decide
 end Window
+
+namespace Window
+theorem smallGate (f x l elapsed : Nat) :
+    deadline 384 f x l (18000000-elapsed) ≠ 0 ↔
+    f > 0 ∧ x > 0 ∧ l > 0 ∧ 36*(f+2*x) + 3*l + elapsed ≤ 18000000 := by
+  rw [fit]
+  simp [allowed,required]
+  omega
+
+theorem saturated (f x l t : Nat) (h : 500000 ≤ f+2*x) (cap : t ≤ 18000000) :
+    deadline 384 f x l t = 0 := by
+  apply Classical.byContradiction
+  intro live
+  have ok := (fit _ _ _ _ _).mp live
+  unfold allowed required at ok
+  simp at ok
+  omega
+
+theorem locked75 (l elapsed : Nat) :
+    deadline 384 139719 217004 l (18000000-elapsed) = 0 :=
+  saturated _ _ _ _ (by decide) (by omega)
+
+theorem locked75Cost (l : Nat) :
+    required 384 139719 217004 l = 20654172 + 3*l := by
+  simp [required]
+end Window

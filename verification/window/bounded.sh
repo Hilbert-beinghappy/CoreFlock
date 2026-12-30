@@ -32,10 +32,10 @@ run step --all-properties --trace --unwinding-assertions --bounds-check --pointe
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/step.log"
 tail -5 "$out/step.log"
-grep -E '^\*\* 0 of 28 failed' "$out/step.log"
-for name in fit exact limit cleanup wide; do
+grep -E '^\*\* 0 of 32 failed' "$out/step.log"
+for name in fit exact limit cleanup wide saturated locked75; do
     grep -F '[check_window.assertion.' "$out/step.log" | grep -F " window.$name: SUCCESS"
 done
 run witnesses -DWITNESSES --cover cover --show-test-suite
-grep -E '^\*\* 5 of 5 covered ' "$out/witnesses.log"
+grep -E '^\*\* 7 of 7 covered ' "$out/witnesses.log"
 echo "CBMC window checks complete"

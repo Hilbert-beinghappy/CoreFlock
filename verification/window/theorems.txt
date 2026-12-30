@@ -5,3 +5,7 @@ Window.overhead
 Window.slow
 Window.direct54
 Window.lastMillisecond
+Window.smallGate
+Window.saturated
+Window.locked75
+Window.locked75Cost
