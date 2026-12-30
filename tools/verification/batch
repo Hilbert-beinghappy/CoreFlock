@@ -23,15 +23,15 @@ printf 'role=%s\nbatch=%s\n' "$role" "$batch" > "$stage/$batch/BATCH"
 inputs=(BATCH)
 case "${COREFLOCK_UNIT:-default}" in
   default) runner="verification/$role.sh" ;;
-  bytes|capacity|cell|fragment|ingress|lease|lifetime|link|mesh|preflight|range|swap|use|views) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
+  bytes|capacity|cell|fragment|ingress|lease|lifetime|link|mesh|pace|preflight|range|swap|use|views) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
   *) reject 'unsupported verification unit' ;;
 esac
 for file in "$@"; do
   [[ $file =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.-]*)+$ ]] ||
     reject 'invalid path'
   case "$file" in
-    proof/*|verification/*|src/*|include/*|tests/*|tools/verification/*) ;;
-    docs/m1-*.md) [[ ${file#docs/} != */* ]] || reject 'nested document' ;;
+    worker/*|proof/*|verification/*|src/*|include/*|tests/*|tools/verification/*) ;;
+    docs/m1-*.md|docs/m2-*.md) [[ ${file#docs/} != */* ]] || reject 'nested document' ;;
     *) reject 'input outside permitted directories' ;;
   esac
   lower=$(printf '%s' "$file" | tr 'A-Z' 'a-z')
