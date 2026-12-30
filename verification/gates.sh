@@ -230,7 +230,7 @@ run_gates() {
     case "$target" in
         slot) suite=ledger ;;
         cell) suite=bytes ;;
-        swap) model=bytes; gates=(runtime bounded wp) ;;
+        swap|views) model=bytes; gates=(runtime bounded wp) ;;
         capacity|fragment) model=range; gates=(runtime bounded wp) ;;
         lifetime) model=cell; gates=(runtime) ;;
         bytes|range|lease|use) ;;
