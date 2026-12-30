@@ -19,7 +19,7 @@ The trial action enum now uses the tag `enum cf_trial_action` so it can coexist 
 
 ## Implementation status
 
-The [read-only CLI](../cli/preview.c) checks [admission requests](m2-preview.md) against an owner-supplied snapshot.
+The [read-only CLI](../cli/preview.c) checks [admission requests](m2-preview.md) against an owner-supplied snapshot. The [single-job worker](../cli/job.c) accepts [page tests and status queries](m2-job.md).
 
 Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). Check [job admission](m2-admission.md) with [cf_admit](../worker/cf_admission.c) before reading input. Use [cf_digit](../worker/cf_decimal.c) for [lossless decimal fields](m2-decimal.md). The C17 archive exports 24 functions across 19 module headers.
 

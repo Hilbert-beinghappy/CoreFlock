@@ -11,7 +11,7 @@ mkdir "$out"
 spec=(verification/preview/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Decimal.lean,Admission.lean,Preview.lean,PreviewMain.lean} docs/m2-preview.md)
 kernel=(verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
         verification/preview/{build.sh,c.sh,bounded.c} worker/cf_{decimal,admission}.{c,h}
-        cli/preview.{c,h} tests/preview/owner.c)
+        cli/frame.h cli/preview.{c,h} tests/preview/owner.c)
 trace=tests/preview/expected.txt
 shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tests/preview/events.txt tools/verification/{preview-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"

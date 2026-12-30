@@ -7,7 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
-    session|record|resident|duplex|preview) unit=$1; suite=$1 ;;
+    session|record|resident|duplex|preview|job) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     decimal) unit=decimal; suite=decimal; overflow=18446744073709551616; fixture=tests/decimal/detectors.c ;;
@@ -65,6 +65,10 @@ if [[ $unit == preview ]]; then
     sources=(worker/cf_admission.c worker/cf_decimal.c cli/preview.c)
     common+=(-Iworker)
 fi
+if [[ $unit == job ]]; then
+    sources=(worker/cf_{admission,decimal,touch}.c cli/job.c)
+    common+=(-Iworker)
+fi
 if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
@@ -96,7 +100,10 @@ check_trace() {
 
 # The fixed session integration replay takes no input. Its two compiler
 # builds and trace comparisons run in verification/session/build.sh.
-if [[ $unit == preview ]]; then
+if [[ $unit == job ]]; then
+    test "$(wc -l < "$expected")" = 12
+    sha256sum "${sources[@]}" cli/{frame,job,preview}.h "$events" "$expected" job/context | tee runtime/inputs
+elif [[ $unit == preview ]]; then
     test "$(wc -l < "$expected")" = 23
     sha256sum "${sources[@]}" cli/preview.h "$events" "$expected" preview/context | tee runtime/inputs
 elif [[ $unit == resident ]]; then
@@ -171,8 +178,8 @@ fi
 run_detector() {
     local name=$1 input=$2 attempt max_starts=48
     for ((attempt=1; attempt<=max_starts; ++attempt)); do
-        if [[ $unit == preview && $input == "$events" ]]; then
-            capture "$name" "runtime/$name" < "$input" 3<preview/context
+        if [[ ( $unit == preview || $unit == job ) && $input == "$events" ]]; then
+            capture "$name" "runtime/$name" < "$input" 3<"$unit/context"
         else
             capture "$name" "runtime/$name" < "$input"
         fi
@@ -210,7 +217,7 @@ for tool in address undefined leak thread; do
     if [[ $tool == thread ]]; then flags+=(-pthread); fi
     build "$tool" "${flags[@]}" "${sources[@]}"
     nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
-    if [[ ( $unit == session || $unit == duplex || $unit == record || $unit == resident || $unit == preview ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
+    if [[ ( $unit == session || $unit == duplex || $unit == record || $unit == resident || $unit == preview || $unit == job ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
     build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
     run_detector "$tool" "$events"
     check_trace "$tool"
