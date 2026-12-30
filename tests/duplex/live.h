@@ -14,4 +14,19 @@ static inline uint32_t remaining(uint64_t start, uint64_t now, uint32_t budget)
     if (now < start || now - start >= budget) return 0;
     return budget - (uint32_t)(now - start);
 }
+
+#include "cf_pace.h"
+struct meter {
+    struct cf_pace state;
+    uint64_t start, previous;
+    uint64_t bytes[2];
+};
+
+static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint32_t bytes)
+{
+    if (now < m->previous || now < m->start || now - m->start >= 7200000)
+        return cf_permit(&m->state,0,lane,bytes,1);
+    m->previous = now;
+    return cf_permit(&m->state,(uint32_t)(now - m->start),lane,bytes,0);
+}
 #endif

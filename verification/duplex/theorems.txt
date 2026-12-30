@@ -71,6 +71,18 @@ Resident.boundedTicket
 Resident.twice
 Resident.noRestart
 Resident.last
+Pace.separate
+Pace.selected
+Pace.exactContract
+Pace.revoke
+Pace.expiry
+Pace.latched
+Pace.noWrite
+Pace.admitted
+Pace.spend
+Pace.cumulative
+Pace.rolling
+Pace.reachable
 Live.idle
 Live.stopped
 Live.evidence
@@ -79,3 +91,7 @@ Deadline.exact
 Deadline.noExtension
 Deadline.boundary
 Deadline.reversal
+Meter.ordered
+Meter.closed
+Meter.regression
+Meter.sample
