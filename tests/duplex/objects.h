@@ -369,6 +369,20 @@ static int hold_signal(struct swap_trial *t, struct deadline limit, unsigned sen
     return hold_control(t,limit,sender,&wire,sizeof wire) && !memcmp(&wire,&want,sizeof want);
 }
 
+static int reject_slot(struct swap_trial *t, struct deadline limit, unsigned ticket)
+{
+    const unsigned ref = supervisor_ticket(ticket,CF_VERIFIED);
+    const struct cf_completion failed = {cf_encode32(ref),cf_encode32(CF_VERIFIED),cf_encode32(0)};
+    struct cf_completion wire = failed;
+    if (!ref || cf_consume(CF_RECEIVING,ref,failed,1) ||
+        !io(limit,NULL,0,t->command,&wire,sizeof wire,1)) return 0;
+    const int left = wait_ms(limit);
+    struct pollfd reply = {t->reply,POLLIN,0};
+    unsigned char phase;
+    return left && poll(&reply,1,left) == 1 && reply.revents == POLLHUP &&
+           read(t->reply,&phase,1) == 0 && wait_ms(limit) > 0;
+}
+
 static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
 {
     unsigned char *slot = t->slots[0];
@@ -404,6 +418,21 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
         !object_exchange(t->f,t->meter,slot,get,spec,!owner,report)) return 0;
     const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (after < before || after-before != 2103296) return 0;
+    const int corrupt = report == 10;
+    if (corrupt && owner) slot[get.total-1] ^= 1u;
+    char observed[64];
+    const int hashed = hash_buffer(limit,slot,get.total,observed);
+    const unsigned action = slot_action(hashed != 0,hashed && !memcmp(observed,expected,64));
+    if (corrupt) {
+        if (action != (owner ? 2u : 1u) || !hold_signal(t,limit,2,6) ||
+            withheld_step(phase,get.op,get.total,0)) return 0;
+        if (owner && (!reject_slot(t,limit,ticket) || !wipe_slot(slot))) return 0;
+        if (!hold_signal(t,limit,1,7)) return 0;
+        if (!owner && (!reject_slot(t,limit,ticket) || !wipe_slot(slot))) return 0;
+        if (!hold_signal(t,limit,2,8)) return 0;
+        return printf("corrupt 514 1 0 0\n") > 0;
+    }
+    if (action != 1) return 0;
     const unsigned done = withheld_step(phase,get.op,get.total,1);
     if (done != 3 || withheld_step(done,get.op,get.total,1) ||
         !confirm_step(t,limit,ticket,CF_VERIFIED,CF_PREPARED) ||

@@ -95,4 +95,11 @@ static inline int held_balance(uint64_t tx, uint64_t rx, uint64_t ctrl, uint64_t
 {
     return tx == 2103296 && rx == 2103296 && ctrl == 128 && reply == 128;
 }
+
+static inline unsigned slot_action(unsigned hashed, unsigned same)
+{
+    if (hashed != 1) return 0;
+    if (!same) return 2;
+    return same == 1 ? 1u : 0u;
+}
 #endif

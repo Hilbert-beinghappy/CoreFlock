@@ -431,3 +431,27 @@ theorem missingBarrier (tx rx ctrl reply : Nat) (h : ctrl = 112 ∨ reply = 112)
   unfold balanced
   omega
 end Withhold
+
+namespace SlotCheck
+def action (hashed same : Nat) : Nat :=
+  if hashed ≠ 1 then 0 else if same = 0 then 2 else if same = 1 then 1 else 0
+
+theorem commit (h m : Nat) : action h m = 1 ↔ h = 1 ∧ m = 1 := by
+  unfold action
+  split <;> try split
+  all_goals try split
+  all_goals omega
+
+theorem fault (h m : Nat) : action h m = 2 ↔ h = 1 ∧ m = 0 := by
+  unfold action
+  split <;> try split
+  all_goals try split
+  all_goals omega
+
+theorem noDelivery (h m t : Nat) (bad : action h m = 2) :
+    Withhold.step 2 514 2097152 m = 0 ∧ Resident.consume 3 t t 3 m true = 0 := by
+  have x := (fault h m).mp bad
+  simp [Withhold.step,Resident.consume,Service.step,x.2]
+
+theorem missing (m : Nat) : action 0 m = 0 := by simp [action]
+end SlotCheck

@@ -191,3 +191,7 @@ Withhold.terminal
 Withhold.once
 Withhold.accounting
 Withhold.missingBarrier
+SlotCheck.commit
+SlotCheck.fault
+SlotCheck.noDelivery
+SlotCheck.missing
