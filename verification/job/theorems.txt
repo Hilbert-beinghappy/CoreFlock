@@ -25,3 +25,5 @@ Job.once
 Job.query
 Job.success
 Job.reconnect
+Job.retained
+Job.isolated

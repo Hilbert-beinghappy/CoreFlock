@@ -42,6 +42,10 @@ for cc in gcc-13 clang-18; do
             "$dest" 3<"$bad" < "$input" > "$dest.bad" || rc=$?
             test "$rc" = 2 && test ! -s "$dest.bad" || exit 1
         done
+        "$cc" "${common[@]}" "${flags[@]}" tests/job/reconnect.c -o "$dest-client"
+        timeout -k 1s 10s "$dest-client" "$dest" > "$dest.replies"
+        for row in 2 5 4 3; do sed -n "${row}p" "$expected"; done | cmp - "$dest.replies"
+        echo "PASS reconnect $cc $mode"
         echo "PASS AMD64 $cc $mode job"
     done
 done

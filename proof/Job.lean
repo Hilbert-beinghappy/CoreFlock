@@ -57,3 +57,18 @@ theorem success (t m u : Nat) : finish t m u = 2 ↔ t = 1 ∧ m = 165 ∧ u = 1
 
 theorem reconnect : decideJob ⟨8,7,2⟩ {Admission.good with session := 3, claimed := 3, ceiling := 0} 8 7 2 = 2 := by decide
 end Job
+
+namespace Job
+def disconnect (s : Slot) : Slot := s
+
+theorem retained (p r : Nat) (v : Admission.Request) (hp : p ≠ 0) (hr : r ≠ 0)
+    (valid : Admission.valid {v with used := 0, ceiling := 4096, bytes := 4096}) :
+    decideJob (disconnect ⟨p,r,2⟩) v p r 2 = 2 ∧
+    decideJob (disconnect ⟨p,r,2⟩) v p r 1 = 2 := by
+  have ok := (Admission.allow _).mpr valid
+  simp [disconnect,decideJob,hp,hr,ok]
+
+theorem isolated (p r q : Nat) (v : Admission.Request) (h : p ≠ q) :
+    decideJob (disconnect ⟨p,r,2⟩) v q r 2 = 0 := by
+  simp [disconnect,decideJob,h]
+end Job
