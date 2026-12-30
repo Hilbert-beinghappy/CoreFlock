@@ -252,3 +252,9 @@ A separate `wait` record carries operation ID, transmit flag, data readiness, co
 ### Sustained transfer memory
 
 For each 32-object round, sample the container cgroup before and after transfer without resetting shared counters. A `memory` record gives round index, classification, memory limit, swap limit, starting peak, ending current use and ending peak in bytes. A new lifetime high (2) occurred within the sample interval. An unchanged high (1) only bounds the round from above. Both include helpers and prior allocations. Neither measures host physical residency. An unavailable counter produces an explicit missing record and leaves memory acceptance open. Inconsistent readings, nonzero swap allowance or divergence from the 256 MiB test limit invalidate the measurement.
+
+### Application bytes by round
+
+Each `account` row contains a zero-based round, outgoing and incoming object counts, data sent, data received, acknowledgements sent and acknowledgements received. Count bytes actually returned by successful writes and reads. Check both directions after the transfer threads join. Each object contributes 2,097,152 payload bytes, 128 headers of 48 bytes and one 16-byte acknowledgement travelling the opposite way. A mismatched count or any surplus byte invalidates the round. Idle directions must have zero corresponding traffic. The one-object window performs no application retransmissions. Transport retries and TLS overhead remain outside these counters.
+
+See [run 46](m2-peak-46.csv) for the preceding bidirectional container high-water measurements.
