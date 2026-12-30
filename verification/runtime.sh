@@ -1,0 +1,125 @@
+#!/bin/bash
+# Run once from a fresh batch on A. Keep command lines, outputs and statuses.
+set -euo pipefail
+export LC_ALL=C
+ulimit -c 0
+test "$(uname -sm)" = 'Linux x86_64'
+mkdir runtime
+events=tests/ledger/events.txt
+expected=tests/ledger/expected.txt
+fixture=tests/ledger/detectors.c
+sources=(src/cf_slot.c tests/ledger/replay.c)
+common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
+        -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
+
+report() { printf '%s\n' "$*" | tee -a runtime/summary; }
+fail() { report "FAIL $*"; exit 1; }
+capture() {
+    local prefix="runtime/$1"
+    shift
+    printf '%q ' "$@" > "$prefix.command"
+    if "$@" > "$prefix.out" 2> "$prefix.err"; then rc=0; else rc=$?; fi
+    echo "$rc" > "$prefix.status"
+}
+require_clean() {
+    if (( rc != 0 )) || test -s "runtime/$1.err"; then
+        cat "runtime/$1.err" >&2
+        fail "$1 exit=$rc"
+    fi
+}
+build() {
+    local name=$1
+    shift
+    capture "$name.build" "$@" -o "runtime/$name"
+    require_clean "$name.build"
+}
+check_trace() {
+    require_clean "$1"
+    diff -u "$expected" "runtime/$1.out" || fail "$1 trace differs"
+    sha256sum "runtime/$1.out"
+}
+
+test -s "$events" && test -s "$expected" || fail 'empty fixture'
+test "$(wc -l < "$events")" = "$(wc -l < "$expected")" || fail 'incomplete trace'
+sha256sum "${sources[@]}" include/cf_slot.h "$fixture" "$events" "$expected" | tee runtime/inputs
+for cc in gcc-13 clang-18; do
+    "$cc" --version | tee "runtime/$cc.version"
+    if [[ $cc == gcc-13 ]]; then version=$("$cc" -dumpfullversion); else version=$("$cc" -dumpversion); fi
+    case "$cc:$version" in
+        gcc-13:13.3.0|clang-18:18.1.3) ;;
+        *) fail "$cc version mismatch" ;;
+    esac
+    capture "$cc.control" "$cc" "${common[@]}" -DBAD_ABI -fsyntax-only "$fixture"
+    if (( rc == 0 )) || ! grep -Fq 'intentional slot ABI mismatch' "runtime/$cc.control.err"; then
+        fail "$cc failed to reject a wrong ABI"
+    fi
+    for mode in debug release; do
+        if [[ $mode == debug ]]; then flags=(-O0 -g3); else flags=(-O2 -DNDEBUG); fi
+        name=$cc-$mode
+        build "$name" "$cc" "${common[@]}" "${flags[@]}" "${sources[@]}"
+        capture "$name" "runtime/$name" < "$events"
+        check_trace "$name"
+        report "E02 AMD64 $name PASS (ABI control rejected)"
+    done
+done
+
+case_no=0
+for bad in '' '0 0 1 0' '0 0 1 0 4294967296' '0 0 1 0 -1' '0 0 1 0 1 2'; do
+    name="invalid-$(( ++case_no ))"
+    printf '%s\n' "$bad" > "runtime/$name.in"
+    capture "$name" runtime/clang-18-release < "runtime/$name.in"
+    (( rc == 2 )) && grep -q '^invalid input at row 1$' "runtime/$name.err" ||
+        fail "$name malformed input accepted"
+done
+
+# A high-entropy Linux layout can collide with TSan's shadow range.
+# A retry is only for a documented pre-main runtime failure. Keep every log,
+# require an actual tested run, and never alter ASLR, seccomp or test flags.
+run_detector() {
+    local name=$1 input=$2 attempt
+    for ((attempt=1; attempt<=12; ++attempt)); do
+        capture "$name" "runtime/$name" < "$input"
+        if [[ $tool != thread || $rc == 0 ]] ||
+           ! grep -Eq '^ThreadSanitizer: CHECK failed: tsan_platform_linux.cpp:[0-9]+ .*personality.*ADDR_NO_RANDOMIZE' "runtime/$name.err" ||
+           test -s "runtime/$name.out" ||
+           grep -Eq 'WARNING: ThreadSanitizer|SUMMARY: ThreadSanitizer' "runtime/$name.err"; then
+            return 0
+        fi
+        for suffix in err out status; do
+            mv "runtime/$name.$suffix" "runtime/$name.startup-$attempt.$suffix"
+        done
+        report "TSan pre-main layout conflict ($name attempt=$attempt exit=$rc)"
+    done
+    report "E05 TSan BLOCKED (no usable layout after 12 starts)"
+    exit 77
+}
+for tool in address undefined leak thread; do
+    case "$tool" in
+        address) symbol=__asan_init; pattern='AddressSanitizer: heap-buffer-overflow'; want=81 ;;
+        undefined) symbol=__ubsan_handle; pattern='runtime error: signed integer overflow'; want=82 ;;
+        leak) symbol=__lsan_init; pattern='4 byte(s) leaked in 1 allocation(s)'; want=83 ;;
+        thread) symbol=__tsan_init; pattern='ThreadSanitizer: data race'; want=84 ;;
+    esac
+    # Sanitizer runtimes can parse one another's common options.
+    unset ASAN_OPTIONS UBSAN_OPTIONS LSAN_OPTIONS TSAN_OPTIONS
+    case "$tool" in
+        address) export ASAN_OPTIONS="detect_leaks=0:halt_on_error=1:exitcode=$want" ;;
+        undefined) export UBSAN_OPTIONS="halt_on_error=1:exitcode=$want" ;;
+        leak) export LSAN_OPTIONS="exitcode=$want" ;;
+        thread) export TSAN_OPTIONS="halt_on_error=1:exitcode=$want" ;;
+    esac
+    env | grep -E '^(ASAN|LSAN|UBSAN|TSAN)_OPTIONS=' >> runtime/options
+    flags=(clang-18 "${common[@]}" -g -O0 -fno-omit-frame-pointer "-fsanitize=$tool" -fno-sanitize-recover=all)
+    if [[ $tool == thread ]]; then flags+=(-pthread); fi
+    build "$tool" "${flags[@]}" "${sources[@]}"
+    nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
+    build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
+    run_detector "$tool" "$events"
+    check_trace "$tool"
+    run_detector "$tool.control" /dev/null
+    if (( rc != want )) || ! grep -Fq "$pattern" "runtime/$tool.control.err"; then
+        cat "runtime/$tool.control.err" >&2
+        fail "$tool control exit=$rc expected=$want"
+    fi
+    report "E05 $tool PASS (control exit=$rc, $pattern)"
+done

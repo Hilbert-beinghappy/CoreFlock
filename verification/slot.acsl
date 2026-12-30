@@ -1,0 +1,37 @@
+/*@ logic integer cf_route(integer p, integer k) =
+    k >= 10 ? p :
+    (p == 0 && k == 0) ? 1 :
+    (p == 1 && k == 1) ? 2 :
+    (p == 1 && k == 2) ? 0 :
+    (p == 1 && k == 3) ? 4 :
+    (p == 1 && k == 6) ? 6 :
+    (p == 1 && k == 7) ? 6 :
+    (p == 2 && k == 4) ? 3 :
+    (p == 2 && k == 6) ? 4 :
+    (p == 2 && k == 7) ? 6 :
+    (p == 3 && k == 5) ? 2 :
+    (p == 3 && k == 6) ? 5 :
+    (p == 3 && k == 7) ? 6 :
+    (p == 4 && k == 7) ? 6 :
+    (p == 4 && k == 8) ? 0 :
+    (p == 5 && k == 5) ? 4 :
+    (p == 5 && k == 7) ? 6 :
+    (p == 6 && k == 9) ? 4 :
+    p;
+    predicate cf_tag(integer g, integer n, integer k, integer eg, integer en, integer len) =
+    ((k == 0) ? (((g + 1) <= 4294967295) && ((eg == (g + 1)) && ((en == 0) && ((1 <= len) && (len <= 4))))) : ((eg == g) && ((len == 0) && ((k == 4) ? (((n + 1) <= 4294967295) && (en == (n + 1))) : (en == n)))));
+*/
+/*@ assigns \nothing;
+    ensures \result == cf_route(p,k);
+*/
+/*@ assigns \nothing;
+    ensures \result == 0 || \result == 1;
+    ensures (\result == 1) <==> cf_tag(g,n,e.kind,e.gen,e.seq,e.size);
+*/
+/*@ requires \valid(s);
+    assigns *s;
+    ensures \result == 0 || \result == 1;
+    ensures (\result == 1) <==> (cf_tag(\old(s->gen),\old(s->seq),e.kind,e.gen,e.seq,e.size) && cf_route(\old(s->phase),e.kind) != \old(s->phase));
+    ensures \result == 0 ==> (s->phase == \old(s->phase) && s->gen == \old(s->gen) && s->seq == \old(s->seq) && s->used == \old(s->used));
+    ensures \result == 1 ==> (s->phase == cf_route(\old(s->phase),e.kind) && s->gen == e.gen && s->seq == e.seq && s->used == (s->phase == 0 ? 0 : (e.kind == 0 ? e.size : \old(s->used))));
+*/

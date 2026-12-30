@@ -1,0 +1,4 @@
+d07bdb558d9fa1779b99cdec03e69aa6be5d8d348a0fb83dce3f30f973617dc1  docs/m1-slot.md
+c05a8a69b15e492c2737ee00ef6578110f11f6e2a19948b57e8236f629df9dc8  tests/ledger/events.txt
+a58af942fd4b09b4e83bcb14a36397ae865bc949a1aa5798229bc359d44de945  tests/ledger/expected.txt
+91b1bb7f5b3cfc25108f3a5e8500e563e29071b3405150f64f10e9fbc4beef58  verification/slot.acsl

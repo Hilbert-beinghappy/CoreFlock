@@ -4,7 +4,7 @@ namespace Ledger
 
 abbrev limit : Nat := 4294967295
 
-structure Slot where
+@[ext] structure Slot where
   phase : Nat
   gen : Nat
   seq : Nat

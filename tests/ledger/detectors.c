@@ -1,0 +1,44 @@
+/* Deliberately broken, separately compiled controls. Never link into replay. */
+#include "cf_slot.h"
+
+#include <limits.h>
+#include <stdlib.h>
+
+#if defined(BAD_ABI)
+_Static_assert(sizeof(struct cf_slot) == 15, "intentional slot ABI mismatch");
+#elif defined(BAD_THREAD)
+#include <pthread.h>
+static volatile int shared;
+static void *write_shared(void *arg)
+{
+    shared = 1;
+    return arg;
+}
+#endif
+
+int main(void)
+{
+#if defined(BAD_ADDRESS)
+    unsigned char *base = malloc(1);
+    if (!base) return 2;
+    volatile unsigned char *probe = base;
+    volatile size_t offset = 1;
+    probe[offset] = 1;
+    free(base);
+#elif defined(BAD_UNDEFINED)
+    volatile int value = INT_MAX;
+    ++value;
+#elif defined(BAD_LEAK)
+    volatile uint32_t *orphan = malloc(sizeof *orphan);
+    if (!orphan) return 2;
+    *orphan = 1;
+#elif defined(BAD_THREAD)
+    pthread_t writer;
+    if (pthread_create(&writer, NULL, write_shared, NULL) != 0) return 2;
+    shared = 2;
+    if (pthread_join(writer, NULL) != 0) return 2;
+#elif !defined(BAD_ABI)
+#error "select one negative control"
+#endif
+    return 0;
+}

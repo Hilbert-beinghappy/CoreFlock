@@ -5,20 +5,20 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' Ledger.lean Main.lean; then
+if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' Ledger.lean Bridge.lean Main.lean; then
   echo 'Unexpected trust boundary' >&2
   exit 1
 else
   test "$?" = 1 || exit 1
 fi
-sed -nE 's/^[[:space:]]*theorem ([[:alnum:]_]+).*/\1/p' Ledger.lean > found
+sed -nE 's/^[[:space:]]*theorem ([[:alnum:]_]+).*/\1/p' Ledger.lean Bridge.lean > found
 test -s found
 test "$(sort -u found | wc -l)" -eq "$(wc -l < found)"
-test "$(grep -Ewc 'theorem|lemma' Ledger.lean Main.lean -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
+test "$(grep -Ewc 'theorem|lemma' Ledger.lean Bridge.lean Main.lean -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
 diff -u ../verification/theorems.txt found
 lake build
 test -s .lake/build/lib/lean/Ledger.olean
-{ echo 'import Ledger'; sed 's/^/#print axioms Ledger./' found; } > Audit.lean
+{ echo 'import Bridge'; sed 's/^/#print axioms Ledger./' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
@@ -44,4 +44,7 @@ diff -u ../tests/ledger/expected.txt observed
 echo TRACE-BEGIN
 cat observed
 echo TRACE-END
-sha256sum Ledger.lean Main.lean ../tests/ledger/events.txt observed
+echo RULES-BEGIN
+.lake/build/bin/ledger --acsl
+echo RULES-END
+sha256sum Ledger.lean Bridge.lean Main.lean ../tests/ledger/events.txt observed
