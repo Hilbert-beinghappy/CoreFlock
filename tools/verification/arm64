@@ -7,7 +7,7 @@ umask 077
 suite=${2-m1}
 case "$suite" in
     m1) count=44 ;;
-    library|pace|mapping|touch|trial|guest|pair|hello|chunk|service|receipt|octets|session|record|resident) count=4 ;;
+    library|pace|mapping|touch|trial|guest|pair|hello|chunk|service|receipt|octets|session|record|resident|duplex) count=4 ;;
     *) exit 64 ;;
 esac
 cd "$(dirname "$0")/../.."
@@ -58,6 +58,10 @@ elif [[ $suite == library ]]; then
 elif [[ $suite == resident ]]; then
     files=(worker/cf_{service,octets}.{c,h} worker/resident.{h,c} tests/resident/{process.c,replay.c,expected.txt}
            verification/resident/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
+elif [[ $suite == duplex ]]; then
+    files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/binding.h tests/record/input.h
+           tests/duplex/{ping.h,peer.c,replay.c,expected.txt} verification/duplex/build.sh
+           verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 elif [[ $suite == record ]]; then
     files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/binding.h tests/record/{input.h,replay.c,expected.txt}
            verification/record/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
