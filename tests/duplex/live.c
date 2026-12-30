@@ -151,5 +151,10 @@ int main(void)
         }
     }
     if (serial != 1920) return 1;
+    const unsigned sparse[][3] = {
+        {1,17,1},{2,384,1},{3,388,1},{4,615,1},{5,769,1},{5,388,1},{5,769,0},{0,17,1}
+    };
+    for (unsigned i=0; i<8; ++i)
+        if (printf("%u\n",sparse_step(sparse[i][0],sparse[i][1],sparse[i][2])) < 0) return 1;
     return fflush(stdout) != 0;
 }

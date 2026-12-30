@@ -235,7 +235,13 @@ void check_duplex(void)
             cf_decode32(hdr.word[j]), "duplex.pool_exact");
     __CPROVER_assert(!wire_id || !g || pos >= 2097152 || pos%16384 ||
         pool_end(pool,pos,expected_pool) == pos+16384, "duplex.pool_progress");
+    const unsigned sparse = sparse_step(n,g,s);
+    __CPROVER_assert(!sparse || (s == 1 && sparse == n+1 && n >= 1 && n <= 5), "duplex.sparse");
+    __CPROVER_assert((sparse == 6) == (n == 5 && g == 769 && s == 1), "duplex.sparse_end");
+    __CPROVER_assert(sparse || !sparse_step(sparse,g,1), "duplex.sparse_stop");
 #ifdef WITNESSES
+    __CPROVER_cover(sparse == 6);
+    __CPROVER_cover(n == 5 && g == 388 && s == 1 && !sparse);
     __CPROVER_cover(wire_id == 1 && pool_next == 16384);
     __CPROVER_cover(wire_id == 1920 && pool_next == 2097152);
     __CPROVER_cover(ref_full == 4609 && advanced == CF_IDLE);

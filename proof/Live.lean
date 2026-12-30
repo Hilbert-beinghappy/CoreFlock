@@ -753,3 +753,25 @@ theorem fillSlot (o : Nat) (a : 1 ≤ o) (b : o ≤ 384) :
   simp [block,slot,version,b]
   omega
 end PoolFrame
+
+namespace SparseCycle
+def operations := [17,384,388,615,769]
+def step (cursor op ready : Nat) :=
+  if 1 ≤ cursor ∧ cursor ≤ 5 ∧ operations[cursor-1]? = some op ∧ ready = 1
+  then cursor+1 else 0
+
+theorem route : operations.map (fun o => PoolFrame.block o 1) = [400,767,3,230,767] ∧
+    [388,615,769].map (fun o => PoolFrame.block o 2) = [400,767,3] := by decide
+
+theorem versions : operations.map (fun o => PoolFrame.version o 1) = [1,1,2,2,2] ∧
+    [388,615,769].map (fun o => PoolFrame.version o 2) = [1,1,2] := by decide
+
+theorem progress : operations.foldl (fun c o => step c o 1) 1 = 6 := by decide
+
+theorem stale (c o r : Nat) (h : operations[c-1]? ≠ some o) :
+    step c o r = 0 := by simp [step,h]
+
+theorem failed (c o p : Nat) : step (step c o 0) p 1 = 0 := by simp [step]
+
+theorem accounting : 3248+5*2103296 = 10519728 ∧ 3248+3*2103296 = 6313136 := by decide
+end SparseCycle

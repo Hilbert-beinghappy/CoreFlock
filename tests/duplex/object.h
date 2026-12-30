@@ -16,6 +16,12 @@ static inline uint32_t span_width(uint32_t total, uint32_t pos)
     return total-pos > 16384 ? 16384 : total-pos;
 }
 
+static inline unsigned sparse_step(unsigned cursor, unsigned op, unsigned ready)
+{
+    const unsigned ops[] = {17,384,388,615,769};
+    return cursor && cursor <= 5 && ready == 1 && ops[cursor-1] == op ? cursor+1 : 0;
+}
+
 struct pool_key {
     uint32_t binding, job, attempt, policy, object, operation, sender;
 };
