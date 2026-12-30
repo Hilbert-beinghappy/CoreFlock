@@ -3,7 +3,9 @@ set -euo pipefail
 source verification/arm64/sdk.sh
 suite=$1
 case "$suite" in
-    pace) export_name=cf_permit; prefix='0 0 1 0 1'; rows=22 ;;
+    mapping) export_name=cf_check_mapping; overflow=18446744073709551616; rows=34
+             prefix=$(head -1 tests/mapping/events.txt | cut -d ' ' -f 1-19) ;;
+    pace) export_name=cf_permit; overflow=4294967296; prefix='0 0 1 0 1'; rows=22 ;;
     *) exit 64 ;;
 esac
 out=arm
@@ -31,7 +33,7 @@ for cc in gcc-13 clang-18; do
         ./replay < "tests/$suite/events.txt" > actual 2> err
         test ! -s err
         cmp "tests/$suite/expected.txt" actual
-        for bad in '' "$prefix" "$prefix 4294967296" "$prefix -1" "$prefix 1 2"; do
+        for bad in '' "$prefix" "$prefix $overflow" "$prefix -1" "$prefix 1 2"; do
             rc=0
             ./replay <<< "$bad" > actual 2> err || rc=$?
             test "$rc" = 2
