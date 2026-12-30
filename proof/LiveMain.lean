@@ -74,3 +74,6 @@ def main : IO Unit := do
   for i in [0,1,384,385,768,769,1152,1153] do
     for e in [2,3,4,5] do
       IO.println (FullSequence.ticket i e)
+  for op in [0,1,384,385,768,769,1152,1153] do
+    for sender in [1,2] do
+      IO.println (PoolFrame.wire op sender)

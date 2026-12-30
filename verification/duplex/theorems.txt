@@ -241,3 +241,11 @@ FullSequence.injective
 FullSequence.consecutive
 FullSequence.cycle
 FullSequence.replay
+PoolFrame.bound
+PoolFrame.unique
+PoolFrame.fill
+PoolFrame.pair
+PoolFrame.bytes
+PoolFrame.layout
+PoolFrame.sides
+PoolFrame.fillSlot

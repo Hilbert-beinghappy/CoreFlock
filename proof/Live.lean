@@ -688,3 +688,68 @@ theorem replay (i j : Nat) (h : i ≠ j) :
   have a := Resident.authorized _ _ _ _ _ _ bad
   exact h (injective _ _ _ _ a.2.1 a.2.2.1.symm).1
 end FullSequence
+
+namespace PoolFrame
+def wire (op sender : Nat) :=
+  if 1 ≤ op ∧ op ≤ 384 ∧ sender = 1 then op
+  else if 385 ≤ op ∧ op ≤ 1152 ∧ 1 ≤ sender ∧ sender ≤ 2
+    then 384 + 2*(op-385) + sender else 0
+
+theorem bound (o s : Nat) : wire o s ≤ 1920 := by
+  unfold wire
+  split <;> try split
+  all_goals omega
+
+theorem unique (o s p t : Nat) (h : wire o s ≠ 0) (k : wire o s = wire p t) :
+    o = p ∧ s = t := by
+  unfold wire at *
+  split at h <;> repeat' split at k
+  all_goals repeat' split at h
+  all_goals omega
+
+theorem fill (o : Nat) (a : 1 ≤ o) (b : o ≤ 384) :
+    wire o 1 = o ∧ wire o 2 = 0 := by
+  simp [wire,a,b]
+  omega
+
+theorem pair (o : Nat) (a : 385 ≤ o) (b : o ≤ 1152) :
+    384 < wire o 1 ∧ wire o 1 + 1 = wire o 2 := by
+  unfold wire
+  repeat' split
+  all_goals omega
+
+theorem bytes : 1920*128*48 = 11796480 ∧ 1920*2097152 = 4026531840 := by decide
+end PoolFrame
+
+namespace PoolFrame
+def block (o s : Nat) :=
+  if o ≤ 384 then 383+o
+  else if o ≤ 768 then
+    if s = 1 then o-385 else 384+(5*(o-385)+1)%384
+  else if s = 1 then 767-(o-769) else (7*(o-769)+3)%384
+
+def version (o s : Nat) := if o ≤ 384 ∨ (o ≤ 768 ∧ s = 2) then 1 else 2
+def slot (o : Nat) := if o ≤ 384 then o else 385
+
+theorem layout (o s : Nat) (h : wire o s ≠ 0) :
+    block o s < 768 ∧ 1 ≤ slot o ∧ slot o ≤ 385 ∧
+    (version o s = 1 ∨ version o s = 2) := by
+  have valid : 1 ≤ o ∧ o ≤ 1152 := by
+    unfold wire at h
+    split at h <;> try split at h
+    all_goals omega
+  unfold block version slot
+  repeat' split
+  all_goals omega
+
+theorem sides (o : Nat) (a : 385 ≤ o) (b : o ≤ 1152) :
+    block o 1 ≠ block o 2 ∧ version o 1 = 2 := by
+  unfold block version
+  repeat' split
+  all_goals omega
+
+theorem fillSlot (o : Nat) (a : 1 ≤ o) (b : o ≤ 384) :
+    block o 1 = 384 + (slot o - 1) ∧ version o 1 = 1 := by
+  simp [block,slot,version,b]
+  omega
+end PoolFrame

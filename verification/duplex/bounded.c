@@ -221,7 +221,23 @@ void check_duplex(void)
         advanced == (s == 5 ? 2 : s+1)), "duplex.sequence_guard");
     __CPROVER_assert(!n || n >= 1152 || full_ticket(n,5)+1 == full_ticket(n+1,2),
                      "duplex.sequence_next");
+    const struct pool_key pool = {g,11,3,7,1,n,s};
+    const unsigned wire_id = pool_wire(n,s);
+    __CPROVER_assert(wire_id <= 1920 && (!wire_id || pool_block(n,s) < 768), "duplex.pool_range");
+    __CPROVER_assert(!wire_id || wire_id != pool_wire(lane,bytes) ||
+        (n == lane && s == bytes), "duplex.pool_unique");
+    const unsigned pool_next = pool_end(pool,pos,hdr);
+    const struct span_header expected_pool = pool_span(pool,pos);
+    __CPROVER_assert(!pool_next || (wire_id && g && pos%16384 == 0 &&
+        pool_next <= 2097152 && pool_next-pos == 16384), "duplex.pool_span");
+    for (unsigned j=0; j<12; ++j)
+        __CPROVER_assert(!pool_next || cf_decode32(expected_pool.word[j]) ==
+            cf_decode32(hdr.word[j]), "duplex.pool_exact");
+    __CPROVER_assert(!wire_id || !g || pos >= 2097152 || pos%16384 ||
+        pool_end(pool,pos,expected_pool) == pos+16384, "duplex.pool_progress");
 #ifdef WITNESSES
+    __CPROVER_cover(wire_id == 1 && pool_next == 16384);
+    __CPROVER_cover(wire_id == 1920 && pool_next == 2097152);
     __CPROVER_cover(ref_full == 4609 && advanced == CF_IDLE);
     __CPROVER_cover(n == 769 && s == 2 && g == 385 && lane == 2 && bytes == 1 && !advanced);
     __CPROVER_cover(quarantine == 1);

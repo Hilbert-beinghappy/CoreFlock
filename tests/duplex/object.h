@@ -16,6 +16,55 @@ static inline uint32_t span_width(uint32_t total, uint32_t pos)
     return total-pos > 16384 ? 16384 : total-pos;
 }
 
+struct pool_key {
+    uint32_t binding, job, attempt, policy, object, operation, sender;
+};
+
+static inline uint32_t pool_wire(uint32_t op, uint32_t sender)
+{
+    if (!op || op > 1152 || !sender || sender > 2) return 0;
+    if (op <= 384) return sender == 1 ? op : 0;
+    return 384u+2u*(op-385u)+sender;
+}
+
+static inline uint32_t pool_block(uint32_t op, uint32_t sender)
+{
+    if (!pool_wire(op,sender)) return UINT32_MAX;
+    if (op <= 384) return 383u+op;
+    if (op <= 768) return sender == 1 ? op-385u : 384u+(5u*(op-385u)+1u)%384u;
+    return sender == 1 ? 767u-(op-769u) : (7u*(op-769u)+3u)%384u;
+}
+
+static inline uint32_t pool_version(uint32_t op, uint32_t sender)
+{
+    return op <= 384 || (op <= 768 && sender == 2) ? 1u : 2u;
+}
+
+static inline struct span_header pool_span(struct pool_key k, uint32_t pos)
+{
+    const uint32_t op = k.operation;
+    return (struct span_header){{
+        cf_encode32(k.binding),cf_encode32(k.job),cf_encode32(k.attempt),cf_encode32(k.policy),
+        cf_encode32(pool_wire(op,k.sender)),cf_encode32(k.object),cf_encode32(pool_block(op,k.sender)),
+        cf_encode32(pool_version(op,k.sender)),cf_encode32(op <= 384 ? op : 385u),
+        cf_encode32(2097152),cf_encode32(pos),cf_encode32(16384)
+    }};
+}
+
+static inline uint32_t pool_end(struct pool_key k, uint32_t pos, struct span_header h)
+{
+    const uint32_t op = k.operation;
+    if (pos%16384 || cf_decode32(h.word[11]) != 16384) return 0;
+    return cf_chunk_end((struct cf_chunk){
+        k.binding,k.job,k.attempt,k.policy,pool_wire(op,k.sender),k.object,pool_block(op,k.sender),
+        pool_version(op,k.sender),op <= 384 ? op : 385u,2097152,pos,1,
+        cf_decode32(h.word[0]),cf_decode32(h.word[1]),cf_decode32(h.word[2]),
+        cf_decode32(h.word[3]),cf_decode32(h.word[4]),cf_decode32(h.word[5]),
+        cf_decode32(h.word[6]),cf_decode32(h.word[7]),cf_decode32(h.word[8]),
+        cf_decode32(h.word[9]),cf_decode32(h.word[10]),cf_decode32(h.word[11])
+    });
+}
+
 static inline unsigned swap_source(unsigned commits, unsigned role)
 {
     if (!role || role > 2) return 0;
