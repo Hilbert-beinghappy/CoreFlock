@@ -4,6 +4,7 @@
 #include "object.h"
 #include "cf_decimal.h"
 #include "cf_touch.h"
+#include <dlfcn.h>
 #include "../guest/mapping_probe.h"
 #include <sys/mman.h>
 #include <sys/resource.h>
@@ -796,23 +797,48 @@ static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
     return ok;
 }
 
-struct sparse_digest { char original[64], updated[64]; };
+struct sparse_digest { unsigned char original[32], updated[32]; };
+_Static_assert(sizeof(struct sparse_digest)*768 == 49152, "manifest bytes");
 
-static int sparse_generate(struct swap_trial *t, struct deadline limit,
-                           unsigned char *p, struct sparse_digest *d)
+static int binary_digest(struct deadline limit, const unsigned char *p, unsigned char result[32])
 {
-    if (t->role == 1) {
-        if (getrandom(p,2097152,0) != 2097152 || !hash_buffer(limit,p,2097152,d->original)) return 0;
-        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
-        if (!hash_buffer(limit,p,2097152,d->updated)) return 0;
-        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
-    }
-    return hold_control(t,limit,1,d,sizeof *d) && memcmp(d->original,d->updated,64);
+    if (!wait_ms(limit)) return 0;
+    typedef unsigned char *(*sha_fn)(const unsigned char *, size_t, unsigned char *);
+    void *lib = dlopen("libcrypto.so.3",RTLD_NOW|RTLD_LOCAL);
+    if (!lib) return 0;
+    void *symbol = dlsym(lib,"SHA256");
+    sha_fn digest = NULL;
+    _Static_assert(sizeof digest == sizeof symbol, "Linux function pointer ABI");
+    memcpy(&digest,&symbol,sizeof digest);
+    const int ok = digest && digest(p,2097152,result) == result;
+    return !dlclose(lib) && ok && wait_ms(limit);
 }
 
-static int sparse_check(struct deadline limit, unsigned char *p, const char *expected)
+static int sparse_generate(struct swap_trial *t, struct deadline limit,
+                           unsigned char *p, struct sparse_digest *d, unsigned block)
 {
-    return verified(limit,p,(struct fixture){2097152,expected,UINT32_MAX});
+    if (block >= 768) return 0;
+    if (t->role == 1) {
+        if (getrandom(p,2097152,0) != 2097152 || !binary_digest(limit,p,d->original)) return 0;
+        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
+        if (!binary_digest(limit,p,d->updated)) return 0;
+        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
+    }
+    for (unsigned v=1; v<=2; ++v) {
+        const struct ping expected = packet(t->generation,block,v,manifest_offset(block,v));
+        struct ping header = expected;
+        if (!hold_control(t,limit,1,&header,sizeof header) ||
+            memcmp(&header,&expected,sizeof header)) return 0;
+    }
+    return hold_control(t,limit,1,d,sizeof *d) && memcmp(d->original,d->updated,32);
+}
+
+static int sparse_check(struct deadline limit, unsigned char *p, const unsigned char *expected)
+{
+    unsigned char actual[32];
+    const int ok = binary_digest(limit,p,actual) && !memcmp(actual,expected,sizeof actual);
+    explicit_bzero(actual,sizeof actual);
+    return ok;
 }
 
 static int sparse_update(struct deadline limit, unsigned char *p, const struct sparse_digest *d)
@@ -823,7 +849,7 @@ static int sparse_update(struct deadline limit, unsigned char *p, const struct s
 }
 
 static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char *p,
-                     struct pool_key k, const char *expected)
+                     struct pool_key k, const unsigned char *expected)
 {
     const int tx = t->role == k.sender;
     const unsigned ref = pool_wire(k.operation,k.sender);
@@ -851,7 +877,7 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
     struct deadline limit = {0,180000};
     if (!sample_ms(&limit.start)) return 0;
     for (unsigned j=0; j<2; ++j)
-        if (!sparse_generate(t,limit,t->slots[j],&u[j])) return 0;
+        if (!sparse_generate(t,limit,t->slots[j],&u[j],j ? 230u : 3u)) return 0;
     unsigned cursor = 1;
     for (unsigned i=0; i<5; ++i) {
         const unsigned op = ops[i], j = i == 4 && !owner ? 0u : slots[i];
@@ -865,11 +891,11 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
         if (!confirm_step(t,limit,cursor,CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
         struct pool_key k = {t->generation,11,3,7,1,op,1};
         if (i < 2) {
-            if (!sparse_generate(t,limit,*scratch,&v[j]) ||
+            if (!sparse_generate(t,limit,*scratch,&v[j],pool_block(op,1)) ||
                 !pool_move(t,limit,owner ? *scratch : old,k,v[j].original)) return 0;
         } else {
-            const char *out = i == 4 ? v[1].updated : u[j].updated;
-            const char *in = i == 4 ? u[0].updated : v[j].original;
+            const unsigned char *out = i == 4 ? v[1].updated : u[j].updated;
+            const unsigned char *in = i == 4 ? u[0].updated : v[j].original;
             if (!pool_move(t,limit,owner ? old : *scratch,k,out)) return 0;
             k.sender = 2;
             if (!pool_move(t,limit,owner ? *scratch : old,k,in)) return 0;
@@ -896,8 +922,8 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
         !sparse_check(limit,t->slots[1],owner ? u[0].updated : u[1].updated) ||
         !hold_signal(t,limit,769,1,6) || !hold_signal(t,limit,769,2,6)) return 0;
     const struct meter *m = t->meter;
-    return m->bytes[0] == barrier+(owner ? 3936u : 3424u) &&
-           m->received[0] == barrier+(owner ? 3424u : 3936u) &&
+    return m->bytes[0] == barrier+(owner ? 3808u : 3424u) &&
+           m->received[0] == barrier+(owner ? 3424u : 3808u) &&
            m->bytes[1] == (owner ? 10519728u : 6313136u) &&
            m->received[1] == (owner ? 6313136u : 10519728u);
 }
@@ -920,7 +946,7 @@ struct pool_transfer {
     struct deadline limit;
     unsigned char *address;
     struct pool_key key;
-    const char *digest;
+    const unsigned char *digest;
     int ok;
     uint64_t blocked;
 };
@@ -935,8 +961,8 @@ static void *receive_pool(void *arg)
 }
 
 static int exchange_pool(struct swap_trial *t, struct deadline limit, unsigned op,
-                         unsigned char *old, unsigned char *scratch, const char *out,
-                         const char *in, uint64_t *blocked)
+                         unsigned char *old, unsigned char *scratch, const unsigned char *out,
+                         const unsigned char *in, uint64_t *blocked)
 {
     const struct pool_key key = {t->generation,11,3,7,1,op,t->role};
     struct pool_transfer rx = {t,limit,scratch,key,in,0,0};
@@ -961,7 +987,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
         const unsigned slot = owner ? i : matched_fill(i)-1;
         if (slot >= 384) return 0;
         stable[i] = base+slot*2097152u;
-        if (!sparse_generate(t,limit,stable[i],&u[i])) return 0;
+        if (!sparse_generate(t,limit,stable[i],&u[i],i)) return 0;
     }
     unsigned cursor = 1;
     for (unsigned pass=0; pass<2; ++pass) {
@@ -982,7 +1008,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
             if (!confirm_ticket(t,operation,full_ticket(cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
             if (!pass) {
                 const struct pool_key key = {t->generation,11,3,7,1,op,1};
-                if (!sparse_generate(t,operation,scratch,&v[i]) ||
+                if (!sparse_generate(t,operation,scratch,&v[i],pool_block(op,1)) ||
                     !pool_move(t,operation,owner ? scratch : stable[i],key,v[i].original)) return 0;
             } else if (!exchange_pool(t,operation,op,stable[i],scratch,
                                        owner ? u[i].updated : v[i].original,
@@ -1004,7 +1030,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
                 return 0;
         }
         for (unsigned i=0; i<n; ++i) {
-            const char *expected = pass ? (owner ? v[i].updated : u[i].updated) :
+            const unsigned char *expected = pass ? (owner ? v[i].updated : u[i].updated) :
                                           (owner ? u[i].original : v[i].original);
             if (!sparse_check(limit,stable[i],expected)) return 0;
         }
@@ -1012,8 +1038,8 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
     const struct meter *m = t->meter;
     return cursor == 2*n+1 && m->bytes[1] == 3248u+(owner ? 2u : 1u)*n*2103296u &&
            m->received[1] == 3248u+(owner ? 1u : 2u)*n*2103296u &&
-           m->bytes[0] == 3296u+(owner ? 320u : 64u)*n &&
-           m->received[0] == 3296u+(owner ? 64u : 320u)*n;
+           m->bytes[0] == 3296u+(owner ? 256u : 64u)*n &&
+           m->received[0] == 3296u+(owner ? 64u : 256u)*n;
 }
 
 static int pool_snapshot(uintptr_t base, unsigned generation, int removed)

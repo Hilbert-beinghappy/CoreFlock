@@ -187,5 +187,8 @@ int main(void)
         const unsigned verdict = charge(&spaced,schedule[i][0],schedule[i][1],48);
         if (printf("%u %u %u\n",verdict,spaced.state.ctrl,spaced.state.data) < 0) return 1;
     }
+    const unsigned identities[][2] = {{0,1},{0,2},{383,2},{384,1},{767,2},{768,1},{0,0},{1,3}};
+    for (unsigned i=0; i<8; ++i)
+        if (printf("%u\n",manifest_offset(identities[i][0],identities[i][1])) < 0) return 1;
     return fflush(stdout) != 0;
 }

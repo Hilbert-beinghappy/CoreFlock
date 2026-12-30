@@ -39,6 +39,12 @@ static inline unsigned sparse_step(unsigned cursor, unsigned op, unsigned ready)
     return cursor && cursor <= 5 && ready == 1 && ops[cursor-1] == op ? cursor+1 : 0;
 }
 
+static inline unsigned manifest_offset(unsigned block, unsigned version)
+{
+    if (block >= 768 || !version || version > 2) return 49152;
+    return block*64u+(version-1u)*32u;
+}
+
 struct pool_key {
     uint32_t binding, job, attempt, policy, object, operation, sender;
 };

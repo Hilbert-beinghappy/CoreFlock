@@ -268,7 +268,14 @@ void check_duplex(void)
     __CPROVER_assert(first_send != 1 || second_send != 1 || (n < 7200000 && n+4 <= g),
                      "duplex.space_gap");
     __CPROVER_assert(first_send != 2 || second_send == 2, "duplex.space_closed");
+    const unsigned offset = manifest_offset(g,n);
+    __CPROVER_assert((offset+32 <= 49152) == (g < 768 && (n == 1 || n == 2)),
+                     "duplex.digest_extent");
+    __CPROVER_assert(offset >= 49152 || offset != manifest_offset(s,lane) ||
+        (g == s && n == lane), "duplex.digest_unique");
 #ifdef WITNESSES
+    __CPROVER_cover(offset == 49120);
+    __CPROVER_cover(offset == 49152);
     __CPROVER_cover(first_send == 1 && g == n+4 && second_send == 1);
     __CPROVER_cover(first_send == 1 && g == n+3 && !second_send);
     __CPROVER_cover(calibration == 193);

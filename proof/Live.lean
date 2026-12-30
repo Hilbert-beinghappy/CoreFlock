@@ -926,3 +926,31 @@ theorem gap (s : Pace.State) (e f : Pace.Event) (h : e.lane = 1) (k : f.lane = 1
   have p := Pace.admitted _ _ b
   rcases p.2.2.2 with q | q <;> omega
 end SpacedData
+
+namespace BinaryManifest
+def offset (block version : Nat) :=
+  if block < 768 ∧ (version = 1 ∨ version = 2)
+  then block*64 + (version-1)*32 else 49152
+
+theorem extent (b v : Nat) :
+    offset b v + 32 ≤ 49152 ↔ b < 768 ∧ (v = 1 ∨ v = 2) := by
+  unfold offset
+  split <;> omega
+
+theorem unique (b v i k : Nat) (h : offset b v < 49152) (q : offset b v = offset i k) :
+    b = i ∧ v = k := by
+  unfold offset at *
+  split at h <;> repeat' split at q
+  all_goals omega
+
+theorem identity (b v i k : Nat) (h : offset b v < 49152)
+    (bad : b ≠ i ∨ v ≠ k) : offset b v ≠ offset i k := by
+  intro eq
+  have a := unique b v i k h eq
+  omega
+
+theorem table : 768*2*32 = 49152 ∧ offset 767 2 + 32 = 49152 := by decide
+theorem control (n : Nat) :
+    3248 + 4*16 + n*2*(32+64) + 2*n*2*16 = 3312 + 256*n ∧
+    3248 + 4*(32+64) + 5*2*16 + 16 = 3808 := by omega
+end BinaryManifest

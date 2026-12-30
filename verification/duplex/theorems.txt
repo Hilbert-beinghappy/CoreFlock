@@ -306,3 +306,8 @@ SpacedData.samePermit
 SpacedData.control
 SpacedData.advance
 SpacedData.gap
+BinaryManifest.extent
+BinaryManifest.unique
+BinaryManifest.identity
+BinaryManifest.table
+BinaryManifest.control

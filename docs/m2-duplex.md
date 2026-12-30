@@ -401,3 +401,9 @@ Linux AMD64 build `duplex-ci-62` completed the eight-pair rehearsal and [96-pair
 | 3 | 161,267 | 161,324 | 148,937 | 148,932 |
 
 The longest individual fill took 24,601 ms and the longest swap took 17,308 ms. The transfer budget is 36 × 161,324 + 72 × 176,040 = 18,482,544 ms. This is 482,544 ms over the five-hour cap before other work. The worst exchange group was shorter than in run 75 and the worst fill group longer. These samples cannot isolate the effect of write spacing from network variability. Both attempts independently reject a full run.
+
+### Binary manifest entries
+
+Store the two SHA-256 values in 64 bytes per block. The identifier and version bind each entry to the expected object before the receiver uses its digests. For a transfer of one entry the control stream carries two 16-byte identity records, followed by the two binary digests. The first record binds the original and the second binds the updated version. Keep the 32 bytes of wire metadata separate from the 49,152-byte full digest table. For the selected V slots use the global block number, including the 384-block offset.
+
+Run 78 completed eight fills and eight exchanges. Each endpoint reported 822,083,584 locked bytes and zero swap at both snapshots. A sent 5,360 control and 33,655,984 data bytes. B sent 3,824 control and 16,829,616 data bytes. Peak charges were 841,932,800 and 832,233,472 bytes respectively. Both workers exited successfully and both temporary environments were removed. The single path sample was direct on both sides. This short run checks integration only. Admission requires three complete groups of 32 in each phase.
