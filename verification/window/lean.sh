@@ -46,5 +46,5 @@ lake env lean -DwarningAsError=true --run WindowMain.lean ../tests/window/events
 sed -n '/^ACSL-BEGIN$/,/^ACSL-END$/p' observed
 sed '1,/^ACSL-END$/d' observed > trace
 diff -u ../tests/window/expected.txt trace
-test "$(wc -l < trace)" = 17
+test "$(wc -l < trace)" = 23
 sha256sum WindowMain.lean trace
