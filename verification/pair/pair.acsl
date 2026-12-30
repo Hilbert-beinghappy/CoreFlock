@@ -1,0 +1,12 @@
+/*@ requires \valid_read(s);
+    requires \initialized(s);
+    assigns \nothing;
+    behavior allow:
+      assumes (((s->key.here == 1 && s->key.peer == 2) || (s->key.here == 2 && s->key.peer == 1)) && s->key.job != 0 && s->key.attempt != 0 && s->key.boot != 0 && s->key.remote != 0 && s->key.generation != 0 && s->stop == 0 && s->tick < s->expiry && s->expiry <= 7200000 && s->ctrl.key.here == s->key.here && s->ctrl.key.peer == s->key.peer && s->ctrl.key.job == s->key.job && s->ctrl.key.attempt == s->key.attempt && s->ctrl.key.boot == s->key.boot && s->ctrl.key.remote == s->key.remote && s->ctrl.key.generation == s->key.generation && s->ctrl.lane == 1 && s->ctrl.ref != 0 && s->ctrl.flags == 31 && s->data.key.here == s->key.here && s->data.key.peer == s->key.peer && s->data.key.job == s->key.job && s->data.key.attempt == s->key.attempt && s->data.key.boot == s->key.boot && s->data.key.remote == s->key.remote && s->data.key.generation == s->key.generation && s->data.lane == 2 && s->data.ref != 0 && s->data.flags == 31 && s->ctrl.ref != s->data.ref);
+      ensures \result == 1;
+    behavior deny:
+      assumes !(((s->key.here == 1 && s->key.peer == 2) || (s->key.here == 2 && s->key.peer == 1)) && s->key.job != 0 && s->key.attempt != 0 && s->key.boot != 0 && s->key.remote != 0 && s->key.generation != 0 && s->stop == 0 && s->tick < s->expiry && s->expiry <= 7200000 && s->ctrl.key.here == s->key.here && s->ctrl.key.peer == s->key.peer && s->ctrl.key.job == s->key.job && s->ctrl.key.attempt == s->key.attempt && s->ctrl.key.boot == s->key.boot && s->ctrl.key.remote == s->key.remote && s->ctrl.key.generation == s->key.generation && s->ctrl.lane == 1 && s->ctrl.ref != 0 && s->ctrl.flags == 31 && s->data.key.here == s->key.here && s->data.key.peer == s->key.peer && s->data.key.job == s->key.job && s->data.key.attempt == s->key.attempt && s->data.key.boot == s->key.boot && s->data.key.remote == s->key.remote && s->data.key.generation == s->key.generation && s->data.lane == 2 && s->data.ref != 0 && s->data.flags == 31 && s->ctrl.ref != s->data.ref);
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
