@@ -277,3 +277,9 @@ Run `bash tools/verification/worker-ci chunk NEW_BATCH` and `bash tools/verifica
 ### Receipt decision
 
 Run `bash tools/verification/worker-ci receipt NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH receipt`. The [completion check](m2-receipt.md) uses a 40-byte value, one function and three exits. It writes no state. Batch receipt-ci-01 audited ten declarations and verified 64 WP obligations, seven CBMC properties and six witnesses. Both native architectures replayed 32 cases in debug and release with GCC and Clang. Five mutations were caught. All four sanitizer controls fired after one pre-main TSan layout conflict for the replay and seven for the control. The combined and receipt-arm-01 input digests were `c2e366eeab7df644d5b52952704f1a5562118a3a6ce070a2c8d1c68c30f08dd1` and `ea651fa0eb3ad6b02fa113914e614d9cae37407ed66ba571d7a455d213306719`. The decision relies on independent evidence of source and recipient integrity.
+
+## Resident worker lifecycle
+
+The [service decision](../worker/cf_service.c) checks a [32-byte snapshot](m2-service.md) on each transition. Only a settled request can return to idle after receiving data. Cancellation, lost authority and invalid order stop the session. The caller supplies the local evidence and handles I/O and recovery.
+
+Run `bash tools/verification/worker-ci service NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH service`. The service-ci-03 and service-arm-03 batches checked seven Lean declarations, 20 trace rows, 48 WP obligations, eight CBMC properties with six witnesses, five mutations and the separate sanitizer controls. The static library includes this decision.
