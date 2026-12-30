@@ -7,6 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
+    session) unit=session; suite=session ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     hello) unit=hello; suite=hello; overflow=4294967296; fixture=tests/hello/detectors.c ;;
@@ -40,6 +41,11 @@ if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $
     header="worker/cf_$unit.h"
     common+=(-Iworker)
 fi
+if [[ $unit == session ]]; then
+    sources=(worker/cf_{pair,hello,octets}.c tests/session/replay.c)
+    events=/dev/null
+    common+=(-Iworker)
+fi
 if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
@@ -69,6 +75,12 @@ check_trace() {
     sha256sum "runtime/$1.out"
 }
 
+# The fixed session integration replay takes no input. Its two compiler
+# builds and trace comparisons run in verification/session/build.sh.
+if [[ $unit == session ]]; then
+    test "$(wc -l < "$expected")" = 16
+    sha256sum "${sources[@]}" tests/session/binding.h "$expected" | tee runtime/inputs
+else
 test -s "$events" && test -s "$expected" || fail 'empty fixture'
 test "$(wc -l < "$events")" = "$(wc -l < "$expected")" || fail 'incomplete trace'
 sha256sum "${sources[@]}" "$header" "$fixture" "$events" "$expected" | tee runtime/inputs
@@ -117,6 +129,8 @@ for bad in '' "$prefix" "$prefix $overflow" "$prefix -1" "$prefix 1 2"; do
         fail "$name malformed input accepted"
 done
 
+fi
+
 # A high-entropy Linux layout can collide with TSan's shadow range.
 # A retry is only for a documented pre-main runtime failure. Keep every log,
 # require an actual tested run, and never alter ASLR, seccomp or test flags.
@@ -158,6 +172,7 @@ for tool in address undefined leak thread; do
     if [[ $tool == thread ]]; then flags+=(-pthread); fi
     build "$tool" "${flags[@]}" "${sources[@]}"
     nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
+    if [[ $unit == session && $tool == thread ]]; then fixture=verification/race/control.c; fi
     build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
     run_detector "$tool" "$events"
     check_trace "$tool"
