@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Ledger.lean Lease.lean LeaseMain.lean)
+sources=(Ledger.lean Lease.lean LeaseMain.lean LeaseBridge.lean LeaseRules.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -20,7 +20,8 @@ diff -u ../verification/lease/theorems.txt found
 lake build Ledger
 test -s .lake/build/lib/lean/Ledger.olean
 lake env lean -DwarningAsError=true -o .lake/build/lib/lean/Lease.olean Lease.lean
-{ echo 'import Lease'; sed 's/^/#print axioms /' found; } > Audit.lean
+lake env lean -DwarningAsError=true -o .lake/build/lib/lean/LeaseBridge.olean LeaseBridge.lean
+{ echo 'import LeaseBridge'; sed 's/^/#print axioms /' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
@@ -44,3 +45,13 @@ sha256sum Ledger.lean Lease.lean LeaseMain.lean ../tests/lease/events.txt observ
 printf 'import Lease\nopen Lease\ntheorem bad : (issue ⟨3,1,⟨3,1,1,4⟩⟩ 4).mode = 5 := by rfl\n' > Unsound.lean
 if lake env lean -DwarningAsError=true Unsound.lean > unsound.log 2>&1; then exit 1; fi
 grep -E 'rfl.*failed|not definitionally equal' unsound.log
+echo LEASE-TRACE-BEGIN
+cat observed
+echo LEASE-TRACE-END
+for section in rules table phase; do
+  args=()
+  if [[ $section != rules ]]; then args+=("--$section"); fi
+  echo "LEASE-$section-BEGIN"
+  lake env lean -DwarningAsError=true --run LeaseRules.lean "${args[@]}"
+  echo "LEASE-$section-END"
+done
