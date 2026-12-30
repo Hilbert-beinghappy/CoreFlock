@@ -13,7 +13,7 @@ reject() {
     gcc-13 -std=c17 -O2 -Iworker "$p.c" tests/window/replay.c -o "$p"
     "$p" < tests/window/events.txt > "$p.out" 2>"$p.err"
     test ! -s "$p.err"
-    test "$(wc -l < "$p.out")" = 17
+    test "$(wc -l < "$p.out")" = 23
     local expected actual
     expected=$(sed -n "${row}p" tests/window/expected.txt)
     actual=$(sed -n "${row}p" "$p.out")

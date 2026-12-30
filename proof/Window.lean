@@ -39,3 +39,17 @@ theorem overhead (n f x l t : Nat) (ok : deadline n f x l t ≠ 0) :
 
 theorem slow : deadline 384 99586 130079 1 7200000 = 0 := by decide
 end Window
+
+namespace Window
+theorem direct54 (l elapsed : Nat) :
+    deadline 384 131824 149676 l (18000000-elapsed) ≠ 0 ↔
+    l > 0 ∧ 3*l + elapsed ≤ 2477664 := by
+  rw [fit]
+  simp [allowed,required]
+  omega
+
+theorem lastMillisecond :
+    deadline 384 131824 149676 825888 18000000 = 18000000 ∧
+    deadline 384 131824 149676 825889 18000000 = 0 ∧
+    deadline 384 131824 149676 825888 17999999 = 0 := by decide
+end Window
