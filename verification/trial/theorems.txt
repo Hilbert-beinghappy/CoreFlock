@@ -1,0 +1,12 @@
+Trial.partition
+Trial.refineCase
+Trial.exactContract
+Trial.progress
+Trial.stop
+Trial.noReleaseOnMissing
+Trial.noSample
+Trial.lockFailed
+Trial.cancelLocked
+Trial.cleanup
+Trial.invalid
+Trial.positive
