@@ -25,6 +25,10 @@ for cc in gcc-13 clang-18; do
         readelf -hW "$dest" > "$dest.elf"
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"
+        "$dest" --sparse-test > "$dest.sparse"
+        test "$(grep -Fxc 'sparse 5 400 3 230 767' "$dest.sparse")" = 2
+        test "$(grep -Fxc 'bytes=3936,10519728' "$dest.sparse")" = 1
+        test "$(grep -Fxc 'bytes=3424,6313136' "$dest.sparse")" = 1
         "$dest" --sequence-test > "$dest.sequence"
         "$dest" --stale-sequence-test > "$dest.stale-sequence"
         test "$(grep -Fxc 'sequence 1152 4609 idle' "$dest.sequence")" = 2

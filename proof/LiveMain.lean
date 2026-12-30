@@ -77,3 +77,5 @@ def main : IO Unit := do
   for op in [0,1,384,385,768,769,1152,1153] do
     for sender in [1,2] do
       IO.println (PoolFrame.wire op sender)
+  for (c,o,v) in [(1,17,1),(2,384,1),(3,388,1),(4,615,1),(5,769,1),(5,388,1),(5,769,0),(0,17,1)] do
+    IO.println (SparseCycle.step c o v)

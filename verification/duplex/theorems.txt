@@ -249,3 +249,9 @@ PoolFrame.bytes
 PoolFrame.layout
 PoolFrame.sides
 PoolFrame.fillSlot
+SparseCycle.route
+SparseCycle.versions
+SparseCycle.progress
+SparseCycle.stale
+SparseCycle.failed
+SparseCycle.accounting

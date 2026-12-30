@@ -786,4 +786,122 @@ static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
     }
     return ok;
 }
+
+struct sparse_digest { char original[64], updated[64]; };
+
+static int sparse_generate(struct swap_trial *t, struct deadline limit,
+                           unsigned char *p, struct sparse_digest *d)
+{
+    if (t->role == 1) {
+        if (getrandom(p,2097152,0) != 2097152 || !hash_buffer(limit,p,2097152,d->original)) return 0;
+        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
+        if (!hash_buffer(limit,p,2097152,d->updated)) return 0;
+        for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
+    }
+    return hold_control(t,limit,1,d,sizeof *d) && memcmp(d->original,d->updated,64);
+}
+
+static int sparse_check(struct deadline limit, unsigned char *p, const char *expected)
+{
+    return verified(limit,p,(struct fixture){2097152,expected,UINT32_MAX});
+}
+
+static int sparse_update(struct deadline limit, unsigned char *p, const struct sparse_digest *d)
+{
+    if (!sparse_check(limit,p,d->original)) return 0;
+    for (unsigned j=0; j<2097152; ++j) p[j] = (unsigned char)(255u-p[j]);
+    return sparse_check(limit,p,d->updated);
+}
+
+static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char *p,
+                     struct pool_key k, const char *expected)
+{
+    const int tx = t->role == k.sender;
+    const unsigned ref = pool_wire(k.operation,k.sender);
+    if (!ref || (tx && !sparse_check(limit,p,expected))) return 0;
+    const int fd = tx ? t->f.dw : t->f.dr;
+    for (unsigned pos=0; pos<2097152; pos+=16384) {
+        struct span_header frame = pool_span(k,pos);
+        if (!channels_open(t->f) || !io(limit,t->meter,1,fd,&frame,sizeof frame,tx)) return 0;
+        const unsigned end = pool_end(k,pos,frame);
+        if (end != pos+16384 || !io(limit,t->meter,1,fd,p+pos,16384,tx)) return 0;
+        const unsigned last = end == 2097152;
+        if (last && !tx && !sparse_check(limit,p,expected)) return 0;
+        if (cf_receipt_result((struct cf_receipt){ref,pos,end,2097152,ref,16384,1,
+            (unsigned)channels_open(t->f),1,last}) != 1u+last) return 0;
+    }
+    return 1;
+}
+
+static int sparse_run(struct swap_trial *t, unsigned char **scratch)
+{
+    const unsigned ops[] = {17,384,388,615,769};
+    const unsigned slots[] = {0,1,0,1,1};
+    const int owner = t->role == 1;
+    struct sparse_digest u[2], v[2];
+    struct deadline limit = {0,180000};
+    if (!sample_ms(&limit.start)) return 0;
+    for (unsigned j=0; j<2; ++j)
+        if (!sparse_generate(t,limit,t->slots[j],&u[j])) return 0;
+    unsigned cursor = 1;
+    for (unsigned i=0; i<5; ++i) {
+        const unsigned op = ops[i], j = i == 4 && !owner ? 0u : slots[i];
+        unsigned char *old = t->slots[j];
+        if (owner && i == 2)
+            for (unsigned h=0; h<2; ++h)
+                if (!sparse_update(limit,t->slots[h],&u[h])) return 0;
+        if (owner && i == 4)
+            for (unsigned h=0; h<2; ++h)
+                if (!sparse_check(limit,t->slots[h],v[h].updated)) return 0;
+        if (!confirm_step(t,limit,cursor,CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
+        struct pool_key k = {t->generation,11,3,7,1,op,1};
+        if (i < 2) {
+            if (!sparse_generate(t,limit,*scratch,&v[j]) ||
+                !pool_move(t,limit,owner ? *scratch : old,k,v[j].original)) return 0;
+        } else {
+            const char *out = i == 4 ? v[1].updated : u[j].updated;
+            const char *in = i == 4 ? u[0].updated : v[j].original;
+            if (!pool_move(t,limit,owner ? old : *scratch,k,out)) return 0;
+            k.sender = 2;
+            if (!pool_move(t,limit,owner ? *scratch : old,k,in)) return 0;
+        }
+        if (!confirm_step(t,limit,cursor,CF_VERIFIED,CF_PREPARED) ||
+            !hold_signal(t,limit,op,1,CF_PROMISE) || !hold_signal(t,limit,op,2,CF_PROMISED) ||
+            !confirm_step(t,limit,cursor,CF_COMMITTED,CF_SETTLING)) return 0;
+        if (owner && i >= 2) {
+            t->slots[j] = *scratch;
+            *scratch = old;
+        }
+        if (!hold_signal(t,limit,op,1,CF_PUBLISH)) return 0;
+        if (!owner && i >= 2) {
+            t->slots[j] = *scratch;
+            *scratch = old;
+        }
+        if (!wipe_slot(*scratch) || !hold_signal(t,limit,op,2,CF_PAIR_SETTLED) ||
+            !confirm_step(t,limit,cursor,CF_SETTLED,CF_IDLE)) return 0;
+        if (owner && i >= 2 && i < 4 && !sparse_update(limit,t->slots[j],&v[j])) return 0;
+        cursor = sparse_step(cursor,op,1);
+        if (!cursor) return 0;
+    }
+    if (cursor != 6 || !sparse_check(limit,t->slots[0],owner ? v[0].updated : v[1].updated) ||
+        !sparse_check(limit,t->slots[1],owner ? u[0].updated : u[1].updated) ||
+        !hold_signal(t,limit,769,1,6) || !hold_signal(t,limit,769,2,6)) return 0;
+    const struct meter *m = t->meter;
+    return m->bytes[0] == (owner ? 3936u : 3424u) && m->received[0] == (owner ? 3424u : 3936u) &&
+           m->bytes[1] == (owner ? 10519728u : 6313136u) &&
+           m->received[1] == (owner ? 6313136u : 10519728u);
+}
+
+static int sparse_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
+                        int command, int reply)
+{
+    unsigned char *p = calloc(3,2097152);
+    if (!p) return 0;
+    struct swap_trial t = {f,m,generation,role,0,0,{p,p+2097152},command,reply};
+    unsigned char *scratch = p+4194304;
+    int ok = sparse_run(&t,&scratch);
+    for (unsigned j=0; j<3; ++j) if (!wipe_slot(p+j*2097152)) ok = 0;
+    free(p);
+    return ok && puts("sparse 5 400 3 230 767") >= 0;
+}
 #endif
