@@ -347,3 +347,9 @@ Both direct Linux AMD64 trials passed with mutual TLS. The observer used a separ
 Keep the calibration sequence capped at 96 pairs. In a fresh resident session reserve ticket 1 for binding, then allocate four consecutive completions per operation. Operations 1–384 cover initial placement, 385–768 cover the first exchange pass and 769–1152 cover the second. Verify each phase reply and reject a replay at the pass boundary. The sequence test does no payload IO and grants no execution window.
 
 In Linux AMD64 batch `duplex-ci-50`, both resident loops reached idle on ticket 4,609 in all four compiler configurations. A separate session replayed the reservation from operation 385 at operation 769. Both residents stopped with no phase reply.
+
+### Pool transfer identities
+
+Use a dedicated frame constructor for the full M2 object. Operations 1 through 384 send initial V blocks from A. Each of the next 768 supervisor operations has two directions. Give each direction a unique wire number, from 385 through 1920. Keep block numbers zero-based and the object identifier nonzero. Carry the generation, job, attempt, policy, version and destination slot explicitly. A fill targets a stable slot. Each exchange targets the first scratch slot. The receiver must compare all twelve fields to its independently expected transfer before consuming the span.
+
+Linux AMD64 batch `duplex-ci-52` replayed 245,760 valid spans across all 1,920 transfers. Flipping the low bit in each field separately yielded 2,949,120 rejected headers per build. These counts describe an offline frame replay. No pool payload crossed the network in this check.

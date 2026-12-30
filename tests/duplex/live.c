@@ -131,5 +131,25 @@ int main(void)
     for (unsigned i=0; i<8; ++i)
         for (unsigned e=2; e<=5; ++e)
             if (printf("%u\n",full_ticket(ops[i],e)) < 0) return 1;
+    for (unsigned i=0; i<8; ++i)
+        for (unsigned sender=1; sender<=2; ++sender)
+            if (printf("%u\n",pool_wire(ops[i],sender)) < 0) return 1;
+    unsigned serial = 0;
+    for (unsigned op=1; op<=1152; ++op) {
+        for (unsigned sender=1; sender<=(op <= 384 ? 1u : 2u); ++sender) {
+            const struct pool_key key = {6,11,3,7,1,op,sender};
+            if (pool_wire(op,sender) != ++serial) return 1;
+            for (unsigned pos=0; pos<2097152; pos+=16384) {
+                const struct span_header frame = pool_span(key,pos);
+                if (pool_end(key,pos,frame) != pos+16384) return 1;
+                for (unsigned j=0; j<12; ++j) {
+                    struct span_header bad = frame;
+                    bad.word[j] = cf_encode32(cf_decode32(frame.word[j])^1u);
+                    if (pool_end(key,pos,bad)) return 1;
+                }
+            }
+        }
+    }
+    if (serial != 1920) return 1;
     return fflush(stdout) != 0;
 }
