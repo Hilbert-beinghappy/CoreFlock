@@ -2,7 +2,7 @@ import Lane
 open Lane
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected lane events")
-  let halt := "(k != 1 || t > 18000000 || c == 0 || e+c >= t || r != 0 || next > t)"
+  let halt := "(k != 1 || t > 21600000 || c == 0 || e+c >= t || r != 0 || next > t)"
   let ok := "(next <= e && bytes > 0 && ((lane == 0 && bytes <= 1024) || (lane == 1 && bytes <= 16384)))"
   IO.println "ACSL-BEGIN"
   IO.println "/*@ assigns \\nothing;"

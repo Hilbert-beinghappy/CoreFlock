@@ -151,9 +151,9 @@ case_no=0
 prefix="0 0 1 0"
 if [[ $suite == mapping ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
 if [[ $suite == progress ]]; then prefix=$(head -1 "$events" | cut -d " " -f 1-10); fi
-if [[ $suite == lane ]]; then prefix="1 18000000 1 30000 0 0 1"; fi
+if [[ $suite == lane ]]; then prefix="1 21600000 1 30000 0 0 1"; fi
 if [[ $suite == decision ]]; then prefix="8 9 8 9 1"; fi
-if [[ $suite == authority ]]; then prefix="1 1 18000000 0 30000"; fi
+if [[ $suite == authority ]]; then prefix="1 1 21600000 0 30000"; fi
 if [[ $suite == window ]]; then prefix="384 1 1 1"; fi
 if [[ $suite == visit ]]; then prefix="384 1 0"; fi
 if [[ $suite == decimal ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-2); fi

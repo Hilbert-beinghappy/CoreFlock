@@ -125,7 +125,7 @@ void check_duplex(void)
     __CPROVER_havoc_object(&fm);
     const struct formal_meter old = fm;
     const uint32_t decision = formal_charge(&fm,g,budget,n,s,guard,lane,bytes);
-    const int active = g == 1 && budget <= 18000000 && n >= old.last &&
+    const int active = g == 1 && budget <= 21600000 && n >= old.last &&
         old.ctrl <= budget && old.data <= budget && !guard && s && (uint64_t)n+s < budget;
     const int allowed = active && bytes && ((!lane && bytes <= 1024 && old.ctrl <= n) ||
         (lane == 1 && bytes <= 16384 && old.data <= n));
@@ -136,7 +136,7 @@ void check_duplex(void)
         fm.data == (allowed && lane ? n+1 : old.data)), "duplex.formal_commit");
     __CPROVER_assert(active || (fm.last == UINT32_MAX && fm.ctrl == UINT32_MAX &&
         fm.data == UINT32_MAX), "duplex.formal_latch");
-    const uint32_t again = formal_charge(&fm,1,18000000,n,1,0,lane,bytes);
+    const uint32_t again = formal_charge(&fm,1,21600000,n,1,0,lane,bytes);
     __CPROVER_assert(decision != 2 || again == 2, "duplex.formal_closed");
     __CPROVER_assert(!allowed || !again, "duplex.formal_retry");
     const unsigned seconds = alarm_seconds(n);
