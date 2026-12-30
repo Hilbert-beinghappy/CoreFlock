@@ -50,3 +50,6 @@ def main : IO Unit := do
   for (p,o,b,m) in [(1,514,0,1),(2,514,0,1),(2,514,1048576,1),(2,513,2097152,1),
                      (2,514,2097152,0),(2,514,2097152,1),(3,514,2097152,1),(0,514,2097152,1)] do
     IO.println (Withhold.step p o b m)
+  for h in [0,1,2] do
+    for m in [0,1,2] do
+      IO.println (SlotCheck.action h m)

@@ -81,5 +81,8 @@ int main(void)
         const unsigned *v = withheld[i];
         if (printf("%u\n",withheld_step(v[0],v[1],v[2],v[3])) < 0) return 1;
     }
+    for (unsigned h=0; h<=2; ++h)
+        for (unsigned same=0; same<=2; ++same)
+            if (printf("%u\n",slot_action(h,same)) < 0) return 1;
     return fflush(stdout) != 0;
 }

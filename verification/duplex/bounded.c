@@ -161,7 +161,17 @@ void check_duplex(void)
     const int settled = held_balance(start,now,cap,swap);
     __CPROVER_assert(settled == (start == 2097152+128*48 && now == start &&
         cap == 64+4*16 && swap == cap), "duplex.held_balance");
+    const unsigned action = slot_action(g,digest);
+    __CPROVER_assert((action == 1) == (g == 1 && digest == 1), "duplex.slot_ok");
+    __CPROVER_assert((action == 2) == (g == 1 && !digest), "duplex.slot_fault");
+    const struct cf_completion checked = {cf_encode32(s),cf_encode32(CF_VERIFIED),
+                                          cf_encode32(digest)};
+    __CPROVER_assert(action != 2 || (!withheld_step(2,514,2097152,digest) &&
+        !cf_consume(CF_RECEIVING,s,checked,1)), "duplex.slot_reject");
 #ifdef WITNESSES
+    __CPROVER_cover(action == 2 && s == 3);
+    __CPROVER_cover(action == 1 && s == 3);
+    __CPROVER_cover(!action && !g && !digest);
     __CPROVER_cover(settled);
     __CPROVER_cover(held == 2);
     __CPROVER_cover(held == 3);
