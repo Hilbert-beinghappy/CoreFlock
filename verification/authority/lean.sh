@@ -35,7 +35,7 @@ awk '
   {exit 1}
   END {for (x in need) exit 1}
 ' found audit.log
-printf 'import Authority\nopen Authority\ntheorem bad : remaining 1 0 18000000 0 1 0 = 17999999 := by rfl\n' > Unsound.lean
+printf 'import Authority\nopen Authority\ntheorem bad : remaining 1 0 21600000 0 1 0 = 21599999 := by rfl\n' > Unsound.lean
 if lake env lean -DwarningAsError=true Unsound.lean > unsound.log 2>&1; then exit 1; fi
 grep -Eq '^Unsound.lean:3:[0-9]+: error: Tactic .rfl. failed' unsound.log
 test "$(grep -c 'error:' unsound.log)" = 1

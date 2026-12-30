@@ -1,6 +1,6 @@
 namespace Authority
 def valid (p k t e c r : Nat) : Prop :=
-  ((p = 0 ∧ k ≤ 1 ∧ t ≤ 7200000) ∨ (p = 1 ∧ k = 1 ∧ t ≤ 18000000)) ∧
+  ((p = 0 ∧ k ≤ 1 ∧ t ≤ 7200000) ∨ (p = 1 ∧ k = 1 ∧ t ≤ 21600000)) ∧
   c > 0 ∧ e+c < t ∧ r = 0
 instance (p k t e c r : Nat) : Decidable (valid p k t e c r) := by unfold valid; infer_instance
 
@@ -18,7 +18,7 @@ theorem reserve (p k t e c r : Nat) (ok : remaining p k t e c r > 0) :
   omega
 
 theorem special (p k t e c r : Nat) (ok : remaining p k t e c r > 0) (late : t > 7200000) :
-    p = 1 ∧ k = 1 ∧ t ≤ 18000000 := by
+    p = 1 ∧ k = 1 ∧ t ≤ 21600000 := by
   rw [fit] at ok
   unfold valid at ok
   omega

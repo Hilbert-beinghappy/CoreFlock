@@ -22,6 +22,6 @@ reject() {
 }
 reject ordinary 's/7200000/7200001/' 2
 reject evidence 's/k == 1/k <= 1/' 3
-reject extended 's/18000000/18000001/' 5
+reject extended 's/21600000/21600001/' 5
 reject cleanup 's/!c || //' 8
 reject stop 's/r || !c/!c/' 9
