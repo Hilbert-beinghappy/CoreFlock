@@ -25,6 +25,10 @@ for cc in gcc-13 clang-18; do
         readelf -hW "$dest" > "$dest.elf"
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"
+        "$dest" --sequence-test > "$dest.sequence"
+        "$dest" --stale-sequence-test > "$dest.stale-sequence"
+        test "$(grep -Fxc 'sequence 1152 4609 idle' "$dest.sequence")" = 2
+        test "$(grep -Fxc 'stale 769 385 stopped' "$dest.stale-sequence")" = 2
         "$dest" --samples > "$dest.samples"
         awk '
           NR == 17 {if ($0 != "account 0 1 1 2103296 2103296 16 16") exit 1; next}

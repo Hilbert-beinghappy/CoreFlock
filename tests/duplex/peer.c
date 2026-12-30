@@ -286,6 +286,29 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (poll(&reply,1,0) != 0) return 1;
     }
     if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
+    if (report == 22 || report == 23) {
+        limit.budget = 15000;
+        if (!sample_ms(&limit.start)) return 1;
+        for (unsigned op=1; op<=1152; ++op) {
+            for (unsigned event=CF_REQUEST_RESERVED; event<=CF_SETTLED; ++event) {
+                const int stale = report == 23 && op == 769 && event == CF_REQUEST_RESERVED;
+                const unsigned ticket = full_ticket(stale ? 385u : op,event);
+                struct cf_completion msg = {cf_encode32(ticket),cf_encode32(event),cf_encode32(1)};
+                unsigned char phase;
+                if (!ticket || !io(limit,NULL,0,loop->fd[0][1],&msg,sizeof msg,1)) return 1;
+                if (stale) {
+                    struct pollfd response = {loop->fd[1][0],POLLIN,0};
+                    const int left = wait_ms(limit);
+                    if (!left || poll(&response,1,left) != 1 || response.revents != POLLHUP ||
+                        read(response.fd,&phase,1) != 0 || puts("stale 769 385 stopped") < 0) return 1;
+                    return fflush(stdout) != 0;
+                }
+                if (!io(limit,NULL,0,loop->fd[1][0],&phase,1,0) ||
+                    phase != (event == CF_SETTLED ? CF_IDLE : event+1)) return 1;
+            }
+        }
+        if (report != 22 || puts("sequence 1152 4609 idle") < 0) return 1;
+    }
     if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report || (report_samples && role == 1),report ? 16u : 1u)) return 1;
     if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
     if (report >= 3 && report <= 5 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
@@ -305,7 +328,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 21) return 2;
+    if (report < 0 || report > 23) return 2;
     alarm(alarm_seconds((unsigned)report));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -369,6 +392,8 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--lost-settlement-test")) return check(0,19);
     if (argc == 2 && !strcmp(argv[1],"--promise-eof-test")) return check(0,20);
     if (argc == 2 && !strcmp(argv[1],"--publish-eof-test")) return check(0,21);
+    if (argc == 2 && !strcmp(argv[1],"--sequence-test")) return check(0,22);
+    if (argc == 2 && !strcmp(argv[1],"--stale-sequence-test")) return check(0,23);
     if (argc == 2 && !strcmp(argv[1],"--prepared-test")) return check(0,17);
     if (argc == 2 && !strcmp(argv[1],"--half-test")) return check(0,14);
     if (argc == 2 && !strcmp(argv[1],"--truncated-test")) return check(0,15);

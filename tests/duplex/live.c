@@ -127,5 +127,9 @@ int main(void)
         const unsigned *v = disconnected[i];
         if (printf("%u\n",retained_pair(v[0],v[1],v[2])) < 0) return 1;
     }
+    const unsigned ops[] = {0,1,384,385,768,769,1152,1153};
+    for (unsigned i=0; i<8; ++i)
+        for (unsigned e=2; e<=5; ++e)
+            if (printf("%u\n",full_ticket(ops[i],e)) < 0) return 1;
     return fflush(stdout) != 0;
 }
