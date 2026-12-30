@@ -76,6 +76,8 @@ static int both(struct deadline limit, struct meter *meter, struct streams f, vo
     return io(limit,meter,0,tx ? f.cw : f.cr,c,size,tx) && io(limit,meter,1,tx ? f.dw : f.dr,d,size,tx);
 }
 
+#include "objects.h"
+
 struct local_loop {
     int fd[5][2];
     int result;
@@ -165,6 +167,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (poll(&reply,1,0) != 0) return 1;
     }
     if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
+    if (report != 1 && !matrix(f,&mtr,role,g,report,report ? 16u : 1u)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
                          (unsigned long long)mtr.bytes[1]) < 0) return 1;
     return fflush(stdout) != 0;
@@ -229,7 +232,7 @@ int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
     if (argc == 1) return stalled() || check(0) || check(1);
-    if (argc != 3) return 2;
+    if (argc != 3 && (argc != 4 || strcmp(argv[3],"objects"))) return 2;
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;
     uint32_t g = 0;
     for (const char *p=argv[2]; *p; ++p) {
@@ -239,5 +242,5 @@ int main(int argc, char **argv)
         g = g*10u + digit;
     }
     if (!role || !g) return 2;
-    return run((struct streams){3,4,5,6},role,g,1);
+    return run((struct streams){3,4,5,6},role,g,argc == 4 ? 2 : 1);
 }
