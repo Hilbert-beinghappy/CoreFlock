@@ -1,0 +1,13 @@
+/*@ assigns \nothing;
+    behavior advance:
+      assumes (g > 0 && i > 0 && g == h && i == j && s >= 1 && s <= 4 && e >= 1 && (e <= s || e == 4)) && (s == e && e < 4);
+      ensures \result == s+1;
+    behavior retain:
+      assumes (g > 0 && i > 0 && g == h && i == j && s >= 1 && s <= 4 && e >= 1 && (e <= s || e == 4)) && !(s == e && e < 4);
+      ensures \result == s;
+    behavior freeze:
+      assumes !(g > 0 && i > 0 && g == h && i == j && s >= 1 && s <= 4 && e >= 1 && (e <= s || e == 4));
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
