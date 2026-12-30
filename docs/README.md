@@ -117,7 +117,7 @@ Run `bash tools/verification/scenario-ci fragment BATCH_ID`. In Linux AMD64 Dock
 
 ## Complete core linkage
 
-Batch `link-ci-01` compiled all six previously checked kernels together. The [ABI probe](../verification/link/c.sh) checks 10 C structures and 10 public signatures. GCC and Clang in both build modes produced AMD64 shared libraries with precisely the registered exports. An added entry failed the export check in all four builds. Clang also produced little-endian AArch64 freestanding objects in both modes, and the architecture check rejected an AMD64 object mixed into each set. These objects did not run. Native ARM64 Linux Docker testing under E02 remains open.
+Batch `link-ci-01` compiled all six previously checked kernels together. The [ABI probe](../verification/link/c.sh) checks 10 C structures and 10 public signatures. GCC and Clang in both build modes produced AMD64 shared libraries with precisely the registered exports. An added entry failed the export check in all four builds. Clang also produced little-endian AArch64 freestanding objects in both modes, and the architecture check rejected an AMD64 object mixed into each set. These objects did not run. The [native ARM64 run](m1-arm64.md) subsequently tested all nine suites in Linux Docker.
 
 Run the following from a reviewed working tree after checking the six kernels. Use a fresh batch name.
 
