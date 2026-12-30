@@ -179,5 +179,13 @@ int main(void)
         const unsigned *v = cal[i];
         if (printf("%u\n",calibration_step(v[0],v[1],v[2],v[3])) < 0) return 1;
     }
+    struct meter spaced = {.spaced=1};
+    const unsigned schedule[][2] = {
+        {0,1},{1,1},{1,0},{3,1},{4,1},{7199999,1},{7200000,1},{0,1}
+    };
+    for (unsigned i=0; i<8; ++i) {
+        const unsigned verdict = charge(&spaced,schedule[i][0],schedule[i][1],48);
+        if (printf("%u %u %u\n",verdict,spaced.state.ctrl,spaced.state.data) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

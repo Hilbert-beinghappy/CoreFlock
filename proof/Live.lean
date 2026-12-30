@@ -893,3 +893,36 @@ def budget (remaining : Nat) := min remaining 75000
 theorem deadline (left : Nat) : budget left ≤ left ∧ budget left ≤ 75000 ∧
     (budget left = 0 ↔ left = 0) := by unfold budget; omega
 end LockedCalibration
+
+namespace SpacedData
+def step (s : Pace.State) (e : Pace.Event) : Nat × Pace.State :=
+  let p := Pace.step s e
+  if p.1 = 1 ∧ e.lane = 1 then
+    (1,⟨p.2.ctrl,min Pace.deadline (e.tick+4)⟩)
+  else p
+
+theorem samePermit (s : Pace.State) (e : Pace.Event) :
+    (step s e).1 = (Pace.step s e).1 := by
+  unfold step
+  dsimp
+  split <;> simp_all
+
+theorem control (s : Pace.State) (e : Pace.Event) (h : e.lane = 0) :
+    step s e = Pace.step s e := by simp [step,h]
+
+theorem advance (s : Pace.State) (e : Pace.Event) (ok : (step s e).1 = 1) (h : e.lane = 1) :
+    (step s e).2.data = min Pace.deadline (e.tick+4) ∧ (step s e).2.ctrl = s.ctrl := by
+  rw [samePermit] at ok
+  have a := Pace.admitted s e ok
+  rcases a.2.2.2 with a | a
+  · omega
+  · simp [step,ok,h,a.2.2.2]
+
+theorem gap (s : Pace.State) (e f : Pace.Event) (h : e.lane = 1) (k : f.lane = 1)
+    (a : (step s e).1 = 1) (b : (step (step s e).2 f).1 = 1) :
+    e.tick + 4 ≤ f.tick := by
+  have eq := (advance s e a h).1
+  rw [samePermit] at b
+  have p := Pace.admitted _ _ b
+  rcases p.2.2.2 with q | q <;> omega
+end SpacedData

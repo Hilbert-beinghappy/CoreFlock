@@ -387,3 +387,17 @@ Linux AMD64 build `duplex-ci-60` passed the eight-pair rehearsal and [96-pair ca
 A sent 403,836,080 data and 34,032 control bytes. B sent 201,919,664 data and 9,456 control bytes. Totals include warmup and application framing. Cgroup peaks reached 844,816,384 bytes on A and 835,276,800 on B. Both endpoints verified the wipe and mapping removal.
 
 The longest individual fill took 15,730 ms and the longest swap took 27,475 ms. Applying the threefold budget to the worst groups gives 36 × 139,719 + 72 × 217,004 = 20,654,172 ms before additional local work. This exceeds the 18,000,000 ms ceiling. The full run remains inadmissible on this calibration.
+
+### Spaced calibration writes
+
+Run 75 showed long waits for the opposite endpoint during several exchanges. To test sensitivity to bursts, space accepted data writes by at least four monotonic milliseconds in the locked calibration workload after warmup. This applies to both the header and the body, including retries after partial writes. Leave the control lane, the common admission gate and the two-hour authorization bound intact. Keep the previous timing rejection on record and assess each new calibration independently.
+
+Linux AMD64 build `duplex-ci-62` completed the eight-pair rehearsal and [96-pair calibration](m2-locked-77.csv). All 25 paired observations were direct. A and B verified both locked mappings, all selected versions and cleanup. Cgroup peaks reached 838,393,856 bytes and 835,354,624 bytes respectively. Byte totals matched run 75.
+
+| Group | A fill ms | B fill ms | A swap ms | B swap ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 116,430 | 116,403 | 176,040 | 176,027 |
+| 2 | 129,480 | 129,431 | 153,590 | 153,578 |
+| 3 | 161,267 | 161,324 | 148,937 | 148,932 |
+
+The longest individual fill took 24,601 ms and the longest swap took 17,308 ms. The transfer budget is 36 × 161,324 + 72 × 176,040 = 18,482,544 ms. This is 482,544 ms over the five-hour cap before other work. The worst exchange group was shorter than in run 75 and the worst fill group longer. These samples cannot isolate the effect of write spacing from network variability. Both attempts independently reject a full run.
