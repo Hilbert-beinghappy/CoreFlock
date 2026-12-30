@@ -7,7 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
-    session|record|resident) unit=$1; suite=$1 ;;
+    session|record|resident|duplex) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     service) unit=service; suite=service; overflow=4294967296; fixture=tests/service/detectors.c ;;
@@ -44,7 +44,7 @@ if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $
     header="worker/cf_$unit.h"
     common+=(-Iworker)
 fi
-if [[ $unit == session || $unit == record ]]; then
+if [[ $unit == session || $unit == duplex || $unit == record ]]; then
     sources=(worker/cf_{pair,hello,octets}.c tests/"$unit"/replay.c)
     events=/dev/null
     common+=(-Iworker)
@@ -88,8 +88,9 @@ check_trace() {
 if [[ $unit == resident ]]; then
     test "$(wc -l < "$expected")" = 9
     sha256sum "${sources[@]}" worker/resident.h "$expected" | tee runtime/inputs
-elif [[ $unit == session || $unit == record ]]; then
+elif [[ $unit == session || $unit == duplex || $unit == record ]]; then
     rows=16
+    if [[ $unit == duplex ]]; then rows=404; fi
     if [[ $unit == record ]]; then rows=54; fi
     test "$(wc -l < "$expected")" = "$rows"
     sha256sum "${sources[@]}" tests/session/binding.h "$expected" | tee runtime/inputs
@@ -188,7 +189,7 @@ for tool in address undefined leak thread; do
     if [[ $tool == thread ]]; then flags+=(-pthread); fi
     build "$tool" "${flags[@]}" "${sources[@]}"
     nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
-    if [[ ( $unit == session || $unit == record || $unit == resident ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
+    if [[ ( $unit == session || $unit == duplex || $unit == record || $unit == resident ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
     build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
     run_detector "$tool" "$events"
     check_trace "$tool"

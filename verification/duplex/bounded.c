@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "ping.h"
+void check_duplex(void)
+{
+    struct ping c,d;
+    uint32_t g,n,s;
+    __CPROVER_havoc_object(&c);
+    __CPROVER_havoc_object(&d);
+    __CPROVER_havoc_object(&g);
+    __CPROVER_havoc_object(&n);
+    __CPROVER_havoc_object(&s);
+    const _Bool ok = match_pair(g,n,s,c,d);
+    const _Bool possible = g && n && n <= 200 && (s == 1 || s == 2);
+    const struct ping a = packet(g,n,s,1), b = packet(g,n,s,2);
+    const unsigned char *x = (const unsigned char *)&a, *y = (const unsigned char *)&b;
+    const unsigned char *u = (const unsigned char *)&c, *v = (const unsigned char *)&d;
+    _Bool same = 1;
+    for (unsigned i=0; i<16; ++i) if (x[i] != u[i] || y[i] != v[i]) same = 0;
+    __CPROVER_assert(ok == (possible && same), "duplex.exact");
+    __CPROVER_assert(!ok || !match_pair(g,n+1,s,c,d), "duplex.replay");
+    __CPROVER_assert(!ok || !match_pair(g,n,s,d,c), "duplex.swap");
+#ifdef WITNESSES
+    __CPROVER_cover(ok && n == 1 && s == 1);
+    __CPROVER_cover(ok && n == 200 && s == 2);
+    __CPROVER_cover(!ok && same && !g);
+    __CPROVER_cover(!ok && same && n == 201);
+    __CPROVER_cover(!ok && possible && !same);
+    __CPROVER_cover(!ok && same && !s);
+#endif
+}

@@ -7,7 +7,7 @@ case "$suite" in
         bash verification/library/c.sh
         echo 'COMPLETE native ARM64'
         exit 0 ;;
-    session|record|resident)
+    session|record|resident|duplex)
         bash "verification/$suite/build.sh"
         echo 'COMPLETE native ARM64'
         exit 0 ;;

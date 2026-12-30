@@ -291,3 +291,7 @@ Build the [Linux event loop](../worker/resident.c) against the archive above wit
 Run `bash tools/verification/resident-ci NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH resident`. In resident-ci-02 and resident-arm-01 each compiler and mode ran four child processes. Each child processed 100 simulated request cycles and then lost one input or guard during a partial record. The test required output closure within one second. These are local pipe timings.
 
 Lean audited 14 declarations. CBMC checked 17 properties and six witnesses for the completion decoder and transition. Four mutants bypassing a ticket or guard were rejected. The POSIX adapter was tested dynamically with separate address, undefined behavior, leak and thread checks. The adapter relies on OS pipe and clock semantics. These runs do not establish cross-host transfer.
+
+## Two-host diagnostics
+
+The [C stream diagnostic](../tests/duplex/peer.c) checks paired handshakes and exchanges 200 numbered requests on existing mutually authenticated connections. The [live measurements](m2-duplex.md) include the failed attempts and the raw round trips before and after rebuilding both endpoints.

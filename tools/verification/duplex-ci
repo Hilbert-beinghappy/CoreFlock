@@ -1,0 +1,26 @@
+#!/bin/bash
+# Rebuild the composed Lean trace before exercising the C integration fixture.
+set -euo pipefail
+umask 077
+export LC_ALL=C COREFLOCK_UNIT=duplex
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+cd "$(dirname "$0")/../.."
+out=.local/verification/$1
+mkdir -p .local/verification
+mkdir "$out"
+spec=(verification/duplex/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Hello.lean,Octets.lean,Pair.lean,Session.lean,RecordInput.lean,Duplex.lean,DuplexMain.lean} docs/m2-duplex.md)
+kernel=(verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
+        verification/duplex/{build.sh,c.sh,bounded.c} worker/cf_{pair,hello,octets}.{c,h}
+        tests/session/binding.h tests/record/input.h tests/duplex/{ping.h,peer.c,replay.c})
+trace=tests/duplex/expected.txt
+shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tools/verification/{duplex-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" 2>&1 | tee "$out/lean.log"
+grep -Fx 'AUDITED 59 declarations' "$out/lean.log"
+grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
+shasum -a 256 -c "$out/inputs" > "$out/before"
+bash tools/verification/batch c "$1-a" "${kernel[@]}" "$trace" 2>&1 | tee "$out/c.log"
+test "$(grep -c '^PASS AMD64 .* duplex$' "$out/c.log")" = 4
+test "$(grep -Fxc 'COMPLETE C duplex' "$out/c.log")" = 1
+shasum -a 256 -c "$out/inputs" > "$out/after"
+echo "PASS duplex Linux AMD64 $1"
