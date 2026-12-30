@@ -23,7 +23,7 @@ printf 'role=%s\nbatch=%s\n' "$role" "$batch" > "$stage/$batch/BATCH"
 inputs=(BATCH)
 case "${COREFLOCK_UNIT:-default}" in
   default) runner="verification/$role.sh" ;;
-  bytes|capacity|cell|fragment|ingress|lease|lifetime|link|mapping|mesh|pace|preflight|range|swap|touch|trial|use|views) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
+  bytes|capacity|cell|fragment|guest|ingress|lease|lifetime|link|mapping|mesh|pace|preflight|range|swap|touch|trial|use|views) runner="verification/$COREFLOCK_UNIT/$role.sh" ;;
   *) reject 'unsupported verification unit' ;;
 esac
 for file in "$@"; do
