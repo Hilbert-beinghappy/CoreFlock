@@ -12,7 +12,7 @@ static const struct fixture { uint32_t total; const char *sha; } fixtures[] = {
     {2097152,"1e075c8d478ad21844e33e830a695ef03a4d2488b69ee275bd8947618bb1be1e"}
 };
 
-static int verified(struct deadline limit, unsigned char *buf, struct fixture spec)
+static int hash_fixture(struct deadline limit, unsigned char *buf, struct fixture spec)
 {
     for (uint32_t i=0; i<spec.total; ++i) if (buf[i] != i%251u) return 0;
     int in[2], out[2];
@@ -38,6 +38,17 @@ static int verified(struct deadline limit, unsigned char *buf, struct fixture sp
     return ok && !memcmp(line,spec.sha,64) && !memcmp(line+64,"  -\n",4);
 }
 
+/* Do not let two concurrent helper children inherit each other's pipe writers. */
+static pthread_mutex_t hash_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static int verified(struct deadline limit, unsigned char *buf, struct fixture spec)
+{
+    if (pthread_mutex_lock(&hash_lock)) return 0;
+    const int ok = hash_fixture(limit,buf,spec);
+    if (pthread_mutex_unlock(&hash_lock)) _exit(3);
+    return ok;
+}
+
 static int channels_open(struct streams f)
 {
     struct pollfd p[] = {{f.cr,0,0},{f.cw,0,0},{f.dr,0,0},{f.dw,0,0}};
@@ -47,7 +58,7 @@ static int channels_open(struct streams f)
 static int object_exchange(struct streams f, struct meter *meter, unsigned char *buf,
                            struct trial_key key, struct fixture spec, int tx, int report)
 {
-    struct deadline limit = {0,10000};
+    struct deadline limit = {0,object_budget(key.op >= 129)};
     if (!sample_ms(&limit.start)) return 0;
     const uint64_t setup = limit.start;
     if (tx) {
@@ -103,5 +114,63 @@ static int matrix(struct streams f, struct meter *meter, unsigned role,
     }
     free(buf);
     return ok && meter->bytes[1] == data && meter->bytes[0] == ctrl;
+}
+
+struct flow {
+    struct streams streams;
+    struct meter *meter;
+    unsigned generation, sender, round, count;
+    int tx, ok;
+};
+
+static void *transfer_flow(void *arg)
+{
+    struct flow *v = arg;
+    const struct fixture spec = fixtures[3];
+    unsigned char *buf = malloc(spec.total);
+    v->ok = buf != NULL;
+    for (unsigned i=0; v->ok && i<v->count; ++i) {
+        const struct trial_key key = {v->generation,flow_op(v->round,v->sender,i),spec.total};
+        uint64_t start,stop;
+        v->ok = sample_ms(&start);
+        if (!v->ok) break;
+        v->ok = object_exchange(v->streams,v->meter,buf,key,spec,v->tx,v->count == 32);
+        if (!v->ok && v->count == 32 && sample_ms(&stop) && stop >= start) {
+            fprintf(stderr,"failed op=%u tx=%d elapsed_ms=%llu\n",key.op,v->tx,
+                    (unsigned long long)(stop-start));
+            fflush(stdout);
+        }
+    }
+    free(buf);
+    if (!v->ok) {
+        if (pthread_mutex_lock(&meter_lock)) _exit(3);
+        (void)cf_permit(&v->meter->state,0,0,0,1);
+        if (pthread_mutex_unlock(&meter_lock)) _exit(3);
+    }
+    return NULL;
+}
+
+static int sustain(struct streams f, struct meter *meter, unsigned role,
+                   unsigned generation, unsigned mode, unsigned count)
+{
+    const int send = active_flow(mode,role);
+    const int receive = active_flow(mode,3u-role);
+    for (unsigned r=0; r<(count == 32 ? 3u : 1u); ++r) {
+        struct flow tx = {f,meter,generation,role,r,count,1,1};
+        struct flow rx = {f,meter,generation,3u-role,r,count,0,1};
+        const uint64_t data = meter->bytes[1], ctrl = meter->bytes[0];
+        uint64_t start,end;
+        if (!sample_ms(&start)) return 0;
+        pthread_t thread;
+        if (receive && pthread_create(&thread,NULL,transfer_flow,&rx)) return 0;
+        if (send) transfer_flow(&tx);
+        if (receive && pthread_join(thread,NULL)) _exit(3);
+        if (!tx.ok || !rx.ok || !sample_ms(&end) || end <= start ||
+            meter->bytes[1] != data + (send ? count*2103296u : 0u) ||
+            meter->bytes[0] != ctrl + (receive ? count*16u : 0u)) return 0;
+        if (count == 32 && (printf("round %u %llu\n",r,(unsigned long long)(end-start)) < 0 ||
+                            fflush(stdout))) return 0;
+    }
+    return 1;
 }
 #endif

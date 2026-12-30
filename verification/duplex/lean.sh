@@ -50,5 +50,5 @@ test "$(wc -l < trace)" = 404
 sha256sum DuplexMain.lean trace
 lake env lean -DwarningAsError=true --run LiveMain.lean > live
 diff -u ../tests/duplex/live.txt live
-test "$(wc -l < live)" = 38
+test "$(wc -l < live)" = 66
 sha256sum Live.lean LiveMain.lean live

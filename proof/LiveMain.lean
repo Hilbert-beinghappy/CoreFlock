@@ -13,3 +13,13 @@ def main : IO Unit := do
   for total in [8192,65536,262144,2097152] do
     for pos in [0,total-1,total] do
       IO.println (ObjectTrial.row total pos)
+  for m in [1,2,3] do
+    for s in [1,2] do
+      IO.println (if Sustained.schedule m s then 1 else 0)
+  for r in [0,1,2] do
+    for s in [1,2] do
+      for i in [0,31] do
+        IO.println (Sustained.operation r s i)
+  for b in [false,true] do
+    for n in [0,9999,10000,29999,30000] do
+      IO.println (Deadline.remaining 0 n (StreamWindow.budget b))

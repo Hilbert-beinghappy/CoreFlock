@@ -111,6 +111,10 @@ ObjectTrial.ready
 ObjectTrial.stale
 ObjectTrial.boundaries
 ObjectTrial.lastByte
+Sustained.bounds
+Sustained.unique
+Sustained.both
+Sustained.accounting
 Live.idle
 Live.stopped
 Live.evidence
@@ -126,3 +130,6 @@ Meter.sample
 Adjacent.ordered
 Adjacent.request
 Adjacent.width
+StreamWindow.bounded
+StreamWindow.absolute
+StreamWindow.cutoff

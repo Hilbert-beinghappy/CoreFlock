@@ -70,7 +70,18 @@ void check_duplex(void)
     __CPROVER_assert(result != 2 || (end == k.total && digest == 1), "duplex.verified");
     const uint32_t proposed = propose_span(k,pos,make_span(k,pos));
     __CPROVER_assert(!proposed || proposed-pos == span_width(k.total,pos), "duplex.progress");
+    const unsigned op = flow_op(n,s,g);
+    const unsigned alt = flow_op(lane,bytes,observed);
+    __CPROVER_assert(!op || (op >= 129 && op <= 320), "duplex.flow_range");
+    __CPROVER_assert(!op || op != alt || (n == lane && s == bytes && g == observed),
+                     "duplex.flow_unique");
+    __CPROVER_assert((active_flow(n,1) && active_flow(n,2)) == (n == 3), "duplex.both");
+    const uint32_t bound = object_budget(n >= 129);
+    __CPROVER_assert((n >= 129 ? bound == 30000 : bound == 10000) &&
+        !remaining(0,bound,bound), "duplex.stream_window");
 #ifdef WITNESSES
+    __CPROVER_cover(op == 129);
+    __CPROVER_cover(op == 320);
     __CPROVER_cover(result == 1 && observed == 16384);
     __CPROVER_cover(result == 2 && k.total == 2097152);
     __CPROVER_cover(permit == 1 && bytes == 16384);

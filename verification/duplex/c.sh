@@ -14,12 +14,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check > "$out/check" 2>&1 ||
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
-grep -E '^\*\* 0 of 146 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress; do
+grep -E '^\*\* 0 of 156 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 14 of 14 covered ' "$out/cover"
+grep -E '^\*\* 16 of 16 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log
