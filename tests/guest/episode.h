@@ -39,4 +39,10 @@ static inline uint32_t read_step(uint32_t count, uint32_t phase, uint32_t matche
     if (count != LOCAL_BLOCKS && count != STABLE_BLOCKS) return 0;
     return phase && phase <= 2*count && matched == 1 ? phase+1 : 0;
 }
+
+static inline unsigned fresh_tenant(uint64_t previous, uint64_t current,
+                                    uint64_t observed, uint64_t checked)
+{
+    return previous && previous < current && observed == current && checked == 822083584;
+}
 #endif

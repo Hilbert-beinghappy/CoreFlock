@@ -92,3 +92,8 @@ StableReadback.failed
 StableReadback.extent
 StableReadback.scratch
 StableReadback.phase
+FreshTenant.exact
+FreshTenant.replay
+FreshTenant.short
+FreshTenant.fresh
+FreshTenant.range
