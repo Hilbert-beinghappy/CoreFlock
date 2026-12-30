@@ -1,0 +1,16 @@
+/*@ assigns \nothing;
+    behavior done:
+      assumes a == 0 || a >= 7 || (a == 1 && f != 0);
+      ensures \result == 0;
+    behavior unlock:
+      assumes a == 5 || (a == 4 && f == 0 && c != 0);
+      ensures \result == 6;
+    behavior release:
+      assumes a == 6 || (a == 1 && f == 0 && c != 0) || (2 <= a && a <= 3 && (f != 0 || c != 0)) || (a == 4 && f != 0);
+      ensures \result == 7;
+    behavior work:
+      assumes 1 <= a && a <= 4 && f == 0 && c == 0;
+      ensures \result == a + 1;
+    complete behaviors;
+    disjoint behaviors;
+*/
