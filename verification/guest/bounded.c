@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "episode.h"
+#include "cf_progress.h"
 
 static uint32_t mask, visited;
 
@@ -80,7 +81,18 @@ void check_guest(void)
                      "guest.stage_end");
     __CPROVER_assert(!stage || (g*64 >= 24576 && g*64+63 < 49152), "guest.stage_range");
     __CPROVER_assert(stage || !stream_complete(stage,g,1,1), "guest.stage_stop");
+    struct cf_progress_record event;
+    __CPROVER_havoc_object(&event);
+    const uint32_t next = cf_progress(384,1,d,event);
+    __CPROVER_assert(!next || (d && d <= 1536 && next == d+1 && event.seq == d &&
+        event.verified == 1 && event.id < 768), "guest.read_cursor");
+    __CPROVER_assert(!next || !cf_progress(384,1,next,event), "guest.read_replay");
+    struct cf_progress_record wrong = event;
+    wrong.evict ^= 1u;
+    __CPROVER_assert(!next || !cf_progress(384,1,d,wrong), "guest.read_changed");
 #ifdef WITNESSES
+    __CPROVER_cover(next == 1537);
+    __CPROVER_cover(next == 386);
     __CPROVER_cover(stage == 768);
     __CPROVER_cover(d == 384 && g == 384 && stop == 1 && !mask && !stage);
     __CPROVER_cover(d == 383 && x < 384 && y < 384);
