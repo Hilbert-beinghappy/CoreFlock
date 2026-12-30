@@ -171,3 +171,7 @@ The [worker limit check](../tools/verification/worker-limits) runs inside the si
 Batch `limits-02` used native Linux AMD64 Docker engines 29.10.2 and 29.1.3. Both temporary containers rejected 822,079,488 B and accepted 822,083,584 B as the minimum process lock limit. Both read back 1,073,741,824 B for the memory cap and Docker combined limit, zero cgroup swap allowance and zero current swap. Both kernels explicitly disabled zswap at build time. The containers had only loopback, no published ports, no host mounts and no effective capabilities. The samples cover startup only.
 
 This checks limits before allocating any pages. The physical mapping, retention and authenticated two-host channel remain unverified. No worker can dispatch based on this result alone.
+
+## Private route checks
+
+The [four-worker report](mesh-connectivity.md) separates policy verification, first attempts, retries and teardown. The two TCP ports were reachable in all twelve directions after retries. The capacity experiments remain limited to A and B.
