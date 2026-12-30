@@ -9,6 +9,7 @@ id=$2
 cd "$(dirname "$0")/../.."
 case "$unit" in
     pace) mod=Pace ;;
+    hello) mod=Hello ;;
     pair) mod=Pair ;;
     trial) mod=Trial ;;
     touch) mod=Touch ;;

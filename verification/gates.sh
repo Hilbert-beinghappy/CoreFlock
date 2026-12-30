@@ -68,6 +68,7 @@ check_bounded() {
         pace) paths=(pace-bounded); checks=(step:58:6) ;;
         mapping) paths=(mapping-bounded); checks=(step:212:6) ;;
         touch) paths=(touch-bounded); checks=(step:22:6) ;;
+        hello) paths=(hello-bounded); checks=(step:4:6) ;;
         pair) paths=(pair-bounded); checks=(step:4:6) ;;
         trial) paths=(trial-bounded); checks=(step:9:6) ;;
         bytes) label=byte; paths=(bytes-bounded); checks=(step:96:30) ;;
@@ -84,7 +85,7 @@ check_bounded() {
         IFS=: read -r name props hits <<< "$entry"
         proof="${paths[0]}/$name"
         cover="$proof-witnesses"
-        if [[ $model == bytes || $model == pace || $model == mapping || $model == touch || $model == trial || $model == pair ]]; then cover="${paths[0]}/witnesses"; fi
+        if [[ $model == bytes || $model == pace || $model == mapping || $model == touch || $model == trial || $model == pair || $model == hello ]]; then cover="${paths[0]}/witnesses"; fi
         printf '0\n' | cmp - "$proof.exit"
         printf '0\n' | cmp - "$cover.exit"
         grep -Fq -- '--unwinding-assertions' "$proof.command"
