@@ -79,3 +79,16 @@ In [run 21](m2-duplex-21.csv), both C peers reported 3,248 bytes sent per lane a
 | B | 51070449 | 53399941 | 95129513 |
 
 The median rose from about 6 ms in run 20 to about 51 ms in run 21. The responder now needs a separate write permit for its next request immediately following its reply. These observations alone do not identify the cause of the extra delay.
+
+## Adjacent writes
+
+Keep requests 1 and 2 independent so each side can finish binding. After checking a request numbered 2 through 199, the responder writes its reply and its own next request together, in order, on each lane. The final reply is single. Preserve the same 200 record sequence, application byte budget and original response deadline. Start the next request timer before writing either lane. The timing includes the preceding reply when it shares the write.
+
+In [run 22](m2-duplex-22.csv), both endpoints reached idle and returned zero after 200 requests. Each reported 3,248 bytes per lane. All four streams matched their peers and the independent encoding for binding 60022. B sampled a direct path. The new release digest was `68c650f297d51e417e1f51da571abb4ec38f17df46d9d502160e7878f7df53d0`. The duplex-ci-05 and duplex-arm-05 builds covered 100 Lean declarations, 135 CBMC properties, 12 witnesses and 430 trace rows. Sanitizers and controls passed with 23 pre-main TSan conflicts.
+
+| Initiator | p50 ns | p95 ns | Maximum ns |
+| --- | ---: | ---: | ---: |
+| A | 5458527 | 6933111 | 8626010 |
+| B | 5561385 | 7286853 | 46807884 |
+
+Median latency returned to about 5.5 ms with the same permit limits. This is one run per configuration with different live connections. It does not establish a general performance ranking or sustained throughput.

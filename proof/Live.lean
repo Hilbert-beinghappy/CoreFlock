@@ -78,3 +78,27 @@ def exampleRun := [(5,0,48),(5,1,48),(5,1,16),(6,1,16),(5,0,16),(7,1,16)].foldl
     (r.2,n,v.2.2 ++ [r.1])) (⟨0,0⟩,5,[])
 theorem sample : exampleRun.2.2 = [1,1,0,1,2,2] := by decide
 end Meter
+
+namespace Adjacent
+def group (n : Nat) := if 2 ≤ n ∧ n < 200 then [n,n+1] else [n]
+def starts (n : Nat) := n = 1 ∨ n = 2
+
+theorem ordered (n : Nat) (h : 1 ≤ n ∧ n ≤ 200) :
+    (group n = [n] ∧ (n = 1 ∨ n = 200)) ∨
+    (group n = [n,n+1] ∧ 2 ≤ n ∧ n+1 ≤ 200 ∧ n%2 ≠ (n+1)%2) := by
+  unfold group
+  split
+  · right
+    exact ⟨rfl,by omega⟩
+  · left
+    exact ⟨rfl,by omega⟩
+
+theorem request (n : Nat) (h : 1 ≤ n ∧ n ≤ 200) :
+    (¬starts n) ↔ group (n-1) = [n-1,n] := by
+  unfold starts group
+  split <;> simp <;> omega
+
+theorem width (n : Nat) : (group n).length * 16 ≤ 32 := by
+  unfold group
+  split <;> simp
+end Adjacent

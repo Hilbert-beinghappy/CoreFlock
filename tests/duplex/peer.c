@@ -118,21 +118,38 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         const long long ns = (bound.tv_sec-start.tv_sec)*1000000000LL + bound.tv_nsec-start.tv_nsec;
         if (ns < 0 || printf("handshake_ns=%lld\n",ns) < 0) return 1;
     }
+    struct timespec begin = {0};
+    unsigned pending = 0;
     for (unsigned n=1; n<=200; ++n) {
-        limit.budget = 3000;
-        if (!sample_ms(&limit.start)) return 1;
         const int first = (n%2 == 1) == (role == 1);
         struct ping x = packet(g,n,role,1), y = packet(g,n,role,2);
-        struct timespec begin,end;
-        if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(limit,&mtr,f,&x,&y,sizeof x,1))) return 1;
+        limit.budget = 3000;
+        if (pending) {
+            if (!first || pending != n) return 1;
+            pending = 0;
+        } else {
+            if (!sample_ms(&limit.start)) return 1;
+            if (first && (n > 2 || clock_gettime(CLOCK_MONOTONIC,&begin) ||
+                          !both(limit,&mtr,f,&x,&y,sizeof x,1))) return 1;
+        }
         if (!both(limit,&mtr,f,&x,&y,sizeof x,0)) return 1;
         const int exchanged = match_pair(g,n,other,x,y);
         if (!exchanged) return 1;
         if (!first) {
-            x = packet(g,n,role,1);
-            y = packet(g,n,role,2);
-            if (!both(limit,&mtr,f,&x,&y,sizeof x,1)) return 1;
+            const unsigned bytes = reply_bytes(n);
+            struct ping ctrl[2] = {packet(g,n,role,1)};
+            struct ping data[2] = {packet(g,n,role,2)};
+            uint64_t next = 0;
+            if (bytes == sizeof ctrl) {
+                pending = n+1;
+                ctrl[1] = packet(g,pending,role,1);
+                data[1] = packet(g,pending,role,2);
+                if (!sample_ms(&next) || clock_gettime(CLOCK_MONOTONIC,&begin)) return 1;
+            }
+            if (!both(limit,&mtr,f,ctrl,data,bytes,1)) return 1;
+            if (pending) limit.start = next;
         } else if (report) {
+            struct timespec end;
             if (clock_gettime(CLOCK_MONOTONIC,&end)) return 1;
             const long long ns = (end.tv_sec-begin.tv_sec)*1000000000LL + end.tv_nsec-begin.tv_nsec;
             if (ns < 0 || printf("%u %lld\n",n,ns) < 0) return 1;
@@ -147,7 +164,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         struct pollfd reply = {loop->fd[1][0],POLLIN,0};
         if (poll(&reply,1,0) != 0) return 1;
     }
-    if (mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
+    if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
                          (unsigned long long)mtr.bytes[1]) < 0) return 1;
     return fflush(stdout) != 0;

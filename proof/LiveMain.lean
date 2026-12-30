@@ -8,3 +8,5 @@ def main : IO Unit := do
     IO.println (Deadline.remaining 1 n 3000)
   for n in Meter.exampleRun.2.2 do
     IO.println n
+  for n in [1,2,3,199,200] do
+    IO.println ((Adjacent.group n).length * 16)

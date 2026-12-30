@@ -29,4 +29,9 @@ static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint
     m->previous = now;
     return cf_permit(&m->state,(uint32_t)(now - m->start),lane,bytes,0);
 }
+
+static inline unsigned reply_bytes(unsigned n)
+{
+    return n >= 2 && n < 200 ? 32u : 16u;
+}
 #endif
