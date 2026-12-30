@@ -9,6 +9,7 @@ fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
+    fragment) unit=range; suite=fragment; overflow=4294967296 ;;
     use) unit=use; suite=use; overflow=4294967296 ;;
     cell) unit=cell; suite=bytes; overflow=4294967296 ;;
     bytes) unit=bytes; suite=bytes; overflow=4294967296 ;;
@@ -77,6 +78,7 @@ done
 
 case_no=0
 prefix="0 0 1 0"
+if [[ $suite == fragment ]]; then prefix="8388608 0 0"; fi
 if [[ $unit == lease ]]; then prefix="0 0 1"; fi
 if [[ $suite == bytes ]]; then prefix="0 0 1 0 0 0"; fi
 if [[ $unit == use ]]; then prefix="2 17 3 4 0 31 5 20 0 31 17 5 4 100 1"; fi
