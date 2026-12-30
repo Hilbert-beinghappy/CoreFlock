@@ -199,3 +199,7 @@ PageFault.fits
 PageFault.disjoint
 PageFault.replacement
 PageFault.isolated
+OldVersion.existing
+OldVersion.reject
+OldVersion.noReceipt
+OldVersion.traffic

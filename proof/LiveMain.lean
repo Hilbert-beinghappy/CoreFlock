@@ -55,3 +55,5 @@ def main : IO Unit := do
       IO.println (SlotCheck.action h m)
   for p in [0,1,511,512,4294967295] do
     IO.println (PageFault.range p)
+  for op in [513,514,515,516,517] do
+    IO.println (OldVersion.version op)

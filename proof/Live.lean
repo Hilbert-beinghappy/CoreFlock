@@ -475,3 +475,29 @@ theorem isolated (t : Nat) : Withhold.step 2 514 2097152 0 = 0 ∧
     Resident.consume 3 t t 3 0 true = 0 :=
   SlotCheck.noDelivery 1 0 t (by decide)
 end PageFault
+
+namespace OldVersion
+def version (op : Nat) := if op = 515 ∨ op = 516 then 2 else 1
+
+theorem existing (op : Nat) (h : op ≤ 514) : version op = 1 := by
+  unfold version
+  split <;> omega
+
+theorem reject (v : Chunk.View) (now : v.key.version = 2) (old : v.received.version = 1) :
+    Chunk.propose v = 0 := by
+  apply (Chunk.refusal v).mpr
+  intro legal
+  rw [legal.2.2.1,now] at old
+  contradiction
+
+theorem noReceipt (v : Chunk.View) (now : v.key.version = 2)
+    (old : v.received.version = 1) (o s l d : Nat) :
+    ObjectTrial.result v o s l d = 0 := by
+  apply ObjectTrial.stale
+  intro h
+  rw [h,now] at old
+  contradiction
+
+theorem traffic : 128 * (16384+48) = 2103296 ∧ 3248+48 = 3296 ∧
+    3248+2103296 = 2106544 := by decide
+end OldVersion

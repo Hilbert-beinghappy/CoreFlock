@@ -171,7 +171,16 @@ void check_duplex(void)
     const unsigned page = page_offset(g);
     __CPROVER_assert((page+4096 <= 2097152) == (g < 512), "duplex.page_range");
     __CPROVER_assert(g >= s || s >= 512 || page+4096 <= page_offset(s), "duplex.page_split");
+    const struct trial_key current = {g,516,2097152};
+    struct span_header previous = make_span(current,0);
+    const unsigned fresh = propose_span(current,0,previous);
+    previous.word[7] = cf_encode32(1);
+    __CPROVER_assert(!g || fresh == 16384, "duplex.current_version");
+    __CPROVER_assert(!propose_span(current,0,previous), "duplex.old_version");
+    __CPROVER_assert(!end || cf_decode32(hdr.word[7]) == object_version(k.op),
+                     "duplex.version_bound");
 #ifdef WITNESSES
+    __CPROVER_cover(fresh == 16384 && g == 6);
     __CPROVER_cover(g == 511 && page == 2093056);
     __CPROVER_cover(g == UINT32_MAX && page == 2097152);
     __CPROVER_cover(action == 2 && s == 3);
