@@ -248,3 +248,7 @@ Using the slower endpoint of the slowest round gives 4.06496875 seconds per pair
 ### Per-object I/O wait
 
 A separate `wait` record carries operation ID, transmit flag, data readiness, control readiness and rate-limit sleep, in that order. Durations use monotonic nanoseconds. Each transfer thread counts only its own poll intervals, including interrupted calls. The measurement includes scheduling and syscall overhead. It excludes hashing pipes, mutex contention, TLS relay queues and kernel retransmissions. Never add parallel thread times to derive wall time. Reversed samples or a cumulative duration reaching the reserved unsigned maximum invalidate the exchange.
+
+### Sustained transfer memory
+
+For each 32-object round, sample the container cgroup before and after transfer without resetting shared counters. A `memory` record gives round index, classification, memory limit, swap limit, starting peak, ending current use and ending peak in bytes. A new lifetime high (2) occurred within the sample interval. An unchanged high (1) only bounds the round from above. Both include helpers and prior allocations. Neither measures host physical residency. An unavailable counter produces an explicit missing record and leaves memory acceptance open. Inconsistent readings, nonzero swap allowance or divergence from the 256 MiB test limit invalidate the measurement.

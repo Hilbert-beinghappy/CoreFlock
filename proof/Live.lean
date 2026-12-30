@@ -207,3 +207,30 @@ theorem splitInterval (t a b c : Nat) (h : a ≤ b) (k : b ≤ c) :
   unfold add
   split <;> split <;> split <;> omega
 end PollWait
+
+namespace Peak
+def classify (cap swap before current high : Nat) : Nat :=
+  if cap = 268435456 ∧ swap = 0 ∧ 0 < before ∧ before ≤ high ∧
+      0 < current ∧ current ≤ high ∧ high ≤ cap then
+    if before < high then 2 else 1
+  else 0
+
+theorem growth (c s b n h : Nat) : classify c s b n h = 2 ↔
+    c = 268435456 ∧ s = 0 ∧ 0 < b ∧ b < h ∧ 0 < n ∧ n ≤ h ∧ h ≤ c := by
+  unfold classify
+  split
+  · split <;> omega
+  · omega
+
+theorem unchanged (c s b n h : Nat) : classify c s b n h = 1 ↔
+    c = 268435456 ∧ s = 0 ∧ 0 < b ∧ b = h ∧ 0 < n ∧ n ≤ h ∧ h ≤ c := by
+  unfold classify
+  split
+  · split <;> omega
+  · omega
+
+theorem closed (c s b n h : Nat) (bad : h > c ∨ b > h ∨ n > h ∨ s ≠ 0) :
+    classify c s b n h = 0 := by
+  unfold classify
+  split <;> omega
+end Peak
