@@ -1,0 +1,12 @@
+Touch.order
+Touch.fit
+Touch.unique
+Touch.touched
+Touch.unchanged
+Touch.interior
+Touch.outside
+Touch.refuse
+Touch.post
+Touch.small
+Touch.full
+Touch.excess

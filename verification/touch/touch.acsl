@@ -1,0 +1,15 @@
+/*@ requires (0 < pages && pages <= 200704 && tag <= 255) ==> \valid(p+(0..4096*pages-1));
+    requires (0 < pages && pages <= 200704 && tag <= 255) ==> \initialized(p+(0..4096*pages-1));
+    behavior accept:
+      assumes (0 < pages && pages <= 200704 && tag <= 255);
+      assigns p[0..4096*pages-1];
+      ensures \result == pages;
+      ensures \forall integer j; 0 <= j < pages ==> p[j*4096] == tag;
+      ensures \forall integer j, k; 0 <= j < pages && 0 < k < 4096 ==> p[j*4096+k] == \old(p[j*4096+k]);
+    behavior refuse:
+      assumes !(0 < pages && pages <= 200704 && tag <= 255);
+      assigns \nothing;
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
