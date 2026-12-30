@@ -203,3 +203,26 @@ The measured withdrawal interval covers local notification and the close of the 
 Linux AMD64 batch `duplex-ci-16` audited 149 declarations, compared 497 trace rows and passed 172 bounded properties with 19 witnesses. GCC and Clang passed debug and release builds. All four sanitizer controls passed with 10 TSan startup conflicts recorded. The GCC release SHA-256 was `3e1d1532c3472f5cc8fd49ad573dbecbeb8d71e959eb22d53a8201cc7a286bb7`.
 
 [Run 36](m2-pressure-36.csv) passed with 24 matched renewals per peer and zero exit codes. The last successful padding writes preceded withdrawal by 117,000 ms on A and 119,921 ms on B. The longest local control waits were 15 and 12 ms respectively. Both response pipes closed in the same tick as the withdrawal request. Each peer wrote 3,632 control bytes including warmup. Data writes including warmup totaled 12,094,640 bytes on A and 216,240 bytes on B. These are application writes into the transport. No payload credit is granted.
+
+## Loss of a single lane
+
+Use the same GCC release as run 36. On A, bound just the selected OpenSSL client with `timeout -v -k 1 13`. The other lane retains the normal wrapper timeout. Run the pressure test in fresh containers with new credentials and a new generation on each attempt. Require two successful certificate checks, IDLE, two valid renewals followed by the selected termination diagnostic on A and nonzero process status at both endpoints. Reject any third renewal, successful byte summary or successful local withdrawal result.
+
+| Run | Stopped on A | Role | First renewal ms | Second renewal ms | Padding bytes at second | Wrapper duration ms | Exit |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 37 | Data | A | 5009 | 10009 | 12361728 | 13007 | 1 |
+| 37 | Data | B | 5008 | 10004 | 196608 | 23050 | 1 |
+| 38 | Control | A | 5010 | 10007 | 12894208 | 13010 | 1 |
+| 38 | Control | B | 5005 | 10004 | 212992 | 19337 | 1 |
+
+Both cases met the rejection criteria. Wrapper durations include unequal setup waits. They cannot establish cross-host detection latency. A closure of a TLS client can disrupt both directions of that lane.
+
+### One-way data interruption
+
+Keep both TLS clients and the entire control path unchanged. On A only, put a bounded reader between the data client output and descriptor 5. After the selected prefix leave the pipe open with no further writes for 17 seconds. Run 39 used an unavailable utility and is excluded. Run 40 used the installed `head` utility once for 48 bytes and 200 times for 16 bytes each. Run 41 used a zero-length prefix. These checks simulate lost delivery at the authenticated application input.
+
+Run 40 admitted the 3,248-byte prefix. Both peers reported IDLE and initiated 100 complete exchanges each. Operation 1 sent 8,192 bytes from A to B with an acknowledgement after 51 ms on A. B reported a 40 ms read and 4 ms check. Neither side completed operation 2 in reverse. The exit status was 1 on both sides and neither printed final byte totals.
+
+Run 41 withheld even the initial data response from A. TLS checks succeeded on both lanes at both peers. B logged a handshake. Neither peer entered IDLE or completed a single short exchange. Both returned 1. A took 3,005 ms including wrapper overhead.
+
+Run 42 used new endpoints, distinct credentials and generation 60042 with unrestricted delivery. Both reached IDLE and returned 0. Each endpoint initiated 100 valid short exchanges and wrote exactly 3,248 bytes per lane. A and B recorded median round trips of 5,460,360 and 5,480,157 ns respectively. This checks fresh admission after loss. It does not resume an unresolved transaction.
