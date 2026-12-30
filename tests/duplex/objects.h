@@ -209,7 +209,19 @@ struct swap_trial {
     struct meter *meter;
     unsigned generation,role,committed,phase;
     unsigned char *slots[2];
+    int command,reply;
 };
+
+static int confirm_step(struct swap_trial *t, struct deadline limit,
+                        unsigned pair_id, unsigned event, unsigned expected)
+{
+    const unsigned ticket = supervisor_ticket(pair_id,event);
+    struct cf_completion record = {cf_encode32(ticket),cf_encode32(event),cf_encode32(1)};
+    unsigned char phase;
+    return ticket && channels_open(t->f) &&
+           io(limit,NULL,0,t->command,&record,sizeof record,1) &&
+           io(limit,NULL,0,t->reply,&phase,1,0) && phase == expected && channels_open(t->f);
+}
 
 static int signal_move(struct swap_trial *t, unsigned pair_id, unsigned event,
                        unsigned sender, struct deadline limit)
@@ -232,7 +244,7 @@ static int swap_once(struct swap_trial *t, int report)
     uint64_t ready,checked,published,end;
     if (t->phase || !sample_ms(&limit.start) ||
         !signal_move(t,pair_id,1,1,limit) || !signal_move(t,pair_id,2,2,limit) ||
-        !sample_ms(&ready)) return 0;
+        !confirm_step(t,limit,pair_id,CF_REQUEST_RESERVED,CF_RECEIVING) || !sample_ms(&ready)) return 0;
     struct movement tx = {t->f,t->meter,old,
         {t->generation,swap_op(pair_id,role),2097152},1,report,0};
     struct movement rx = {t->f,t->meter,tmp,
@@ -242,14 +254,17 @@ static int swap_once(struct swap_trial *t, int report)
     move_slot(&tx);
     if (pthread_join(thread,NULL)) _exit(3);
     t->phase = swap_step(t->phase,3,pair_id,pair_id,channels_open(t->f) != 0,tx.ok && rx.ok);
-    if (!t->phase || !sample_ms(&checked) ||
-        !signal_move(t,pair_id,4,1,limit) || !signal_move(t,pair_id,5,2,limit)) return 0;
+    if (!t->phase || !confirm_step(t,limit,pair_id,CF_VERIFIED,CF_PREPARED) ||
+        !sample_ms(&checked) ||
+        !signal_move(t,pair_id,4,1,limit) || !signal_move(t,pair_id,5,2,limit) ||
+        !confirm_step(t,limit,pair_id,CF_COMMITTED,CF_SETTLING)) return 0;
     /* A publishes both locations with one parity change. B retains its old
        slot until SETTLE. No thread can still reference the outgoing bytes. */
     if (role == 1) t->committed = pair_id;
     if (!sample_ms(&published) || !signal_move(t,pair_id,6,1,limit)) return 0;
     if (role == 2) t->committed = pair_id;
-    if (!wipe_slot(old) || !signal_move(t,pair_id,7,2,limit) || !sample_ms(&end) ||
+    if (!wipe_slot(old) || !signal_move(t,pair_id,7,2,limit) ||
+        !confirm_step(t,limit,pair_id,CF_SETTLED,CF_IDLE) || !sample_ms(&end) ||
         ready < limit.start || checked < ready || published < checked || end < published) return 0;
     t->phase = 0;
     return !report || (printf("swap %u %u %llu %llu %llu %llu\n",pair_id,
@@ -259,9 +274,10 @@ static int swap_once(struct swap_trial *t, int report)
 }
 
 static int swap_trial(struct streams f, struct meter *meter, unsigned role,
-                      unsigned generation, int report)
+                      unsigned generation, int report, int command, int reply)
 {
-    struct swap_trial t = {f,meter,generation,role,0,0,{malloc(2097152),calloc(1,2097152)}};
+    struct swap_trial t = {f,meter,generation,role,0,0,
+                           {malloc(2097152),calloc(1,2097152)},command,reply};
     int ok = t.slots[0] && t.slots[1];
     if (ok) {
         for (unsigned i=0; i<2097152; ++i)

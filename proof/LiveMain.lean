@@ -34,3 +34,6 @@ def main : IO Unit := do
       IO.println (Pressure.renewal 1 n 13 13 1 1 r)
   for i in [24,25] do
     IO.println (Pressure.renewal 1 5001 i i 1 1 0)
+  for i in [0,1,2,96,97] do
+    for e in [2,3,4,5] do
+      IO.println (Supervisor.ticket i e)

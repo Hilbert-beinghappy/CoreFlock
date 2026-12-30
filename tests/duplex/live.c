@@ -53,5 +53,9 @@ int main(void)
             if (printf("%u\n",renew(1,beats[i],13,13,1,1,r)) < 0) return 1;
     for (unsigned i=24; i<=25; ++i)
         if (printf("%u\n",renew(1,5001,i,i,1,1,0)) < 0) return 1;
+    const unsigned ids[] = {0,1,2,96,97};
+    for (unsigned i=0; i<5; ++i)
+        for (unsigned e=2; e<=5; ++e)
+            if (printf("%u\n",supervisor_ticket(ids[i],e)) < 0) return 1;
     return fflush(stdout) != 0;
 }

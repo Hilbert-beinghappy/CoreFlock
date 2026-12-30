@@ -144,3 +144,42 @@ theorem duration : 13 * 5000 > 2 * 30000 := by decide
 theorem held (a b : Nat) (h : a + 65000 ≤ b) : b - a > 2 * 30000 := by omega
 theorem maximum : 24 * 5000 < 360000 := by decide
 end Pressure
+
+namespace Supervisor
+
+def ticket (pairId event : Nat) : Nat :=
+  if 1 ≤ pairId ∧ pairId ≤ 96 ∧ 2 ≤ event ∧ event ≤ 5
+  then 4 * (pairId - 1) + event else 0
+
+theorem bounded (i e : Nat) (h : ticket i e ≠ 0) :
+    2 ≤ ticket i e ∧ ticket i e ≤ 385 ∧ 1 ≤ i ∧ i ≤ 96 ∧ 2 ≤ e ∧ e ≤ 5 := by
+  unfold ticket at *
+  split at h
+  · rename_i a
+    rw [ite_eq_left a]
+    omega
+  · contradiction
+
+theorem unique (i e j f : Nat) (h : ticket i e ≠ 0) (a : ticket i e = ticket j f) :
+    i = j ∧ e = f := by
+  have p := bounded _ _ h
+  have q := bounded j f (by omega)
+  unfold ticket at a
+  split at a <;> split at a <;> omega
+
+def consume (i e j f : Nat) (g : Bool) :=
+  Resident.consume e (ticket i e) (ticket j f) f 1 g
+
+theorem guarded (i e j f : Nat) (g : Bool) (h : consume i e j f g ≠ 0) :
+    g = true ∧ i = j ∧ e = f := by
+  have a := Resident.authorized _ _ _ _ _ _ h
+  exact ⟨a.1,unique _ _ _ _ a.2.1 a.2.2.1.symm⟩
+
+theorem cycle (i : Nat) (a : 1 ≤ i) (b : i ≤ 96) :
+    [2,3,4,5].map (fun e => consume i e i e true) = [3,4,5,2] := by
+  have pos (e : Nat) (x : 2 ≤ e) (y : e ≤ 5) : ticket i e ≠ 0 := by
+    unfold ticket
+    split <;> omega
+  simp [consume,Resident.consume,Service.step,pos 2 (by decide) (by decide),
+    pos 3 (by decide) (by decide),pos 4 (by decide) (by decide),pos 5 (by decide) (by decide)]
+end Supervisor

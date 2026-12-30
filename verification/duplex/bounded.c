@@ -92,7 +92,14 @@ void check_duplex(void)
     __CPROVER_assert(!beat || (now >= start && now-start < 30000 && beat == n && n <= 24 &&
         s == n && g == 1 && lane == 1 && !bytes), "duplex.renew");
     __CPROVER_assert(!renew(start,now,n,s,1,1,1), "duplex.withdraw");
+    const unsigned req = supervisor_ticket(n,s), seen = supervisor_ticket(g,lane);
+    const struct cf_completion message = {cf_encode32(seen),cf_encode32(lane),cf_encode32(1)};
+    const unsigned next = cf_consume(s,req,message,bytes);
+    __CPROVER_assert(!req || (req >= 2 && req <= 385), "duplex.tickets");
+    __CPROVER_assert(!next || (bytes == 1 && n == g && s == lane &&
+        next == (s == 5 ? 2 : s+1)), "duplex.supervisor");
 #ifdef WITNESSES
+    __CPROVER_cover(next == 2 && req == 385);
     __CPROVER_cover(beat == 24);
     __CPROVER_cover(phase == 7);
     __CPROVER_cover(phase == 5);
