@@ -302,3 +302,7 @@ LockedCalibration.capped
 LockedCalibration.unchanged
 LockedCalibration.control
 LockedCalibration.deadline
+SpacedData.samePermit
+SpacedData.control
+SpacedData.advance
+SpacedData.gap

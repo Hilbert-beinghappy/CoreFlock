@@ -258,7 +258,19 @@ void check_duplex(void)
     __CPROVER_assert(calibration || !calibration_step(n,calibration,s,1), "duplex.cal_stop");
     __CPROVER_assert(session_alarm(n) == (n == 27 ? 1800u : seconds) &&
         session_alarm(n)+300 <= 7200, "duplex.cal_alarm");
+    struct meter spaced = {.spaced=1};
+    const unsigned first_send = charge(&spaced,n,1,bytes);
+    const unsigned spacing = spaced.state.data;
+    const unsigned ctrl_send = charge(&spaced,n,0,48);
+    __CPROVER_assert(first_send != 1 || (ctrl_send == 1 && spacing == spaced.state.data),
+                     "duplex.space_control");
+    const unsigned second_send = charge(&spaced,g,1,48);
+    __CPROVER_assert(first_send != 1 || second_send != 1 || (n < 7200000 && n+4 <= g),
+                     "duplex.space_gap");
+    __CPROVER_assert(first_send != 2 || second_send == 2, "duplex.space_closed");
 #ifdef WITNESSES
+    __CPROVER_cover(first_send == 1 && g == n+4 && second_send == 1);
+    __CPROVER_cover(first_send == 1 && g == n+3 && !second_send);
     __CPROVER_cover(calibration == 193);
     __CPROVER_cover(n == 8 && calibration == 17);
     __CPROVER_cover(n == 95 && fill_op == 93 && swap_id == 480);

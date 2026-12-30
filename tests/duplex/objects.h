@@ -953,6 +953,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
                            struct deadline limit)
 {
     if (n != 8 && n != 96) return 0;
+    t->meter->spaced = 1;
     struct sparse_digest u[96], v[96];
     unsigned char *stable[96], *scratch = base+805306368;
     const int owner = t->role == 1;

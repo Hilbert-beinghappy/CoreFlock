@@ -41,6 +41,7 @@ static inline uint32_t formal_charge(struct formal_meter *m, uint32_t calibrated
 #include "cf_pace.h"
 struct meter {
     struct cf_pace state;
+    unsigned spaced;
     uint64_t start, previous;
     uint64_t bytes[2], received[2];
 };
@@ -50,7 +51,11 @@ static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint
     if (now < m->previous || now < m->start || now - m->start >= 7200000)
         return cf_permit(&m->state,0,lane,bytes,1);
     m->previous = now;
-    return cf_permit(&m->state,(uint32_t)(now - m->start),lane,bytes,0);
+    const uint32_t tick = (uint32_t)(now - m->start);
+    const uint32_t permit = cf_permit(&m->state,tick,lane,bytes,0);
+    if (m->spaced && permit == 1 && lane == 1)
+        m->state.data = tick < 7199996u ? tick+4u : 7200000u;
+    return permit;
 }
 
 static inline unsigned reply_bytes(unsigned n)

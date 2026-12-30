@@ -88,3 +88,8 @@ def main : IO Unit := do
   for (n,c,o,v) in [(8,1,2,1),(8,8,37,1),(8,9,385,1),(8,16,392,1),(96,96,93,1),
                     (96,97,385,1),(96,192,480,1),(96,192,480,0),(96,192,479,1),(96,0,2,1)] do
     IO.println (LockedCalibration.step n c o v)
+  let mut spaced : Pace.State := ⟨0,0⟩
+  for (tick,lane) in [(0,1),(1,1),(1,0),(3,1),(4,1),(7199999,1),(7200000,1),(0,1)] do
+    let p := SpacedData.step spaced ⟨tick,lane,48,0⟩
+    IO.println s!"{p.1} {p.2.ctrl} {p.2.data}"
+    spaced := p.2
