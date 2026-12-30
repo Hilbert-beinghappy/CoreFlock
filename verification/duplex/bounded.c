@@ -48,6 +48,9 @@ void check_duplex(void)
         (lane == 1 && bytes <= 16384))), "duplex.charged");
     __CPROVER_assert(permit != 1 || charge(&m,now,lane,bytes) == 0, "duplex.retry");
     __CPROVER_assert(permit != 2 || charge(&m,m.start,1,1) == 2, "duplex.latched");
+    __CPROVER_assert(reply_bytes(n) <= 32, "duplex.width");
+    if (n > 0 && n <= 200)
+        __CPROVER_assert((reply_bytes(n-1) == 32) == (n > 2), "duplex.adjacent");
 #ifdef WITNESSES
     __CPROVER_cover(permit == 1 && bytes == 16384);
     __CPROVER_cover(permit == 1 && bytes == 1024 && !lane);

@@ -14,8 +14,8 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check > "$out/check" 2>&1 ||
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
-grep -E '^\*\* 0 of 132 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched; do
+grep -E '^\*\* 0 of 135 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1

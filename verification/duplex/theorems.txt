@@ -95,3 +95,6 @@ Meter.ordered
 Meter.closed
 Meter.regression
 Meter.sample
+Adjacent.ordered
+Adjacent.request
+Adjacent.width

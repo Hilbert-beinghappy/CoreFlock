@@ -15,5 +15,8 @@ int main(void)
     struct meter m = {.start=5,.previous=5};
     for (unsigned i=0; i<6; ++i)
         if (printf("%u\n",charge(&m,times[i],lanes[i],i<2 ? 48u : 16u)) < 0) return 1;
+    const unsigned seq[] = {1,2,3,199,200};
+    for (unsigned i=0; i<5; ++i)
+        if (printf("%u\n",reply_bytes(seq[i])) < 0) return 1;
     return fflush(stdout) != 0;
 }
