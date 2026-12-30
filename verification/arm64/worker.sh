@@ -3,6 +3,18 @@ set -euo pipefail
 source verification/arm64/sdk.sh
 suite=$1
 case "$suite" in
+    guest)
+        bash verification/guest/build.sh
+        for cc in gcc-13 clang-18; do
+            for mode in debug release; do
+                rc=0
+                "guest/$cc-$mode" > actual 2> err || rc=$?
+                test "$rc" = 20 && test ! -s actual && test ! -s err || exit 1
+                echo "PASS ARM64 $cc $mode guest"
+            done
+        done
+        echo 'COMPLETE native ARM64'
+        exit 0 ;;
     mapping) export_name=cf_check_mapping; overflow=18446744073709551616; rows=34
              prefix=$(head -1 tests/mapping/events.txt | cut -d ' ' -f 1-19) ;;
     trial) export_name=cf_trial; overflow=4294967296; prefix='1 0'; rows=40 ;;

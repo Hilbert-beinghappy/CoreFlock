@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "episode.h"
+
+static uint32_t mask, visited;
+
+uint32_t perform(uint32_t a)
+{
+    __CPROVER_assert(a >= 1 && a <= 7 && !(visited & (1u << a)), "guest.once");
+    visited |= 1u << a;
+    return mask & (1u << a);
+}
+
+void check_guest(void)
+{
+    uint32_t stop;
+    __CPROVER_havoc_object(&stop);
+    __CPROVER_havoc_object(&mask);
+    const struct record r = episode(stop);
+    const uint32_t done = visited;
+    const uint32_t failures = mask & done;
+    __CPROVER_assert(r.errors == failures, "guest.errors");
+    __CPROVER_assert((!r.first && !failures) ||
+        (r.first >= 1 && r.first <= 7 && (failures & (1u << r.first)) &&
+         !(failures & ((1u << r.first) - 1u))), "guest.first");
+    __CPROVER_assert(r.cancel == (stop <= 7 && (done & (1u << stop)) != 0), "guest.cancel");
+    __CPROVER_assert(((done & 128u) != 0) == ((mask & 2u) == 0), "guest.unmap");
+    __CPROVER_assert(((done & 64u) != 0) == ((done & 16u) && !(mask & 16u)), "guest.unlock");
+    __CPROVER_assert(((done & 32u) != 0) ==
+        (!(mask & 30u) && !(stop >= 1 && stop <= 4)), "guest.sample");
+    __CPROVER_assert(r.order == ((done & 32u) ? 1234567u : (done & 64u) ? 123467u :
+        (done & 16u) ? 12347u : (done & 8u) ? 1237u : (done & 4u) ? 127u :
+        (done & 128u) ? 17u : 1u), "guest.order");
+#ifdef WITNESSES
+    __CPROVER_cover(!r.errors && !r.cancel && r.order == 1234567);
+    __CPROVER_cover(r.first == 1);
+    __CPROVER_cover(r.first == 4 && r.order == 12347);
+    __CPROVER_cover(r.cancel && r.order == 123467);
+    __CPROVER_cover(r.first == 5 && r.errors == 224);
+    __CPROVER_cover(r.first == 7);
+#endif
+}

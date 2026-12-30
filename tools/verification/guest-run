@@ -1,0 +1,115 @@
+#!/bin/bash
+# Run under an approved per-worker engine adapter and its storage lock.
+set -euo pipefail
+umask 077
+test "$#" = 2 && test "$role" = "$1"
+case $role in c|lean) ;; *) exit 64 ;; esac
+case $2 in small|full) ;; *) exit 64 ;; esac
+mode=$2
+[[ $digest =~ ^[a-f0-9]{64}$ && $blob =~ ^[A-Za-z0-9+/]+=*$ ]]
+image=$(cat "$base/image.id")
+[[ $image =~ ^sha256:[a-f0-9]{64}$ ]]
+test "$(docker image inspect -f '{{index .Config.Labels "org.coreflock.role"}}' "$image")" = "$role"
+test "$(getconf PAGESIZE)" = 4096
+if [[ $role == lean ]]; then
+    # This dedicated temporary engine must be empty before the next observation.
+    pending=$(docker ps -aq </dev/null)
+    test -z "$pending" || { echo "Previous container still present" >&2; exit 1; }
+fi
+test "$(uname -m)" = x86_64
+echo "role=$role mode=$mode kernel=$(uname -r) image=$image"
+docker version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}'
+host=$(/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoLogo -NoProfile -NonInteractive \
+  -Command '(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory' </dev/null | tr -d '\r')
+guest=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+[[ $host =~ ^[0-9]+$ && $guest =~ ^[0-9]+$ ]]
+echo "host-available-kib=$host guest-available-kib=$guest"
+(( host >= 5242880 && guest >= 3145728 ))
+job=$(mktemp -d "$state/job.XXXXXXXX")
+watch_space 9>&- &
+monitor=$!
+limit=1073741824
+pinned=822083584
+docker run --rm --pull=never --detach --read-only --network=none \
+  --log-driver=none --cidfile="$job/id" --shm-size=8m \
+  --user 1000:1000 --cap-drop=ALL --security-opt=no-new-privileges \
+  --cpus=1 --memory="$limit" --memory-swap="$limit" --pids-limit=32 \
+  --ulimit "memlock=$pinned:$pinned" --ulimit core=0:0 \
+  --tmpfs /trial:rw,exec,nosuid,nodev,size=4m,mode=700,uid=1000,gid=1000 \
+  --entrypoint /bin/sleep "$image" 60 </dev/null >/dev/null
+cid=$(cat "$job/id")
+[[ $cid =~ ^[a-f0-9]{64}$ ]]
+inspect() { docker inspect --type container -f "$1" "$cid" </dev/null; }
+verify() {
+    test "$(inspect '{{.HostConfig.NetworkMode}} {{len .HostConfig.PortBindings}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}} {{len .HostConfig.Binds}} {{len .HostConfig.Tmpfs}}')" = 'none 0 true false 0 1'
+    test "$(inspect '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}')" = "$limit $limit"
+    pid=$(inspect '{{.State.Pid}}')
+    [[ $pid =~ ^[1-9][0-9]*$ ]]
+    rel=$(sed -n 's/^0:://p' "/proc/$pid/cgroup")
+    [[ $rel == /*"$cid"* && $rel != *..* ]]
+    group=/sys/fs/cgroup$rel
+    check_group() {
+        test "$(cat "$group/cgroup.procs")" = "$pid"
+        test "$(cat "$group/memory.max")" = "$limit"
+        test "$(cat "$group/memory.swap.max")" = 0
+        test "$(cat "$group/memory.swap.current")" = 0
+        if test -r "$group/memory.zswap.current"; then
+            test "$(cat "$group/memory.zswap.current")" = 0
+        else
+            zgrep -Fx '# CONFIG_ZSWAP is not set' /proc/config.gz
+        fi
+        for key in memory.current memory.peak memory.max memory.swap.current memory.swap.max; do
+            echo "$key=$(cat "$group/$key")"
+        done
+        cat "$group/memory.events"
+        awk '$1=="oom" || $1=="oom_kill" || $1=="max" || $1=="high" {n++; if ($2!=0) exit 1}
+             END{if(n!=4)exit 1}' "$group/memory.events"
+        test "$(cat "$group/memory.peak")" -le 939524096
+    }
+    parent=$(dirname "$group")
+    while [[ $parent != /sys/fs/cgroup ]]; do
+        ceiling=$(cat "$parent/memory.max")
+        echo "ancestor=$ceiling"
+        if [[ $ceiling != max ]]; then test "$ceiling" -ge "$limit"; fi
+        parent=$(dirname "$parent")
+    done
+    check_group
+    before=$(cat "$group/memory.current")
+    echo "start $(cut -d' ' -f1 /proc/uptime)"
+    printf '%s\n' "$blob" | timeout -k 2s 40s docker exec -i -w /trial "$cid" /bin/bash -euc '
+        set -o pipefail
+        test "$(id -u)" = 1000
+        test "$(ls /sys/class/net)" = lo
+        grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+        grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
+        test "$(cat /sys/fs/cgroup/memory.max)" = 1073741824
+        test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
+        test "$(ulimit -c)" = 0
+        base64 -d > guest
+        printf "%s  guest\n" "$1" | sha256sum --strict -c -
+        chmod 500 guest
+        exec ./guest "$2"
+    ' -- "$digest" "$mode"
+    echo "end $(cut -d' ' -f1 /proc/uptime)"
+    check_group
+    test "$(cat "$group/memory.current")" -le "$((before+50331648))"
+    echo "PASS guest $role $mode $digest"
+}
+rc=0
+(set -e; verify) </dev/null > "$job/observed" 2>&1 &
+child=$!
+wait "$child" || rc=$?
+cat "$job/observed"
+result=$(tail -1 "$job/observed")
+unlink "$job/observed"
+docker stop --timeout 3 "$cid" </dev/null >/dev/null
+# Auto-removal can complete after the stop response.
+for ((poll=0; poll<50; poll++)); do
+    left=$(docker ps -aq --filter "id=$cid" </dev/null)
+    if [[ -z $left ]]; then break; fi
+    sleep 0.1
+done
+test -z "$left" || { echo "Guest container cleanup incomplete" >&2; exit 1; }
+test "$rc" = 0
+test "$result" = "PASS guest $role $mode $digest"
+echo "REMOVED $role $mode"
