@@ -1,5 +1,24 @@
 # CoreFlock
 
+## C17 source and static library
+
+Start with the [memory core](../src/), its [public headers](../include/) and the [worker code](../worker/). Follow a reservation through [cf_step](../src/cf_slot.c) and the [ledger replay](../tests/ledger/replay.c). For the two-channel protocol see [pair validation](../worker/cf_pair.c), [HELLO checks](../worker/cf_hello.c) and the [record test driver](../tests/record/replay.c).
+
+From the checkout root on Linux with Bash, GCC 13 and GNU binutils, choose a fresh output directory and run the [build script](../verification/library/build.sh).
+
+```sh
+CC=gcc-13 CF_REPLAY=1 bash verification/library/build.sh build-c17
+gcc-13 -std=c17 -Ibuild-c17/include tests/ledger/replay.c build-c17/libcoreflock.a -o build-c17/example
+build-c17/example < tests/ledger/events.txt > build-c17/example.out
+cmp tests/ledger/expected.txt build-c17/example.out
+```
+
+Include `<coreflock.h>` from the output include directory or use individual headers. Link the archive after your objects. The build checks archive membership and exported functions. Omit `CF_REPLAY=1` to skip the linked test suites. Building the library requires no Lean installation. The proof and sanitizer checks below run separately.
+
+The trial action enum now uses the tag `enum cf_trial_action` so it can coexist with the slot API. Callers naming the old trial tag must update it. Enumerator values and function signatures are unchanged.
+
+## Implementation status
+
 CoreFlock aims to share spare computing capacity while each machine keeps control of its own resources. The current C17 core handles [slot accounting](m1-slot.md), [byte ranges](m1-range.md), [lease transfers](m1-lease.md), [byte access](m1-bytes.md), [managed cells](m1-cell.md) and [last use](m1-use.md). The [integrated checks](m1-amd64.md) cover these components on Linux AMD64 in Docker. Distributed RAM, GPU execution and the cluster CLI remain pending.
 
 Each change to a core starts with a Lean specification, examples and a check of theorem dependencies. The C checks cover the source contracts, bounded properties, a comparison with the executable model and separate sanitizer runs. Local controllers must supply authenticated receipts, ordered events and exclusive access. The tests use controlled inputs for those assumptions.

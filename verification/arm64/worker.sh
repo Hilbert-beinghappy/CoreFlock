@@ -3,6 +3,10 @@ set -euo pipefail
 source verification/arm64/sdk.sh
 suite=$1
 case "$suite" in
+    library)
+        bash verification/library/c.sh
+        echo 'COMPLETE native ARM64'
+        exit 0 ;;
     session|record)
         bash "verification/$suite/build.sh"
         echo 'COMPLETE native ARM64'

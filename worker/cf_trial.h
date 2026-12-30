@@ -5,7 +5,7 @@
 
 /* Next action after a completed call. Any nonzero status reports failure or
  * cancellation. End (0) never erases errors, which belong to the caller. */
-enum cf_action {
+enum cf_trial_action {
     CF_END = 0, CF_MAP, CF_PROTECT, CF_TOUCH, CF_LOCK, CF_SAMPLE, CF_UNLOCK, CF_UNMAP
 };
 
