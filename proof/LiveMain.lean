@@ -29,3 +29,8 @@ def main : IO Unit := do
     IO.println (SwapTrial.slot p)
   for s in [1,2] do
     IO.println (SwapTrial.operation 96 s)
+  for n in [0,1,5001,30000,30001] do
+    for r in [0,1] do
+      IO.println (Pressure.renewal 1 n 13 13 1 1 r)
+  for i in [24,25] do
+    IO.println (Pressure.renewal 1 5001 i i 1 1 0)

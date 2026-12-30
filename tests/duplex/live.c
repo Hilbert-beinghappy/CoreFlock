@@ -47,5 +47,11 @@ int main(void)
         if (printf("%u\n",swap_source(commits[j],1)-1) < 0) return 1;
     for (unsigned s=1; s<=2; ++s)
         if (printf("%u\n",swap_op(96,s)) < 0) return 1;
+    const unsigned beats[] = {0,1,5001,30000,30001};
+    for (unsigned i=0; i<5; ++i)
+        for (unsigned r=0; r<=1; ++r)
+            if (printf("%u\n",renew(1,beats[i],13,13,1,1,r)) < 0) return 1;
+    for (unsigned i=24; i<=25; ++i)
+        if (printf("%u\n",renew(1,5001,i,i,1,1,0)) < 0) return 1;
     return fflush(stdout) != 0;
 }

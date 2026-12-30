@@ -105,6 +105,78 @@ static void *serve(void *arg)
     return NULL;
 }
 
+/* Both sinks stop consuming synthetic padding. Keep one pending write
+   on the data lane while the independent control lane remains readable. */
+static int pressure(struct streams f, struct meter *m, unsigned role, unsigned generation,
+                    struct local_loop *loop, int report)
+{
+    unsigned char pad[16384] = {0};
+    uint64_t start,last,now;
+    unsigned blocked = 0;
+    const unsigned period = report ? 5000u : 100u;
+    const unsigned beats = report ? 24u : 1u;
+    if (!sample_ms(&start)) return 0;
+    uint64_t quiet = start;
+    last = start;
+    for (unsigned n=1; n<=beats; ++n) {
+        const unsigned before = blocked;
+        const uint64_t due = (uint64_t)n * period;
+        for (;;) {
+            if (!sample_ms(&now) || now < start || !remaining(last,now,30000) ||
+                !channels_open(f)) return 0;
+            struct pollfd w = {f.dw,POLLOUT,0};
+            const int ready = poll(&w,1,0);
+            if (ready < 0 || (ready && w.revents != POLLOUT)) return 0;
+            if (!ready) {
+                ++blocked;
+                if (now-start >= due) break;
+                if (poll(NULL,0,10) < 0 && errno != EINTR) return 0;
+                continue;
+            }
+            const unsigned permit = reserve(m,(struct deadline){last,30000},1,sizeof pad);
+            if (permit == 2) return 0;
+            if (!permit) {
+                if (poll(NULL,0,1) < 0 && errno != EINTR) return 0;
+                continue;
+            }
+            const ssize_t written = write(f.dw,pad,sizeof pad);
+            if (written < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+            if (written <= 0) return 0;
+            m->bytes[1] += (uint64_t)written;
+            if (!sample_ms(&quiet)) return 0;
+        }
+        struct deadline limit = {last,30000};
+        struct ping request = packet(generation,n,role,8);
+        const struct ping expected = packet(generation,n,3-role,8);
+        const uint64_t sent = now;
+        if (!io(limit,m,0,f.cw,&request,sizeof request,1) ||
+            !io(limit,m,0,f.cr,&request,sizeof request,0) ||
+            memcmp(&request,&expected,sizeof request) || !sample_ms(&now) || now < sent ||
+            !renew(last,now,n,cf_decode32(request.seq),blocked > before,channels_open(f) != 0,0))
+            return 0;
+        if (report && (printf("renew %u %llu %llu %u %llu\n",n,(unsigned long long)(now-start),
+            (unsigned long long)(now-sent),blocked-before,(unsigned long long)(m->bytes[1]-3248)) < 0 ||
+            fflush(stdout))) return 0;
+        last = now;
+    }
+    /* Local withdrawal must work without reading any queued payload. */
+    struct pollfd w = {f.dw,POLLOUT,0};
+    if (poll(&w,1,0) != 0 || m->bytes[1] <= 3248 || !sample_ms(&start)) return 0;
+    if (report && (start < quiet || start-quiet < 65000 ||
+        printf("quiet_ms=%llu\n",(unsigned long long)(start-quiet)) < 0)) return 0;
+    if (cf_permit(&m->state,0,0,0,1) != 2 || cf_permit(&m->state,0,1,1,0) != 2 ||
+        write(loop->fd[2][1],pad,1) != 1) return 0;
+    struct pollfd stopped = {loop->fd[1][0],POLLIN,0};
+    if (poll(&stopped,1,1000) != 1 || stopped.revents != POLLHUP ||
+        !sample_ms(&now) || now < start || now-start >= 1000) return 0;
+    if (!report) {
+        /* Hold both offline sockets until each supervisor has observed withdrawal. */
+        const struct deadline teardown = {now,1000};
+        return io(teardown,NULL,0,f.cw,pad,1,1) && io(teardown,NULL,0,f.cr,pad,1,0);
+    }
+    return printf("withdraw_ms=%llu\n",(unsigned long long)(now-start)) > 0;
+}
+
 static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
                     struct local_loop *loop)
 {
@@ -184,6 +256,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
     if (report >= 3 && report <= 5 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
     if ((report == 0 || report == 6) && !swap_trial(f,&mtr,role,g,report)) return 1;
+    if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
                          (unsigned long long)mtr.bytes[1]) < 0) return 1;
     return fflush(stdout) != 0;
@@ -249,11 +322,11 @@ int main(int argc, char **argv)
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
     if (argc == 1) return stalled() || check(0) || check(1);
     if (argc != 3 && argc != 4) return 2;
-    const char *modes[] = {"objects","a2b","b2a","both","swap"};
+    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure"};
     int mode = 1;
     if (argc == 4) {
         mode = 0;
-        for (int i=0; i<5; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
+        for (int i=0; i<6; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
         if (!mode) return 2;
     }
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;

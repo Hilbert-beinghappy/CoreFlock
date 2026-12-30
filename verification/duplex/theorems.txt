@@ -141,3 +141,9 @@ Adjacent.width
 StreamWindow.bounded
 StreamWindow.absolute
 StreamWindow.cutoff
+Pressure.accepted
+Pressure.stop
+Pressure.expired
+Pressure.duration
+Pressure.held
+Pressure.maximum

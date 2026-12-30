@@ -121,3 +121,26 @@ theorem absolute (s n : Nat) (b : Bool)
 theorem cutoff (s : Nat) (b : Bool) :
     Deadline.remaining s (s + budget b) (budget b) = 0 := Deadline.boundary _ _
 end StreamWindow
+
+namespace Pressure
+
+def renewal (last now seq observed full live revoked : Nat) :=
+  if last ≤ now ∧ now - last < 30000 ∧ 1 ≤ seq ∧ seq ≤ 24 ∧ observed = seq ∧
+      full = 1 ∧ live = 1 ∧ revoked = 0 then seq else 0
+
+theorem accepted (l n s o f g r : Nat) (h : renewal l n s o f g r ≠ 0) :
+    l ≤ n ∧ n < l + 30000 ∧ 1 ≤ s ∧ s ≤ 24 ∧ o = s ∧ f = 1 ∧ g = 1 ∧ r = 0 := by
+  unfold renewal at h
+  split at h <;> omega
+
+theorem stop (l n s o f g : Nat) : renewal l n s o f g 1 = 0 := by simp [renewal]
+
+theorem expired (l n s : Nat) (h : l + 30000 ≤ n) :
+    renewal l n s s 1 1 0 = 0 := by
+  unfold renewal
+  split <;> omega
+
+theorem duration : 13 * 5000 > 2 * 30000 := by decide
+theorem held (a b : Nat) (h : a + 65000 ≤ b) : b - a > 2 * 30000 := by omega
+theorem maximum : 24 * 5000 < 360000 := by decide
+end Pressure
