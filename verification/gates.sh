@@ -73,7 +73,7 @@ check_bounded() {
         lane) paths=(lane-bounded); checks=(step:12:5) ;;
         decision) paths=(decision-bounded); checks=(step:9:5) ;;
         authority) paths=(authority-bounded); checks=(step:12:5) ;;
-        window) paths=(window-bounded); checks=(step:28:5) ;;
+        window) paths=(window-bounded); checks=(step:32:7) ;;
         visit) paths=(visit-bounded); checks=(step:28:5) ;;
         decimal) paths=(decimal-bounded); checks=(step:11:6) ;;
         admission) paths=(admission-bounded); checks=(step:10:6) ;;
