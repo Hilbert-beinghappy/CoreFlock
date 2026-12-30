@@ -1,0 +1,6 @@
+Race.strict
+Race.unordered
+Race.started
+Race.finished
+Race.within
+Race.conflict
