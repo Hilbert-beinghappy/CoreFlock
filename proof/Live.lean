@@ -1,3 +1,5 @@
+import Touch
+import Mapping
 import Decision
 import Lane
 import ObjectTrial
@@ -775,3 +777,33 @@ theorem failed (c o p : Nat) : step (step c o 0) p 1 = 0 := by simp [step]
 
 theorem accounting : 3248+5*2103296 = 10519728 ∧ 3248+3*2103296 = 6313136 := by decide
 end SparseCycle
+
+namespace LockedCycle
+def slot (role index : Nat) : Nat :=
+  if (role = 1 ∨ role = 2) ∧ index < 3 then
+    if index = 2 then 384 else if role = 1 then (if index = 0 then 3 else 230)
+    else if index = 0 then 16 else 383
+  else 392
+
+theorem range (r i : Nat) :
+    slot r i < 392 ↔ (r = 1 ∨ r = 2) ∧ i < 3 := by
+  unfold slot
+  repeat' split
+  all_goals omega
+
+theorem distinct (r i j : Nat) (a : slot r i < 392) (b : slot r i = slot r j) : i = j := by
+  have x := (range r i).mp a
+  have y := (range r j).mp (by omega)
+  unfold slot at b
+  rw [ite_eq_left x,ite_eq_left y] at b
+  repeat' split at b
+  all_goals omega
+
+theorem fit (r i p : Nat) (h : slot r i < 392) (k : p < 2097152) :
+    slot r i * 2097152 + p < 822083584 := by omega
+
+theorem snapshots (a b : Mapping.Sample) (h : Mapping.verdict a = 2)
+    (k : Mapping.verdict b = 2) :
+    Mapping.valid a 1 822083584 ∧ Mapping.valid b 1 822083584 :=
+  ⟨(Mapping.exactPool a).mp h,(Mapping.exactPool b).mp k⟩
+end LockedCycle
