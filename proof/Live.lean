@@ -24,3 +24,24 @@ theorem evidence (a : Authority) (k peer : Nat) (c d : Hello.Record)
 
 theorem lost (h x : Bool) : bind h x false = 0 := by apply Resident.withdrawn
 end Live
+
+namespace Deadline
+def remaining (start now budget : Nat) : Nat :=
+  if start ≤ now ∧ now - start < budget then budget - (now - start) else 0
+
+theorem exact (s n b : Nat) :
+    0 < remaining s n b ↔ s ≤ n ∧ n < s + b := by
+  unfold remaining
+  split <;> omega
+
+theorem noExtension (s n m b : Nat) (a : s ≤ n) (h : n ≤ m) :
+    remaining s m b ≤ remaining s n b := by
+  unfold remaining
+  split <;> split <;> omega
+
+theorem boundary (s b : Nat) : remaining s (s+b) b = 0 := by
+  simp [remaining]
+
+theorem reversal (s n b : Nat) (h : n < s) : remaining s n b = 0 := by
+  simp [remaining,Nat.not_le.mpr h]
+end Deadline

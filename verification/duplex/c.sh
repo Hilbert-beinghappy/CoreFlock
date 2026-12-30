@@ -14,12 +14,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check > "$out/check" 2>&1 ||
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
-grep -E '^\*\* 0 of 35 failed' "$out/check"
-for name in exact replay swap idle range; do
+grep -E '^\*\* 0 of 45 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 8 of 8 covered ' "$out/cover"
+grep -E '^\*\* 10 of 10 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log

@@ -297,3 +297,5 @@ Lean audited 14 declarations. CBMC checked 17 properties and six witnesses for t
 The [C stream diagnostic](../tests/duplex/peer.c) checks paired handshakes and exchanges 200 numbered requests on existing mutually authenticated connections. The [live measurements](m2-duplex.md) include the failed attempts and the raw round trips before and after rebuilding both endpoints.
 
 In [runs 17 and 18](m2-duplex.md#resident-binding-test) the diagnostic supervisor started the resident C event loop. Both peers reported idle on a fresh binding. With stale records the listener withheld both acknowledgments and the initiator timed out. No RAM was granted.
+
+The [response deadline test](m2-duplex.md#response-deadline) repeated the stale binding with an internal three-second limit. Both C processes rejected the exchange before the outer timeout. A fresh pair then completed another 200 requests.
