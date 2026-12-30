@@ -105,4 +105,11 @@ static inline unsigned observe_path(unsigned previous, unsigned current)
         return current;
     return 3;
 }
+
+static inline unsigned retained_pair(unsigned a, unsigned b, unsigned eof)
+{
+    if (eof != 1) return 0;
+    if (a == 1 && b == 2) return 1;
+    return a == 3 && b == 3 ? 2u : 0u;
+}
 #endif

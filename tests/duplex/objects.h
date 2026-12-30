@@ -679,6 +679,53 @@ static int recover_reply(struct swap_trial *t, struct deadline limit, int mode)
                   t->committed,releases,state) > 0;
 }
 
+static int decision_eof(struct swap_trial *t, struct deadline limit, int publish)
+{
+    const unsigned g = t->generation;
+    unsigned state = CF_PAIR_PREPARED;
+    if (!hold_signal(t,limit,1,1,CF_PROMISE)) return 0;
+    if (t->role == 2 || publish) {
+        if (publish && t->role == 1 && !hold_signal(t,limit,1,2,CF_PROMISED)) return 0;
+        state = cf_decision(g,1,g,1,state,CF_PROMISE);
+        if (state != CF_PROMISED || !confirm_step(t,limit,1,CF_COMMITTED,CF_SETTLING)) return 0;
+        if (publish && t->role == 2 && !hold_signal(t,limit,1,2,CF_PROMISED)) return 0;
+    }
+    if (publish) {
+        if (t->role == 2 && !hold_signal(t,limit,1,1,CF_PUBLISH)) return 0;
+        for (unsigned i=0; i<2097152; ++i)
+            if (t->slots[0][i] != cut_marker(i,t->role) ||
+                t->slots[1][i] != cut_marker(i,3u-t->role)) return 0;
+        state = cf_decision(g,1,g,1,state,CF_PUBLISH);
+        if (state != CF_PUBLISHED) return 0;
+        t->committed = 1;
+        if (t->role == 1 && !hold_signal(t,limit,1,1,CF_PUBLISH)) return 0;
+    }
+    /* Test-only barrier, outside the decision sequence. */
+    if (!hold_signal(t,limit,515,2,0)) return 0;
+    if (t->role == 1) {
+        if (shutdown(t->f.dw,SHUT_WR) && (errno != ENOTSOCK || close(t->f.dw))) return 0;
+    } else if (!expect_eof(limit,t->f.dr)) return 0;
+    if (!reject_phase(t,limit,1,state == CF_PAIR_PREPARED ? CF_PREPARED : CF_SETTLING)) return 0;
+    unsigned states[2];
+    for (unsigned sender=2; sender; --sender) {
+        const int tx = sender == t->role;
+        struct ping record = packet(g,1,sender,state);
+        if (!io(limit,t->meter,0,tx ? t->f.cw : t->f.cr,&record,sizeof record,tx) ||
+            cf_decode32(record.generation) != g || cf_decode32(record.seq) != 1 ||
+            cf_decode32(record.sender) != sender) return 0;
+        states[sender-1] = cf_decode32(record.lane);
+    }
+    if (retained_pair(states[0],states[1],1) != (publish ? 2u : 1u) ||
+        t->committed != (unsigned)publish) return 0;
+    for (unsigned i=0; i<2097152; ++i)
+        if (t->slots[0][i] != cut_marker(i,t->role) ||
+            t->slots[1][i] != cut_marker(i,3u-t->role)) return 0;
+    const unsigned control = publish ? 3392u : 3376u;
+    return t->meter->bytes[0] == control && t->meter->received[0] == control &&
+           t->meter->bytes[1] == 2106544 && t->meter->received[1] == 2106544 &&
+           printf("quarantine %u %u %u 0\n",states[0],states[1],t->committed) > 0;
+}
+
 static int decision_trial(struct swap_trial *t, int mode)
 {
     const int prepared = mode != 16;
@@ -706,6 +753,7 @@ static int decision_trial(struct swap_trial *t, int mode)
     const unsigned phase = prepared ? CF_PREPARED : CF_IDLE;
     if (!hold_signal(t,limit,514,1,phase) || !hold_signal(t,limit,514,2,phase)) return 0;
     if (mode == 18 || mode == 19) return recover_reply(t,limit,mode);
+    if (mode == 20 || mode == 21) return decision_eof(t,limit,mode == 21);
     if (t->role == 1) {
         if (shutdown(t->f.dw,SHUT_WR) && (errno != ENOTSOCK || close(t->f.dw))) return 0;
         if (!abort_signal(t,limit,2)) return 0;
@@ -733,7 +781,7 @@ static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
     if (!ok) fprintf(stderr,"cut failed tx=%" PRIu64 " rx=%" PRIu64 "\n",
                      m->bytes[1],m->received[1]);
     for (unsigned i=0; i<2; ++i) {
-        if (t.slots[i] && (i || !ok || mode < 18) && !wipe_slot(t.slots[i])) ok = 0;
+        if (t.slots[i] && (i || !ok || (mode != 18 && mode != 19)) && !wipe_slot(t.slots[i])) ok = 0;
         free(t.slots[i]);
     }
     return ok;

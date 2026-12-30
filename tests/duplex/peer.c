@@ -295,7 +295,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         !withheld_trial(f,&mtr,role,g,report,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 12 || report == 13) &&
         !old_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report == 13)) return 1;
-    if ((report >= 14 && report <= 19) &&
+    if ((report >= 14 && report <= 21) &&
         !interrupted_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report)) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
@@ -305,7 +305,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 19) return 2;
+    if (report < 0 || report > 21) return 2;
     alarm(alarm_seconds((unsigned)report));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -367,6 +367,8 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--before-test")) return check(0,16);
     if (argc == 2 && !strcmp(argv[1],"--lost-promise-test")) return check(0,18);
     if (argc == 2 && !strcmp(argv[1],"--lost-settlement-test")) return check(0,19);
+    if (argc == 2 && !strcmp(argv[1],"--promise-eof-test")) return check(0,20);
+    if (argc == 2 && !strcmp(argv[1],"--publish-eof-test")) return check(0,21);
     if (argc == 2 && !strcmp(argv[1],"--prepared-test")) return check(0,17);
     if (argc == 2 && !strcmp(argv[1],"--half-test")) return check(0,14);
     if (argc == 2 && !strcmp(argv[1],"--truncated-test")) return check(0,15);
@@ -376,7 +378,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--corrupt-test")) return check(0,10);
     if (argc == 1 || report_samples) return stalled() || check(0,0) || check(1,0);
     if (argc != 3 && argc != 4) return 2;
-    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement"};
+    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement","promise-eof","publish-eof"};
     int mode = 1;
     if (argc == 4) {
         mode = 0;

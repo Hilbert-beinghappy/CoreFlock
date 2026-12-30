@@ -620,3 +620,29 @@ theorem noSecondRelease (g i : Nat) :
 
 theorem accounting : 3248+64+16+16+5*16 = 3424 ∧ 3248+64+16+16+4*16 = 3408 := by decide
 end LostReply
+
+namespace DecisionEOF
+def retained (a b eof : Nat) : Nat :=
+  if eof = 1 ∧ a = 1 ∧ b = 2 then 1
+  else if eof = 1 ∧ a = 3 ∧ b = 3 then 2 else 0
+
+theorem boundary (a b e : Nat) : retained a b e ≠ 0 ↔
+    e = 1 ∧ ((a = 1 ∧ b = 2) ∨ (a = 3 ∧ b = 3)) := by
+  unfold retained
+  split <;> try split
+  all_goals omega
+
+theorem noRelease (a b e : Nat) (h : retained a b e ≠ 0) : a < 4 ∧ b < 4 := by
+  rw [boundary] at h
+  omega
+
+theorem promised (g : Nat) (h : 0 < g) :
+    retained 1 (Decision.step g 1 g 1 1 1) 1 = 1 := by
+  simp [retained,Decision.step,Decision.valid,h]
+
+theorem published (g : Nat) (h : 0 < g) :
+    retained (Decision.step g 1 g 1 2 2) (Decision.step g 1 g 1 2 2) 1 = 2 := by
+  simp [retained,Decision.step,Decision.valid,h]
+
+theorem closed (a b : Nat) : retained a b 0 = 0 := by simp [retained]
+end DecisionEOF
