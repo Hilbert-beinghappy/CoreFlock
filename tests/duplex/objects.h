@@ -369,18 +369,24 @@ static int hold_signal(struct swap_trial *t, struct deadline limit, unsigned op,
     return hold_control(t,limit,sender,&wire,sizeof wire) && !memcmp(&wire,&want,sizeof want);
 }
 
-static int reject_slot(struct swap_trial *t, struct deadline limit, unsigned ticket)
+static int reject_phase(struct swap_trial *t, struct deadline limit, unsigned ticket,
+                        unsigned event)
 {
-    const unsigned ref = supervisor_ticket(ticket,CF_VERIFIED);
-    const struct cf_completion failed = {cf_encode32(ref),cf_encode32(CF_VERIFIED),cf_encode32(0)};
+    const unsigned ref = supervisor_ticket(ticket,event);
+    const struct cf_completion failed = {cf_encode32(ref),cf_encode32(event),cf_encode32(0)};
     struct cf_completion wire = failed;
-    if (!ref || cf_consume(CF_RECEIVING,ref,failed,1) ||
+    if (!ref || cf_consume(event,ref,failed,1) ||
         !io(limit,NULL,0,t->command,&wire,sizeof wire,1)) return 0;
     const int left = wait_ms(limit);
     struct pollfd reply = {t->reply,POLLIN,0};
     unsigned char phase;
     return left && poll(&reply,1,left) == 1 && reply.revents == POLLHUP &&
            read(t->reply,&phase,1) == 0 && wait_ms(limit) > 0;
+}
+
+static int reject_slot(struct swap_trial *t, struct deadline limit, unsigned ticket)
+{
+    return reject_phase(t,limit,ticket,CF_VERIFIED);
 }
 
 static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
@@ -614,11 +620,55 @@ static int interrupted_exchange(struct swap_trial *t, unsigned truncated)
     return printf("cut 514 %u %" PRIu64 " 0 0\n",pos,after-before) > 0;
 }
 
+static int before_decision(struct swap_trial *t, int prepared)
+{
+    struct deadline limit = {0,75000};
+    unsigned char *const old = t->slots[0], *const stage = t->slots[1];
+    char original[64], retained[64];
+    if (!sample_ms(&limit.start)) return 0;
+    for (unsigned i=0; i<2097152; ++i) old[i] = cut_marker(i,t->role);
+    if (!hash_buffer(limit,old,2097152,original)) return 0;
+    if (prepared) {
+        if (!confirm_step(t,limit,1,CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
+        for (unsigned sender=1; sender<=2; ++sender) {
+            const int tx = sender == t->role;
+            char expected[64];
+            if (tx) memcpy(expected,original,64);
+            const struct trial_key key = {t->generation,swap_op(1,sender),2097152};
+            const struct fixture spec = {key.total,expected,UINT32_MAX};
+            if (!hold_control(t,limit,sender,expected,sizeof expected) ||
+                !object_exchange(t->f,t->meter,tx ? old : stage,key,spec,tx,1)) return 0;
+        }
+        for (unsigned i=0; i<2097152; ++i)
+            if (stage[i] != cut_marker(i,3u-t->role)) return 0;
+        if (!confirm_step(t,limit,1,CF_VERIFIED,CF_PREPARED)) return 0;
+    }
+    const unsigned phase = prepared ? CF_PREPARED : CF_IDLE;
+    if (!hold_signal(t,limit,514,1,phase) || !hold_signal(t,limit,514,2,phase)) return 0;
+    if (t->role == 1) {
+        if (shutdown(t->f.dw,SHUT_WR) && (errno != ENOTSOCK || close(t->f.dw))) return 0;
+        if (!abort_signal(t,limit,2)) return 0;
+    } else if (!expect_eof(limit,t->f.dr)) return 0;
+    const struct meter *m = t->meter;
+    if (m->bytes[1] < 3248 || m->received[1] < 3248 ||
+        abort_class(phase,t->committed,1,m->bytes[1]-3248,m->received[1]-3248) !=
+        (prepared ? 2u : 1u) || !reject_phase(t,limit,1,phase) ||
+        !wipe_slot(stage) || !hash_buffer(limit,old,2097152,retained) ||
+        memcmp(original,retained,64)) return 0;
+    for (unsigned i=0; i<2097152; ++i) if (old[i] != cut_marker(i,t->role)) return 0;
+    if (t->role == 2 && !abort_signal(t,limit,2)) return 0;
+    if (!abort_signal(t,limit,1)) return 0;
+    const unsigned control = prepared ? 3360u : 3280u;
+    return m->bytes[0] == control && m->received[0] == control &&
+           printf("abort %u %u 0 0\n",phase,prepared ? 2097152u : 0u) > 0;
+}
+
 static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
-                             unsigned generation, int command, int reply, unsigned truncated)
+                             unsigned generation, int command, int reply, int mode)
 {
     struct swap_trial t = {f,m,generation,role,0,0,{malloc(2097152),calloc(1,2097152)},command,reply};
-    int ok = t.slots[0] && t.slots[1] && interrupted_exchange(&t,truncated);
+    int ok = t.slots[0] && t.slots[1] &&
+             (mode < 16 ? interrupted_exchange(&t,mode == 15) : before_decision(&t,mode == 17));
     if (!ok) fprintf(stderr,"cut failed tx=%" PRIu64 " rx=%" PRIu64 "\n",
                      m->bytes[1],m->received[1]);
     for (unsigned i=0; i<2; ++i) {

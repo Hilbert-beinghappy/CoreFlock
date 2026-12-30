@@ -135,4 +135,12 @@ static inline unsigned char cut_marker(unsigned i, unsigned role)
 {
     return (unsigned char)(128u+((uint64_t)i+(role == 2))%127u);
 }
+
+static inline unsigned abort_class(unsigned phase, unsigned decisions, unsigned eof,
+                                   uint64_t sent, uint64_t received)
+{
+    if (decisions || eof != 1 || sent != received) return 0;
+    if (phase == 2 && !sent) return 1;
+    return phase == 4 && sent == 2103296 ? 2u : 0u;
+}
 #endif

@@ -41,6 +41,12 @@ for cc in gcc-13 clang-18; do
           END {if (NR != 17 || !data || !control) exit 1}
         ' "$dest.samples"
         sha256sum "$dest.samples"
+        "$dest" --before-test > "$dest.before"
+        "$dest" --prepared-test > "$dest.prepared"
+        test "$(grep -Fxc 'abort 2 0 0 0' "$dest.before")" = 2
+        test "$(grep -Fxc 'bytes=3280,3248' "$dest.before")" = 2
+        test "$(grep -Fxc 'abort 4 2097152 0 0' "$dest.prepared")" = 2
+        test "$(grep -Fxc 'bytes=3360,2106544' "$dest.prepared")" = 2
         "$dest" --half-test > "$dest.half"
         "$dest" --truncated-test > "$dest.truncated"
         test "$(grep -Fxc 'cut 514 1048576 1051648 0 0' "$dest.half")" = 2

@@ -323,3 +323,9 @@ Attempts 61 and 62 failed and are excluded. The first did not bind. The second p
 | --- | --- | ---: | ---: |
 | 63 | half | 1048576 | 1051648 |
 | 64 | truncated | 1048575 | 1051647 |
+
+### Disconnect before a decision
+
+Mode `before` cuts the data stream after binding and before a reservation. Mode `prepared` transfers two 2 MiB candidates in opposite directions and verifies both before closing the data writer. Both peers must confirm the same phase over control. The coordinator has issued no commit decision. A participant with a decision or an unknown decision cannot take this abort path. The receiver checks EOF, both residents stop and both original slots are rechecked after clearing staging. The independent control exchange must finish before releasing the originals.
+
+Runs 65 and 66 used Linux AMD64 batch `duplex-ci-43`. Run 65 stopped at idle with no payload transfer. Run 66 stopped at prepared after each side sent and verified one complete 2 MiB candidate. Both ended with zero commits and zero newly visible bytes. Including warmup, each peer wrote 3,280 control and 3,248 data bytes in run 65, then 3,360 control and 2,106,544 data bytes in run 66. Both paired observations were direct. The temporary workers and forwards were removed.

@@ -105,5 +105,13 @@ int main(void)
         const unsigned *v = cuts[i];
         if (printf("%d\n",cut_observed(v[0],v[1],v[2],v[3])) < 0) return 1;
     }
+    const unsigned aborted[][5] = {
+        {2,0,1,0,0},{4,0,1,2103296,2103296},{4,1,1,2103296,2103296},
+        {4,0,0,2103296,2103296},{4,0,1,2103296,2103295},{3,0,1,0,0}
+    };
+    for (unsigned i=0; i<6; ++i) {
+        const unsigned *v = aborted[i];
+        if (printf("%u\n",abort_class(v[0],v[1],v[2],v[3],v[4])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

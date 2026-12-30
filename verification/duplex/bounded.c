@@ -195,7 +195,16 @@ void check_duplex(void)
         (g ? 0u : 1u), "duplex.cut_progress");
     __CPROVER_assert(cut_marker(n,1) >= 128 && cut_marker(n,2) >= 128, "duplex.cut_high");
     __CPROVER_assert(cut_marker(n,1) != cut_marker(n,2), "duplex.cut_distinct");
+    const unsigned reason = abort_class(n,g,s,start,now);
+    __CPROVER_assert((reason == 1) == (n == CF_IDLE && !g && s == 1 &&
+        !start && !now), "duplex.before");
+    __CPROVER_assert((reason == 2) == (n == CF_PREPARED && !g && s == 1 &&
+        start == 2103296 && now == 2103296), "duplex.prepared");
+    const struct cf_completion aborted = {cf_encode32(n),cf_encode32(n),cf_encode32(0)};
+    __CPROVER_assert(!reason || !cf_consume(n,n,aborted,1), "duplex.abort_stop");
 #ifdef WITNESSES
+    __CPROVER_cover(reason == 1);
+    __CPROVER_cover(reason == 2);
     __CPROVER_cover(cut && g == 0);
     __CPROVER_cover(cut && g == 1);
     __CPROVER_cover(replayed);
