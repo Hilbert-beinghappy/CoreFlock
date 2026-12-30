@@ -36,3 +36,9 @@ Linux AMD64 batch `guest-ci-08` recorded 7.71 seconds and a peak of 827,564,032 
 Use fixed stable slot numbers within each endpoint. On the first exchange A replaces slot i with V[(5i+1) mod 384]. B replaces slot (5i+1) mod 384 with U[i]. On the second pass A needs V[383-i] and B must supply U[(7i+3) mod 384]. The inverse of 5 modulo 384 is 77. A selects (77 × (766-i)) mod 384 and B selects (5 × ((7i+3) mod 384) + 1) mod 384. These slot numbers exclude the eight scratch blocks. An offline directory replay checks each physical selection against the logical visit schedule before any network trial.
 
 Batch `guest-ci-10` passed both Linux AMD64 directory replays. Each replay checked 768 exchanges against the visit kernel and verified the endpoint halves after each pass. Only directory identifiers moved during this check. The full distributed payload trial remains separate.
+
+### Streaming manifest rehearsal
+
+On the second full acquisition, generate an additional 384 remote-bound originals one block at a time in scratch slot 384. Keep the 384 local originals in their stable slots. The 768 entries occupy exactly 49,152 bytes. Verify both digests per remote-bound entry, clear the staging block before advancing, and retain only digests for these remote-bound blocks. Check the seven untouched scratch slots separately. This offline rehearsal discards the staged bytes and cannot substitute for B receiving them.
+
+Linux AMD64 batch `guest-ci-13` completed both acquisitions in 9.99 seconds on A and 9.64 seconds on B. Peak cgroup usage reached 827,285,504 and 828,014,592 bytes respectively. Both workers reported 768 manifest entries, 49,152 digest bytes and a 2,097,152-byte staging range. These are independent local measurements with network IO excluded.

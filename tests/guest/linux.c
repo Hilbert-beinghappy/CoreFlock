@@ -155,11 +155,39 @@ static int prepare_block(uint8_t *p, struct versions *v, sha256_fn digest)
     return memcmp(v->original,v->updated,32) != 0;
 }
 
+_Static_assert(sizeof(struct versions)*2*STABLE_BLOCKS == 49152, "full manifest");
+
+static int stage_manifest(uint8_t *stage, struct versions *table, sha256_fn digest)
+{
+    uint32_t cursor = STABLE_BLOCKS;
+    for (uint32_t i=STABLE_BLOCKS; i<2*STABLE_BLOCKS; ++i) {
+        uint8_t actual[32];
+        int ok = prepare_block(stage,&table[i],digest) && digest(stage,BLOCK_BYTES,actual) &&
+                 !memcmp(actual,table[i].original,32);
+        if (ok) {
+            for (uint32_t j=0; j<BLOCK_BYTES; ++j) stage[j] = invert(stage[j]);
+            ok = digest(stage,BLOCK_BYTES,actual) && !memcmp(actual,table[i].updated,32);
+        }
+        explicit_bzero(actual,sizeof actual);
+        explicit_bzero(stage,BLOCK_BYTES);
+        unsigned cleared = 1;
+        for (uint32_t j=0; j<BLOCK_BYTES; ++j)
+            if (((volatile uint8_t *)stage)[j]) cleared = 0;
+        cursor = stream_complete(cursor,i,(unsigned)ok,cleared);
+        if (!cursor) return 0;
+    }
+    return cursor == 2*STABLE_BLOCKS &&
+           fprintf(stderr,"manifest entries=%u bytes=%zu cleared=%u\n",cursor,
+                   cursor*sizeof *table,BLOCK_BYTES) > 0;
+}
+
 static int read_blocks(uint8_t *p, struct versions *v, sha256_fn digest, unsigned count)
 {
     uint8_t actual[32];
     for (unsigned i=0; i<count; ++i)
         if (!prepare_block(p+i*BLOCK_BYTES,&v[i],digest)) return 0;
+    if (run.test == AGAIN && (count != STABLE_BLOCKS ||
+        !stage_manifest(p+STABLE_BLOCKS*BLOCK_BYTES,v,digest))) return 0;
     p[BLOCK_BYTES-1] ^= 1u;
     if (!digest(p,BLOCK_BYTES,actual) || read_step(count,1,memcmp(actual,v[0].original,32) == 0)) return 0;
     p[BLOCK_BYTES-1] ^= 1u;
@@ -190,14 +218,17 @@ static int volatile_trial(uint8_t *p, size_t len, struct versions *table, unsign
     _Static_assert(sizeof digest == sizeof symbol, "Linux function pointer ABI");
     memcpy(&digest,&symbol,sizeof digest);
     int ok = digest && read_blocks(p,table,digest,count);
-    for (size_t j=(size_t)count*BLOCK_BYTES; j<len; ++j)
-        if (p[j] != (j%4096 ? 0u : 90u)) ok = 0;
-    explicit_bzero(table,count*sizeof *table);
+    const unsigned entries = run.test == AGAIN ? 2*count : count;
+    for (size_t j=(size_t)count*BLOCK_BYTES; j<len; ++j) {
+        const int staged = run.test == AGAIN && j < (size_t)(count+1)*BLOCK_BYTES;
+        if (p[j] != (staged || j%4096 ? 0u : 90u)) ok = 0;
+    }
+    explicit_bzero(table,entries*sizeof *table);
     explicit_bzero(p,len);
     for (size_t j=0; j<len; ++j) if (((volatile uint8_t *)p)[j]) ok = 0;
     if (lib && dlclose(lib)) ok = 0;
     return ok && fprintf(stderr,"entropy blocks=%u phases=%u table=%zu wiped=%zu\n",
-                         count,2*count,count*sizeof *table,len) > 0;
+                         count,2*count,entries*sizeof *table,len) > 0;
 }
 
 uint32_t perform(uint32_t a)
@@ -240,11 +271,13 @@ uint32_t perform(uint32_t a)
         if (run.test == SECOND) {
             struct versions table[LOCAL_BLOCKS];
             if (run.verdict != 1 || !volatile_trial(run.p,run.len,table,LOCAL_BLOCKS)) return 1;
-        } else if (run.test == FULL || run.test == AGAIN) {
-            if (run.test == AGAIN &&
-                (fresh_tenant(prior_completion,m->epoch,prior_completion,run.checked) ||
-                 !fresh_tenant(prior_completion,m->epoch,m->observed,run.checked))) return 1;
+        } else if (run.test == FULL) {
             struct versions table[STABLE_BLOCKS];
+            if (run.verdict != 2 || !volatile_trial(run.p,run.len,table,STABLE_BLOCKS)) return 1;
+        } else if (run.test == AGAIN) {
+            if (fresh_tenant(prior_completion,m->epoch,prior_completion,run.checked) ||
+                !fresh_tenant(prior_completion,m->epoch,m->observed,run.checked)) return 1;
+            struct versions table[2*STABLE_BLOCKS];
             if (run.verdict != 2 || !volatile_trial(run.p,run.len,table,STABLE_BLOCKS)) return 1;
         }
         run.measured = 1;
