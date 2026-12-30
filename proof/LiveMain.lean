@@ -45,3 +45,5 @@ def main : IO Unit := do
     state := next
   for mode in List.range 9 do
     IO.println s!"{SwapCalibration.workload mode} {SwapCalibration.alarmSeconds mode}"
+  for sample in [[1,2,1],[2,2,2],[1,0,1],[1,1,1]] do
+    IO.println (sample.foldl CalibrationPath.observe 0)

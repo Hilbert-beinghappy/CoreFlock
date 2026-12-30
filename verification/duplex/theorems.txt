@@ -180,3 +180,6 @@ FormalMeter.commit
 SwapCalibration.bounded
 SwapCalibration.preserved
 SwapCalibration.onlySwap
+CalibrationPath.reject
+CalibrationPath.changed
+CalibrationPath.consistent

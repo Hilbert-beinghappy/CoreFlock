@@ -332,3 +332,50 @@ theorem onlySwap (mode : Nat) : alarmSeconds mode > 360 ↔ mode = 8 ∧ workloa
   split <;> try split
   all_goals simp_all <;> omega
 end SwapCalibration
+
+namespace CalibrationPath
+-- 0 initial, 1 direct, 2 approved relay, 3 permanently rejected.
+def observe (previous current : Nat) : Nat :=
+  if (current = 1 ∨ current = 2) ∧ (previous = 0 ∨ previous = current)
+  then current else 3
+
+theorem reject (sample : Nat) : observe 3 sample = 3 := by
+  unfold observe
+  split <;> omega
+
+theorem changed (a b : Nat) (nonempty : a ≠ 0) (change : a ≠ b) :
+    observe a b = 3 := by simp [observe,nonempty,change]
+
+theorem consistent (xs : List Nat) (start : Nat) (ok : xs.foldl observe start ≠ 3) :
+    ∀ x ∈ xs, x = xs.foldl observe start ∧ (x = 1 ∨ x = 2) := by
+  induction xs generalizing start with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons] at *
+    have sticky : ∀ ys : List Nat, ys.foldl observe 3 = 3 := by
+      intro ys
+      induction ys with
+      | nil => rfl
+      | cons y ys h => simpa only [List.foldl_cons,reject] using h
+    have v : observe start x ≠ 3 := by
+      intro bad
+      rw [bad,sticky] at ok
+      contradiction
+    have hx : x = 1 ∨ x = 2 := by unfold observe at v; split at v <;> omega
+    have same : observe start x = x := by unfold observe at *; split <;> simp_all
+    have tail := ih _ ok
+    intro y hy
+    rcases List.mem_cons.mp hy with ident | h
+    · subst y
+      cases xs with
+      | nil => simp [same,hx]
+      | cons z zs =>
+        have hz := tail z (by simp)
+        have eq : x = z := by
+          apply Classical.byContradiction
+          intro ne
+          rw [same,List.foldl_cons,changed x z (by omega) ne,sticky] at ok
+          contradiction
+        exact ⟨eq.trans hz.1,hx⟩
+    · exact tail y h
+end CalibrationPath
