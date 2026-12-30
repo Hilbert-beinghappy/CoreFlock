@@ -117,7 +117,7 @@ Run `bash tools/verification/scenario-ci fragment BATCH_ID`. In Linux AMD64 Dock
 
 ## Complete core linkage
 
-Batch `link-ci-01` compiled all six previously checked kernels together. The [ABI probe](../verification/link/c.sh) checks 10 C structures and 10 public signatures. GCC and Clang in both build modes produced AMD64 shared libraries with precisely the registered exports. An added entry failed the export check in all four builds. Clang also produced little-endian AArch64 freestanding objects in both modes, and the architecture check rejected an AMD64 object mixed into each set. These objects did not run. The [native ARM64 run](m1-arm64.md) subsequently tested all nine suites in Linux Docker.
+Batch `link-ci-01` compiled all six previously checked kernels together. The [ABI probe](../verification/link/c.sh) checks 10 C structures and 10 public signatures. GCC and Clang in both build modes produced AMD64 shared libraries with precisely the registered exports. An added entry failed the export check in all four builds. Clang also produced little-endian AArch64 freestanding objects in both modes, and the architecture check rejected an AMD64 object mixed into each set. These objects did not run. The [native ARM64 run](m1-arm64.md) subsequently tested eleven suites in Linux Docker.
 
 Run the following from a reviewed working tree after checking the six kernels. Use a fresh batch name.
 
@@ -152,7 +152,7 @@ Run `bash tools/verification/scenario-ci swap BATCH_ID` with the two approved Do
 
 Linux AMD64 batch `swap-ci-02` passed 22 Lean theorems, 299 WP goals for the existing byte kernel and 96 CBMC properties for that kernel. Another 339 CBMC properties checked a single serialized C fixture transition with arbitrary event words and arbitrary pool fields except the two binary flags. The unwind limits were 7 for the six generations and byte loops and 69 for the 68-byte state comparison. All four compiler builds matched all 5,984 probes. Three mutations exposed early publication, late cancellation and stale credentials. The four sanitizer replays and controls passed. TSan retried seven trace and three control startup conflicts.
 
-The input manifest SHA-256 was `0abff4741ce54a3374a12378f074a02ba9f191f1563481a99ef4f10c827c850a`. The exchange driver is a test fixture. Its single-step checks and finite comparisons do not establish unrestricted trace equivalence, network delivery or native ARM64 execution of this scenario.
+The input manifest SHA-256 was `0abff4741ce54a3374a12378f074a02ba9f191f1563481a99ef4f10c827c850a`. The exchange driver is a test fixture. Its single-step checks and finite comparisons do not establish unrestricted trace equivalence. Network delivery remains outside this fixture. See the [separate native ARM64 run](m1-arm64.md#extended-native-run).
 
 ## Segmented access
 

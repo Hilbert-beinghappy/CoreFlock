@@ -41,11 +41,12 @@ for cc in gcc-13 clang-18; do
         { cat "$out/exports"; echo cf_unregistered; } | sort | diff -u - actual
         if cmp -s "$out/exports" actual; then exit 1; fi
         sha256sum core.so
-        for s in ledger range lease bytes cell use fragment lifetime capacity; do
+        for s in ledger range lease bytes cell use fragment lifetime capacity swap views; do
             data=$s
             unit=$s
             case $s in
                 ledger) unit=slot ;;
+                swap|views) unit=bytes ;;
                 cell) data=bytes ;;
                 lifetime) unit=cell ;;
                 fragment|capacity) unit=range ;;
@@ -66,7 +67,8 @@ for cc in gcc-13 clang-18; do
                 capacity) prefix="0 0 1"; overflow=18446744073709551616 ;;
                 range) overflow=18446744073709551616 ;;
                 lifetime) prefix="0 0 0 1 0 0 3 2" ;;
-                lease) prefix="0 0 1" ;;
+                views) prefix="0 0 1 0 0 0 0" ;;
+                lease|swap) prefix="0 0 1" ;;
                 bytes|cell) prefix="0 0 1 0 0 0" ;;
                 use) prefix="2 17 3 4 0 31 5 20 0 31 17 5 4 100 1" ;;
             esac
@@ -77,6 +79,12 @@ for cc in gcc-13 clang-18; do
                 test ! -s actual
                 grep -Fxq 'invalid input at row 1' err
             done
+            if [[ $s == swap ]]; then
+                ./replay probe < tests/swap/events.txt > matrix 2> err
+                test ! -s err
+                test "$(wc -l < matrix)" = 5984
+                sha256sum -c verification/swap/matrix.txt
+            fi
             echo "PASS ARM64 $cc $mode $s"
         done
     done
