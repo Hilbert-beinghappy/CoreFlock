@@ -1,0 +1,5 @@
+Visit.firstUnique
+Visit.secondUnique
+Visit.localUnique
+Visit.halves
+Visit.reject
