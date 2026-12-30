@@ -7,7 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
-    session) unit=session; suite=session ;;
+    session|record) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     hello) unit=hello; suite=hello; overflow=4294967296; fixture=tests/hello/detectors.c ;;
@@ -41,8 +41,8 @@ if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $
     header="worker/cf_$unit.h"
     common+=(-Iworker)
 fi
-if [[ $unit == session ]]; then
-    sources=(worker/cf_{pair,hello,octets}.c tests/session/replay.c)
+if [[ $unit == session || $unit == record ]]; then
+    sources=(worker/cf_{pair,hello,octets}.c tests/"$unit"/replay.c)
     events=/dev/null
     common+=(-Iworker)
 fi
@@ -77,8 +77,10 @@ check_trace() {
 
 # The fixed session integration replay takes no input. Its two compiler
 # builds and trace comparisons run in verification/session/build.sh.
-if [[ $unit == session ]]; then
-    test "$(wc -l < "$expected")" = 16
+if [[ $unit == session || $unit == record ]]; then
+    rows=16
+    if [[ $unit == record ]]; then rows=54; fi
+    test "$(wc -l < "$expected")" = "$rows"
     sha256sum "${sources[@]}" tests/session/binding.h "$expected" | tee runtime/inputs
 else
 test -s "$events" && test -s "$expected" || fail 'empty fixture'
@@ -172,7 +174,7 @@ for tool in address undefined leak thread; do
     if [[ $tool == thread ]]; then flags+=(-pthread); fi
     build "$tool" "${flags[@]}" "${sources[@]}"
     nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
-    if [[ $unit == session && $tool == thread ]]; then fixture=verification/race/control.c; fi
+    if [[ ( $unit == session || $unit == record ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
     build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
     run_detector "$tool" "$events"
     check_trace "$tool"

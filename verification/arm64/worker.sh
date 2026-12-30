@@ -3,8 +3,8 @@ set -euo pipefail
 source verification/arm64/sdk.sh
 suite=$1
 case "$suite" in
-    session)
-        bash verification/session/build.sh
+    session|record)
+        bash "verification/$suite/build.sh"
         echo 'COMPLETE native ARM64'
         exit 0 ;;
     guest)
