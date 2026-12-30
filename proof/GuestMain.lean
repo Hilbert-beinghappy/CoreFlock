@@ -12,3 +12,5 @@ def main : IO Unit := do
   for _ in [:2] do
     let v := Mapping.verdict (Mapping.sample 1 Preflight.pinned)
     IO.println s!"{Preflight.pinned} {path 0 0} 0 0 {v}"
+  for (p,c,o,n) in [(11,12,11,822083584),(11,12,12,822083583),(11,12,12,822083584)] do
+    IO.println s!"{p} {c} {o} {n} {FreshTenant.accept p c o n}"

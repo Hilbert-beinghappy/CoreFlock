@@ -145,3 +145,29 @@ theorem phase (n i pass : Nat) (hn : n = 8 ∨ n = 384) (hi : i < n) (hp : pass 
     step n (pass*n+i+1) 1 = pass*n+i+2 := by
   rcases hn with rfl | rfl <;> unfold step <;> split <;> omega
 end StableReadback
+
+namespace FreshTenant
+def accept (previous current observed checked : Nat) : Nat :=
+  if 0 < previous ∧ previous < current ∧ observed = current ∧ checked = Preflight.pinned
+  then 1 else 0
+
+theorem exact (p c o n : Nat) : accept p c o n = 1 ↔
+    0 < p ∧ p < c ∧ o = c ∧ n = Preflight.pinned := by simp [accept]
+
+theorem replay (p c n : Nat) : accept p c p n = 0 := by
+  unfold accept
+  split <;> omega
+
+theorem short (p c o n : Nat) (h : n < Preflight.pinned) : accept p c o n = 0 := by
+  unfold accept
+  split <;> omega
+
+theorem fresh (p c : Nat) (h : 0 < p) (k : p < c) :
+    accept p c c Preflight.pinned = 1 := by simp [accept,h,k]
+
+theorem range (i : Nat) (h : i < Preflight.pinned) :
+    i + 1 ≤ 822083584 ∧ i / 4096 < 200704 := by
+  have size : Preflight.pinned = 822083584 := by decide
+  rw [size] at h
+  omega
+end FreshTenant

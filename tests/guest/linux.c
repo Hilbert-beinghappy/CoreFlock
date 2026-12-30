@@ -24,7 +24,10 @@ static struct {
     enum scenario test;
     struct cf_mapping m;
     unsigned measured;
+    size_t checked;
 } run;
+
+static uint64_t prior_completion;
 
 static uint64_t locked_bytes(void)
 {
@@ -209,6 +212,11 @@ uint32_t perform(uint32_t a)
         return m->base == 0 || m->base % 4096u || m->base > UINT64_MAX-run.len ||
             madvise(run.p,run.len,MADV_DONTDUMP) || madvise(run.p,run.len,MADV_NOHUGEPAGE);
     case CF_TOUCH:
+        if (run.test == AGAIN) {
+            const volatile uint8_t *bytes = run.p;
+            for (; run.checked < run.len; ++run.checked)
+                if (bytes[run.checked]) return 1;
+        }
         if (cf_touch(run.p, run.pages, m->mode ? 90u : 165u) != run.pages) return 1;
         m->flags |= 1;
         return 0;
@@ -231,7 +239,10 @@ uint32_t perform(uint32_t a)
         if (run.test == SECOND) {
             struct versions table[LOCAL_BLOCKS];
             if (run.verdict != 1 || !volatile_trial(run.p,run.len,table,LOCAL_BLOCKS)) return 1;
-        } else if (run.test == FULL) {
+        } else if (run.test == FULL || run.test == AGAIN) {
+            if (run.test == AGAIN &&
+                (fresh_tenant(prior_completion,m->epoch,prior_completion,run.checked) ||
+                 !fresh_tenant(prior_completion,m->epoch,m->observed,run.checked))) return 1;
             struct versions table[STABLE_BLOCKS];
             if (run.verdict != 2 || !volatile_trial(run.p,run.len,table,STABLE_BLOCKS)) return 1;
         }
@@ -291,7 +302,18 @@ int main(int argc, char **argv)
         }
         if (once(SECOND,805306369) || once(SECOND,1610612736)) return 23;
     } else if (!strcmp(argv[1],"full")) {
-        if (once(FULL,822083584) || once(AGAIN,822083584)) return 21;
+        if (once(FULL,822083584) || run.verdict != 2) return 21;
+        prior_completion = run.m.observed;
+        if (once(AGAIN,822083584) || run.verdict != 2 || run.checked != run.len) return 21;
+        const uint64_t current = run.m.epoch;
+        for (unsigned i=0; i<3; ++i) {
+            const uint64_t observed = i ? run.m.observed : prior_completion;
+            const size_t checked = run.checked - (i == 1 ? 1u : 0u);
+            const unsigned accepted = fresh_tenant(prior_completion,current,observed,checked);
+            if (accepted != (unsigned)(i == 2) ||
+                printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %zu %u\n",
+                       prior_completion,current,observed,checked,accepted) < 0) return 24;
+        }
     } else return 22;
     return ferror(stdout) || fflush(stdout) != 0 || ferror(stderr);
 }

@@ -60,7 +60,17 @@ void check_guest(void)
     __CPROVER_assert(d >= STABLE_BLOCKS || (d*BLOCK_BYTES+BLOCK_BYTES <= 805306368 &&
         d*64+63 < 24576), "guest.full_extent");
     __CPROVER_assert(!read_step(d,1,1) || d == 8 || d == 384, "guest.count");
+    uint64_t checked;
+    __CPROVER_havoc_object(&checked);
+    const unsigned accepted = fresh_tenant(stable,scratch,need,checked);
+    __CPROVER_assert(!fresh_tenant(stable,scratch,stable,checked), "guest.replay");
+    __CPROVER_assert(!accepted || checked == 822083584, "guest.clean");
+    __CPROVER_assert(!accepted || (stable && scratch > stable && scratch == need), "guest.epoch");
+    __CPROVER_assert(!stable || scratch <= stable ||
+        fresh_tenant(stable,scratch,scratch,822083584), "guest.fresh");
 #ifdef WITNESSES
+    __CPROVER_cover(accepted);
+    __CPROVER_cover(stable == 11 && scratch == 12 && need == 11 && checked == 822083584 && !accepted);
     __CPROVER_cover(full == 769);
     __CPROVER_cover(d == 768 && !g && !full);
     __CPROVER_cover(cursor == BLOCK_BYTES && g == 1);

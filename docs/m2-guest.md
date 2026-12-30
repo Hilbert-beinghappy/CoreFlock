@@ -24,3 +24,9 @@ In Linux AMD64 batch `guest-ci-07`, the full runs recorded these cgroup peaks an
 | --- | ---: | ---: | ---: | ---: |
 | A | 827604992 | 822083584 | 0 | 3.72 |
 | B | 827600896 | 822083584 | 0 | 3.59 |
+
+### Fresh full-size tenant
+
+Before writing any pre-touch markers on the second full mapping, read all 822,083,584 bytes and require zero throughout. Require a strictly newer local epoch, reject the saved completion for the previous tenant, and admit only a matching completion with full zero-read coverage. Repeat the 384-block workload with fresh random contents, then verify the wipe again. This test checks a remapped anonymous range within a process. It makes no claim about physical frame identity or remote lease reconciliation.
+
+Linux AMD64 batch `guest-ci-08` recorded 7.71 seconds and a peak of 827,564,032 bytes on A, 7.00 seconds and 827,019,264 bytes on B. Each worker completed both acquisitions with 822,083,584 bytes locked and zero mapping swap. Epoch 12 rejected the saved epoch 11 completion and a coverage count short by one byte. Both accepted the current completion with full coverage. The proof covers the admission predicate and scan bounds. The zero reads, locked mapping samples and cleanup were checked at runtime.
