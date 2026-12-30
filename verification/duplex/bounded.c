@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ping.h"
+#include "live.h"
 void check_duplex(void)
 {
     struct ping c,d;
@@ -19,7 +20,16 @@ void check_duplex(void)
     __CPROVER_assert(ok == (possible && same), "duplex.exact");
     __CPROVER_assert(!ok || !match_pair(g,n+1,s,c,d), "duplex.replay");
     __CPROVER_assert(!ok || !match_pair(g,n,s,d,c), "duplex.swap");
+    uint32_t hello,guard;
+    __CPROVER_havoc_object(&hello);
+    __CPROVER_havoc_object(&guard);
+    const uint32_t idle = cf_consume(CF_BINDING,1,binding_ticket(hello == 1,ok && n == 1),guard);
+    __CPROVER_assert((idle == CF_IDLE) == (hello == 1 && guard == 1 &&
+        possible && same && n == 1), "duplex.idle");
+    __CPROVER_assert(!idle || idle == CF_IDLE, "duplex.range");
 #ifdef WITNESSES
+    __CPROVER_cover(idle == CF_IDLE);
+    __CPROVER_cover(!idle && ok && n == 1 && hello == 1 && !guard);
     __CPROVER_cover(ok && n == 1 && s == 1);
     __CPROVER_cover(ok && n == 200 && s == 2);
     __CPROVER_cover(!ok && same && !g);
