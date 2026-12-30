@@ -10,6 +10,7 @@ suite=$unit
 case "$unit" in
     cell) lib=Cell; suite=bytes; rules=CELL-RULES; trace=CELL-TRACE ;;
     bytes) lib=Bytes; rules=BYTES-RULES; trace=BYTES-TRACE ;;
+    use) lib=Use; rules=USE-RULES; trace=USE-TRACE ;;
     lease) lib=Lease; rules=LEASE-rules; trace=LEASE-TRACE ;;
     *) exit 64 ;;
 esac
@@ -31,7 +32,7 @@ if [[ $unit == cell ]]; then
     kernel+=(src/cf_slot.c src/cf_bytes.c include/cf_bytes.h verification/slot.acsl verification/bytes/bytes.acsl)
 else
     spec+=("proof/$lib.lean" "proof/${lib}Main.lean")
-    if [[ $unit == bytes ]]; then kernel+=(src/cf_slot.c); fi
+    if [[ $unit == bytes || $unit == use ]]; then kernel+=(src/cf_slot.c); fi
 fi
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{unit-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
