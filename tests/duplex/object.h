@@ -16,6 +16,16 @@ static inline uint32_t span_width(uint32_t total, uint32_t pos)
     return total-pos > 16384 ? 16384 : total-pos;
 }
 
+static inline unsigned matched_fill(unsigned i)
+{
+    return i < 384 ? 1u+(5u*i+1u)%384u : 0;
+}
+
+static inline unsigned matched_swap(unsigned i)
+{
+    return i < 384 ? 385u+i : 0;
+}
+
 static inline unsigned sparse_step(unsigned cursor, unsigned op, unsigned ready)
 {
     const unsigned ops[] = {17,384,388,615,769};

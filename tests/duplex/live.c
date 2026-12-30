@@ -159,5 +159,17 @@ int main(void)
     for (unsigned r=1; r<=3; ++r)
         for (unsigned i=0; i<4; ++i)
             if (printf("%u\n",locked_slot(r,i)) < 0) return 1;
+    const unsigned route[] = {0,7,31,32,63,64,95,383,384};
+    for (unsigned i=0; i<9; ++i)
+        if (printf("%u\n%u\n",matched_fill(route[i]),matched_swap(route[i])) < 0) return 1;
+    unsigned char filled[384] = {0};
+    for (unsigned i=0; i<384; ++i) {
+        const unsigned fill = matched_fill(i);
+        if (!fill || fill > 384 || filled[fill-1]) return 1;
+        filled[fill-1] = 1;
+        const unsigned pair = matched_swap(i);
+        if (pool_block(fill,1) != pool_block(pair,2) || pool_block(pair,1) != i ||
+            pool_version(fill,1) != pool_version(pair,2) || pool_version(pair,1) != 2) return 1;
+    }
     return fflush(stdout) != 0;
 }

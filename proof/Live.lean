@@ -807,3 +807,31 @@ theorem snapshots (a b : Mapping.Sample) (h : Mapping.verdict a = 2)
     Mapping.valid a 1 822083584 ∧ Mapping.valid b 1 822083584 :=
   ⟨(Mapping.exactPool a).mp h,(Mapping.exactPool b).mp k⟩
 end LockedCycle
+
+namespace MatchedRoute
+def fill (i : Nat) := if i < 384 then 1 + ((5*i+1)%384) else 0
+def swap (i : Nat) := if i < 384 then 385+i else 0
+
+theorem bounds (i : Nat) (h : i < 384) :
+    1 ≤ fill i ∧ fill i ≤ 384 ∧ 385 ≤ swap i ∧ swap i ≤ 768 := by
+  simp [fill,swap,h]
+  omega
+
+theorem same (i : Nat) (h : i < 384) :
+    PoolFrame.block (fill i) 1 = PoolFrame.block (swap i) 2 ∧
+    PoolFrame.block (swap i) 1 = i := by
+  have a := bounds i h
+  unfold PoolFrame.block
+  rw [ite_eq_left a.2.1,ite_eq_right (by omega : ¬swap i ≤ 384),ite_eq_left a.2.2.2]
+  simp [fill,swap,h,show ¬385+i ≤ 384 by omega,show 385+i ≤ 768 by omega]
+  all_goals omega
+
+theorem unique (i j : Nat) (a : i < 384) (b : j < 384) (h : fill i = fill j) :
+    i = j := by
+  simp [fill,a,b] at h
+  omega
+
+theorem groups (i : Nat) (h : i < 96) : i / 32 < 3 ∧ (i / 32)*32 + i%32 = i := by omega
+theorem reject (i : Nat) (h : 384 ≤ i) : fill i = 0 ∧ swap i = 0 := by
+  simp [fill,swap,Nat.not_lt.mpr h]
+end MatchedRoute

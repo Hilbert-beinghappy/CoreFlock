@@ -287,3 +287,8 @@ LockedCycle.range
 LockedCycle.distinct
 LockedCycle.fit
 LockedCycle.snapshots
+MatchedRoute.bounds
+MatchedRoute.same
+MatchedRoute.unique
+MatchedRoute.groups
+MatchedRoute.reject
