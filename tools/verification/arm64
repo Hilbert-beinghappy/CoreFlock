@@ -60,7 +60,7 @@ elif [[ $suite == resident ]]; then
            verification/resident/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 elif [[ $suite == duplex ]]; then
     files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/binding.h tests/record/input.h
-           worker/cf_{service,pace,chunk,receipt}.{h,c} worker/resident.{h,c} tests/duplex/{object.h,objects.h,ping.h,peer.c,replay.c,expected.txt,live.c,live.h,live.txt} verification/duplex/build.sh
+           worker/cf_{service,pace,lane,chunk,receipt,decimal}.{h,c} worker/resident.{h,c} tests/duplex/{object.h,objects.h,ping.h,peer.c,replay.c,expected.txt,live.c,live.h,live.txt} verification/duplex/build.sh
            verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 elif [[ $suite == record ]]; then
     files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/binding.h tests/record/{input.h,replay.c,expected.txt}

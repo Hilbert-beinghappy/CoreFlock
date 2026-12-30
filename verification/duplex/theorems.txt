@@ -1,3 +1,14 @@
+Authority.fit
+Authority.reserve
+Authority.special
+Authority.monotone
+Authority.revoked
+Lane.permit
+Lane.exact
+Lane.retry
+Lane.latched
+Lane.perLane
+Lane.rolling
 Hello.bounds
 Hello.exact
 Hello.refuse
@@ -162,3 +173,7 @@ TransferBytes.splitBytes
 TransferBytes.unique
 TransferBytes.bound
 TransferBytes.extra
+FormalMeter.latched
+FormalMeter.regression
+FormalMeter.cancel
+FormalMeter.commit

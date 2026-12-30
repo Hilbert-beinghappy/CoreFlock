@@ -7,19 +7,20 @@ mkdir "$out"
 tool=/work/cbmc-6.11.0-a01/cbmc
 echo "a62af25d27425610608221d79c202f993efe1d5a85cece186119bec196382995  $tool" | sha256sum --strict -c -
 base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm sc --unwind 17
-      -I worker -I tests/duplex worker/cf_{pair,hello,octets,service,pace,chunk,receipt}.c verification/duplex/bounded.c
+      -I worker -I tests/duplex worker/cf_{pair,hello,octets,service,pace,lane,chunk,receipt}.c verification/duplex/bounded.c
       --function check_duplex)
 "${base[@]}" --all-properties --trace --unwinding-assertions --bounds-check --pointer-check \
     --pointer-primitive-check --pointer-overflow-check --signed-overflow-check \
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check > "$out/check" 2>&1 ||
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
-grep -E '^\*\* 0 of 205 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus; do
+tail -5 "$out/check"
+grep -E '^\*\* 0 of 270 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus formal_send formal_close formal_commit formal_latch formal_closed formal_retry; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 26 of 26 covered ' "$out/cover"
+grep -E '^\*\* 30 of 30 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log
