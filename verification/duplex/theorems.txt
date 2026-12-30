@@ -1,3 +1,10 @@
+Decision.acceptance
+Decision.advance
+Decision.bounded
+Decision.replay
+Decision.query
+Decision.frozen
+Decision.stale
 Authority.fit
 Authority.reserve
 Authority.special
@@ -219,3 +226,8 @@ BeforeDecision.prepared
 BeforeDecision.frozen
 BeforeDecision.terminate
 BeforeDecision.control
+LostReply.promise
+LostReply.settle
+LostReply.lookup
+LostReply.noSecondRelease
+LostReply.accounting

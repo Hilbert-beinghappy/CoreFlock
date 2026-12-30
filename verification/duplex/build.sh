@@ -3,7 +3,7 @@ set -euo pipefail
 export LC_ALL=C
 test "$(gcc-13 -dumpfullversion)" = 13.3.0
 test "$(clang-18 -dumpversion)" = 18.1.3
-sources=(worker/cf_{pair,hello,octets,service,pace,lane,chunk,receipt,decimal}.c worker/resident.c tests/duplex/peer.c)
+sources=(worker/cf_{pair,hello,octets,service,pace,lane,decision,chunk,receipt,decimal}.c worker/resident.c tests/duplex/peer.c)
 common=(-std=c17 -pthread -DCF_RESIDENT_TEST -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iworker -Itests/duplex)
 mkdir -p duplex
@@ -42,6 +42,12 @@ for cc in gcc-13 clang-18; do
         ' "$dest.samples"
         sha256sum "$dest.samples"
         "$dest" --before-test > "$dest.before"
+        for fault in lost-promise lost-settlement; do
+            "$dest" "--$fault-test" > "$dest.$fault"
+            test "$(grep -Fxc "recovery $fault 1 1 4" "$dest.$fault")" = 2
+            test "$(grep -Fxc 'bytes=3424,2106544' "$dest.$fault")" = 1
+            test "$(grep -Fxc 'bytes=3408,2106544' "$dest.$fault")" = 1
+        done
         "$dest" --prepared-test > "$dest.prepared"
         test "$(grep -Fxc 'abort 2 0 0 0' "$dest.before")" = 2
         test "$(grep -Fxc 'bytes=3280,3248' "$dest.before")" = 2
@@ -70,10 +76,10 @@ for cc in gcc-13 clang-18; do
         "$dest" --corrupt-test > "$dest.corrupt"
         test "$(grep -Fxc 'corrupt 514 1 0 0' "$dest.corrupt")" = 2
         test "$(grep -Fxc 'bytes=3376,2106544' "$dest.corrupt")" = 2
-        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace,lane,chunk,receipt}.c tests/duplex/live.c -o "$dest-live"
+        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace,lane,decision,chunk,receipt}.c tests/duplex/live.c -o "$dest-live"
         "$dest-live" > "$dest.binding"
         cmp tests/duplex/live.txt "$dest.binding"
-        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{pair,hello,octets,service,pace,lane,chunk,receipt,decimal}.c worker/resident.c tests/duplex/replay.c -o "$dest-replay"
+        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{pair,hello,octets,service,pace,lane,decision,chunk,receipt,decimal}.c worker/resident.c tests/duplex/replay.c -o "$dest-replay"
         "$dest-replay" > "$dest.trace" 2> "$dest.err"
         test ! -s "$dest.err"
         cmp tests/duplex/expected.txt "$dest.trace"

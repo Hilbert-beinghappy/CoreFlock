@@ -113,5 +113,14 @@ int main(void)
         const unsigned *v = aborted[i];
         if (printf("%u\n",abort_class(v[0],v[1],v[2],v[3],v[4])) < 0) return 1;
     }
+    const unsigned actions[][4] = {{1,4,2,3},{1,2,3,3}};
+    for (unsigned i=0; i<2; ++i) {
+        unsigned phase = CF_PAIR_PREPARED;
+        if (printf("%u\n",phase) < 0) return 1;
+        for (unsigned j=0; j<4; ++j) {
+            phase = cf_decision(6,1,6,1,phase,actions[i][j]);
+            if (printf("%u\n",phase) < 0) return 1;
+        }
+    }
     return fflush(stdout) != 0;
 }

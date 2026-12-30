@@ -620,8 +620,68 @@ static int interrupted_exchange(struct swap_trial *t, unsigned truncated)
     return printf("cut 514 %u %" PRIu64 " 0 0\n",pos,after-before) > 0;
 }
 
-static int before_decision(struct swap_trial *t, int prepared)
+static int missed_reply(struct swap_trial *t, struct deadline limit, unsigned retry)
 {
+    struct pollfd pending = {t->f.cr,POLLIN,0};
+    if (t->role == 1 && (wait_ms(limit) <= 50 || poll(&pending,1,50) != 0)) return 0;
+    return hold_signal(t,limit,1,1,retry);
+}
+
+static int recover_reply(struct swap_trial *t, struct deadline limit, int mode)
+{
+    const unsigned g = t->generation;
+    unsigned state = CF_PAIR_PREPARED, releases = 0;
+    for (unsigned event=CF_PROMISE; event<=CF_SETTLE; ++event) {
+        /* The coordinator publishes before announcing the new locations.
+           For promise and settlement the provider advances first. */
+        const int first = t->role == (event == CF_PUBLISH ? 1u : 2u);
+        if (event != CF_PUBLISH && !hold_signal(t,limit,1,1,event)) return 0;
+        for (int turn=1; turn>=0; --turn) {
+            if (first == turn) {
+                unsigned next = cf_decision(g,1,g,1,state,event);
+                if (next != state+1) return 0;
+                state = next;
+                if (state == CF_PROMISED && !confirm_step(t,limit,1,CF_COMMITTED,CF_SETTLING)) return 0;
+                if (state == CF_PUBLISHED) {
+                    if (t->committed) return 0;
+                    for (unsigned i=0; i<2097152; ++i)
+                        if (t->slots[0][i] != cut_marker(i,t->role) ||
+                            t->slots[1][i] != cut_marker(i,3u-t->role)) return 0;
+                    t->committed = 1;
+                }
+                if (state == CF_PAIR_SETTLED) {
+                    if (!wipe_slot(t->slots[0]) || !confirm_step(t,limit,1,CF_SETTLED,CF_IDLE)) return 0;
+                    ++releases;
+                }
+            }
+            if (!turn) break;
+            if ((mode == 18 && event == CF_PROMISE) || (mode == 19 && event == CF_SETTLE)) {
+                const unsigned retry = mode == 18 ? CF_QUERY : CF_SETTLE;
+                if (!missed_reply(t,limit,retry) ||
+                    (t->role == 2 && cf_decision(g,1,g,1,state,retry) != state)) return 0;
+            }
+            if (event == CF_PUBLISH) {
+                if (!hold_signal(t,limit,1,1,event)) return 0;
+            } else if (!hold_signal(t,limit,1,2,event+1)) return 0;
+        }
+        if (event == CF_PUBLISH && !hold_signal(t,limit,1,2,CF_PUBLISHED)) return 0;
+    }
+    if (state != CF_PAIR_SETTLED || t->committed != 1 || releases != 1 ||
+        cf_decision(g,1,g-1,1,state,CF_QUERY)) return 0;
+    for (unsigned i=0; i<2097152; ++i)
+        if (t->slots[0][i] || t->slots[1][i] != cut_marker(i,3u-t->role)) return 0;
+    if (!hold_signal(t,limit,1,1,5) || !hold_signal(t,limit,1,2,5)) return 0;
+    const struct meter *m = t->meter;
+    return m->bytes[0] == (t->role == 1 ? 3424u : 3408u) &&
+           m->received[0] == (t->role == 1 ? 3408u : 3424u) &&
+           m->bytes[1] == 2106544 && m->received[1] == 2106544 &&
+           printf("recovery %s %u %u %u\n",mode == 18 ? "lost-promise" : "lost-settlement",
+                  t->committed,releases,state) > 0;
+}
+
+static int decision_trial(struct swap_trial *t, int mode)
+{
+    const int prepared = mode != 16;
     struct deadline limit = {0,75000};
     unsigned char *const old = t->slots[0], *const stage = t->slots[1];
     char original[64], retained[64];
@@ -645,6 +705,7 @@ static int before_decision(struct swap_trial *t, int prepared)
     }
     const unsigned phase = prepared ? CF_PREPARED : CF_IDLE;
     if (!hold_signal(t,limit,514,1,phase) || !hold_signal(t,limit,514,2,phase)) return 0;
+    if (mode == 18 || mode == 19) return recover_reply(t,limit,mode);
     if (t->role == 1) {
         if (shutdown(t->f.dw,SHUT_WR) && (errno != ENOTSOCK || close(t->f.dw))) return 0;
         if (!abort_signal(t,limit,2)) return 0;
@@ -668,11 +729,11 @@ static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
 {
     struct swap_trial t = {f,m,generation,role,0,0,{malloc(2097152),calloc(1,2097152)},command,reply};
     int ok = t.slots[0] && t.slots[1] &&
-             (mode < 16 ? interrupted_exchange(&t,mode == 15) : before_decision(&t,mode == 17));
+             (mode < 16 ? interrupted_exchange(&t,mode == 15) : decision_trial(&t,mode));
     if (!ok) fprintf(stderr,"cut failed tx=%" PRIu64 " rx=%" PRIu64 "\n",
                      m->bytes[1],m->received[1]);
     for (unsigned i=0; i<2; ++i) {
-        if (t.slots[i] && !wipe_slot(t.slots[i])) ok = 0;
+        if (t.slots[i] && (i || !ok || mode < 18) && !wipe_slot(t.slots[i])) ok = 0;
         free(t.slots[i]);
     }
     return ok;

@@ -202,7 +202,15 @@ void check_duplex(void)
         start == 2103296 && now == 2103296), "duplex.prepared");
     const struct cf_completion aborted = {cf_encode32(n),cf_encode32(n),cf_encode32(0)};
     __CPROVER_assert(!reason || !cf_consume(n,n,aborted,1), "duplex.abort_stop");
+    const unsigned promise = cf_decision(g,1,g,1,CF_PAIR_PREPARED,CF_PROMISE);
+    const unsigned decision_settled = cf_decision(g,1,g,1,CF_PUBLISHED,CF_SETTLE);
+    __CPROVER_assert(!g || cf_decision(g,1,g,1,promise,CF_QUERY) == CF_PROMISED, "duplex.lookup");
+    __CPROVER_assert(!g || decision_settled == CF_PAIR_SETTLED, "duplex.release");
+    __CPROVER_assert(cf_decision(g,1,g,1,decision_settled,CF_SETTLE) == decision_settled, "duplex.no_repeat");
+    __CPROVER_assert(g == n || !cf_decision(g,1,n,1,s,CF_QUERY), "duplex.stale");
 #ifdef WITNESSES
+    __CPROVER_cover(promise == CF_PROMISED);
+    __CPROVER_cover(decision_settled == CF_PAIR_SETTLED);
     __CPROVER_cover(reason == 1);
     __CPROVER_cover(reason == 2);
     __CPROVER_cover(cut && g == 0);
