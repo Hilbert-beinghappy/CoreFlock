@@ -1,0 +1,8 @@
+Decimal.exact
+Decimal.stale
+Decimal.leading
+Decimal.cutoff
+Decimal.bounded
+Decimal.terminal
+Decimal.append
+Decimal.boundary

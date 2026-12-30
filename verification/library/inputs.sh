@@ -1,6 +1,6 @@
 # Explicit core and worker allowlist shared by the native builds.
 core=(slot range lease bytes cell use)
-workers=(pace mapping touch trial pair hello octets chunk receipt service site admission)
+workers=(pace mapping touch trial pair hello octets chunk receipt service site admission decimal)
 suites=(ledger range lease bytes cell use fragment lifetime capacity swap views "${workers[@]}" session record)
 sources=()
 headers=()

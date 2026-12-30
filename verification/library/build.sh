@@ -35,7 +35,7 @@ lib="$out/libcoreflock.a"
 "${AR:-ar}" rcsD "$lib" "${objects[@]}"
 "${AR:-ar}" t "$lib" | diff -u <(printf '%s\n' "${objects[@]##*/}") -
 printf '%s\n' cf_access cf_add cf_admit cf_align cf_carve cf_cell_step cf_check_mapping cf_chunk_end \
-    cf_decode32 cf_encode32 cf_hello_ready cf_lease_step cf_merge cf_mul cf_pair_ready cf_permit \
+    cf_decode32 cf_digit cf_encode32 cf_hello_ready cf_lease_step cf_merge cf_mul cf_pair_ready cf_permit \
     cf_receipt_result cf_service_step cf_site_distinct cf_step cf_touch cf_trial cf_use > "$out/exports"
 readelf -Ws "$lib" | awk '
   $1 ~ /^[0-9]+:$/ && $5 != "LOCAL" && $7 != "UND" {
