@@ -3,6 +3,8 @@
 #include "../record/input.h"
 #include "ping.h"
 #include "live.h"
+#include "cf_visit.h"
+#include "cf_progress.h"
 #include <pthread.h>
 #include <poll.h>
 #include <fcntl.h>
@@ -374,6 +376,36 @@ static int check(unsigned stale, int mode)
         WEXITSTATUS(status) != (int)stale || rc != (int)stale;
 }
 
+/* Rehearse the directory without claiming any payload reads. */
+static int route_check(void)
+{
+    unsigned a[384], b[384], cursor = 1;
+    for (unsigned i=0; i<384; ++i) {
+        a[i] = i;
+        b[i] = pool_block(i+1,1);
+    }
+    for (unsigned pass=1; pass<=2; ++pass) {
+        for (unsigned side=0; side<=1; ++side) {
+            for (unsigned i=0; i<384; ++i) {
+                const unsigned x = full_slot(1,pass,i), y = full_slot(2,pass,i);
+                const unsigned op = 384*pass+1+i;
+                if (x >= 384 || y >= 384 || a[x] != pool_block(op,1) ||
+                    b[y] != pool_block(op,2)) return 1;
+                const unsigned id = side ? b[y] : a[x];
+                if (id != cf_visit(384,pass,side,i)) return 1;
+                struct cf_progress_record e = {3,cursor,id,pass,2,side ? a[x] : UINT32_MAX,2*side,1};
+                cursor = cf_progress(384,3,cursor,e);
+                if (!cursor || cf_progress(384,3,cursor,e)) return 1;
+                if (side) {
+                    b[y] = a[x];
+                    a[x] = id;
+                }
+            }
+        }
+    }
+    return cursor != 1537;
+}
+
 static int stalled(void)
 {
     int p[2];
@@ -389,6 +421,7 @@ int main(int argc, char **argv);
 int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
+    if (argc == 2 && !strcmp(argv[1],"--route-test")) return route_check();
     if (argc == 2 && !strcmp(argv[1],"--samples")) report_samples = 1;
     if (argc == 2 && !strcmp(argv[1],"--before-test")) return check(0,16);
     if (argc == 2 && !strcmp(argv[1],"--lost-promise-test")) return check(0,18);

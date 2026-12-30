@@ -273,6 +273,13 @@ void check_duplex(void)
                      "duplex.digest_extent");
     __CPROVER_assert(offset >= 49152 || offset != manifest_offset(s,lane) ||
         (g == s && n == lane), "duplex.digest_unique");
+    const unsigned route_slot = full_slot(g,n,s);
+    __CPROVER_assert((route_slot < 384) == (g && g <= 2 && n <= 2 && s < 384),
+                     "duplex.route_range");
+    __CPROVER_assert(route_slot >= 384 || route_slot*2097152u+2097152u <= 805306368u,
+                     "duplex.route_extent");
+    __CPROVER_assert(s >= 384 || pool_block(385u+full_slot(1,2,s),2) == pool_block(769u+s,1),
+                     "duplex.route_return");
 #ifdef WITNESSES
     __CPROVER_cover(offset == 49120);
     __CPROVER_cover(offset == 49152);

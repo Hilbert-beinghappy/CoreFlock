@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Touch.lean Mapping.lean Decision.lean Authority.lean Lane.lean Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean Service.lean Resident.lean Pace.lean Chunk.lean Receipt.lean ObjectTrial.lean Live.lean LiveMain.lean)
+sources=(Visit.lean Progress.lean Touch.lean Mapping.lean Decision.lean Authority.lean Lane.lean Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean Service.lean Resident.lean Pace.lean Chunk.lean Receipt.lean ObjectTrial.lean Live.lean LiveMain.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -18,7 +18,7 @@ test "$(sort -u found | wc -l)" -eq "$(wc -l < found)"
 test "$(grep -Ewc 'theorem|lemma' "${sources[@]}" -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
 diff -u ../verification/duplex/theorems.txt found
 mkdir -p .lake/build/lib/lean
-for mod in Touch Mapping Decision Authority Lane Hello Octets Pair Session RecordInput Duplex Service Resident Pace Chunk Receipt ObjectTrial Live; do
+for mod in Visit Progress Touch Mapping Decision Authority Lane Hello Octets Pair Session RecordInput Duplex Service Resident Pace Chunk Receipt ObjectTrial Live; do
     lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/$mod.olean" "$mod.lean"
 done
 { echo 'import Live'; sed 's/^/#print axioms /' found; } > Audit.lean

@@ -984,7 +984,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
     unsigned char *stable[96], *scratch = base+805306368;
     const int owner = t->role == 1;
     for (unsigned i=0; i<n; ++i) {
-        const unsigned slot = owner ? i : matched_fill(i)-1;
+        const unsigned slot = full_slot(t->role,1,i);
         if (slot >= 384) return 0;
         stable[i] = base+slot*2097152u;
         if (!sparse_generate(t,limit,stable[i],&u[i],i)) return 0;
