@@ -549,4 +549,82 @@ static int old_trial(struct streams f, struct meter *m, unsigned role,
            (payload ? puts("old-content 516 2 1 2097152 0 0") :
                       puts("old-version 516 2 1 48 0 0")) >= 0;
 }
+
+static int expect_eof(struct deadline limit, int fd)
+{
+    unsigned char extra;
+    struct pollfd event = {fd,POLLIN,0};
+    const int left = wait_ms(limit);
+    return left && poll(&event,1,left) == 1 && (event.revents & (POLLIN|POLLHUP)) &&
+           !(event.revents & (POLLERR|POLLNVAL)) && read(fd,&extra,1) == 0 && wait_ms(limit);
+}
+
+/* Deliberately use just the control lane after closing the data writer. */
+static int abort_signal(struct swap_trial *t, struct deadline limit, unsigned sender)
+{
+    const int tx = sender == t->role;
+    const struct ping expected = packet(t->generation,514,sender,0);
+    struct ping wire = expected;
+    return io(limit,t->meter,0,tx ? t->f.cw : t->f.cr,&wire,sizeof wire,tx) &&
+           !memcmp(&wire,&expected,sizeof wire);
+}
+
+static int interrupted_exchange(struct swap_trial *t, unsigned truncated)
+{
+    const int tx = t->role == 1;
+    const int fd = tx ? t->f.dw : t->f.dr;
+    const struct trial_key key = {t->generation,514,2097152};
+    char original[64], retained[64];
+    struct deadline limit = {0,45000};
+    if (!sample_ms(&limit.start)) return 0;
+    unsigned char *const old = t->slots[0], *const staged = t->slots[1];
+    for (unsigned i=0; i<key.total; ++i) old[i] = cut_marker(i,t->role);
+    if (!hash_buffer(limit,old,key.total,original) ||
+        !confirm_step(t,limit,1,CF_REQUEST_RESERVED,CF_RECEIVING) ||
+        !hold_signal(t,limit,key.op,2,1)) return 0;
+    const uint64_t before = tx ? t->meter->bytes[1] : t->meter->received[1];
+    uint32_t pos = 0;
+    for (unsigned i=0; i<64; ++i) {
+        struct span_header h = make_span(key,pos);
+        if (!io(limit,t->meter,1,fd,&h,sizeof h,tx)) return 0;
+        const uint32_t end = propose_span(key,pos,h);
+        if (end <= pos || end-pos != 16384 || end > key.total) return 0;
+        const uint32_t n = i == 63 && truncated ? 16383u : 16384u;
+        const int complete = io(limit,t->meter,1,fd,(tx ? old : staged)+pos,tx ? n : 16384u,tx);
+        if (complete != (tx || n == 16384) ||
+            finish_span(key,pos,end,n,0) != (n == 16384 ? 1u : 0u)) return 0;
+        pos += n;
+    }
+    const uint64_t after = tx ? t->meter->bytes[1] : t->meter->received[1];
+    if (after < before || pos != cut_offset(truncated)) return 0;
+    if (tx) {
+        if (shutdown(fd,SHUT_WR) && (errno != ENOTSOCK || close(fd))) return 0;
+        if (!abort_signal(t,limit,2)) return 0;
+    } else {
+        if (!expect_eof(limit,fd)) return 0;
+        for (unsigned i=0; i<pos; ++i) if (staged[i] != cut_marker(i,1)) return 0;
+        for (unsigned i=pos; i<key.total; ++i) if (staged[i]) return 0;
+    }
+    if (!cut_observed(truncated,pos,after-before,1) || withheld_step(2,key.op,pos,1) ||
+        !reject_slot(t,limit,1) || !wipe_slot(staged) || !hash_buffer(limit,old,key.total,retained) ||
+        memcmp(original,retained,64)) return 0;
+    for (unsigned i=0; i<key.total; ++i) if (old[i] != cut_marker(i,t->role)) return 0;
+    if (!tx && !abort_signal(t,limit,2)) return 0;
+    if (!abort_signal(t,limit,1)) return 0;
+    return printf("cut 514 %u %" PRIu64 " 0 0\n",pos,after-before) > 0;
+}
+
+static int interrupted_trial(struct streams f, struct meter *m, unsigned role,
+                             unsigned generation, int command, int reply, unsigned truncated)
+{
+    struct swap_trial t = {f,m,generation,role,0,0,{malloc(2097152),calloc(1,2097152)},command,reply};
+    int ok = t.slots[0] && t.slots[1] && interrupted_exchange(&t,truncated);
+    if (!ok) fprintf(stderr,"cut failed tx=%" PRIu64 " rx=%" PRIu64 "\n",
+                     m->bytes[1],m->received[1]);
+    for (unsigned i=0; i<2; ++i) {
+        if (t.slots[i] && !wipe_slot(t.slots[i])) ok = 0;
+        free(t.slots[i]);
+    }
+    return ok;
+}
 #endif

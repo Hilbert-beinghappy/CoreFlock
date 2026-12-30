@@ -207,3 +207,10 @@ OldContent.exact
 OldContent.noCommit
 OldContent.ambiguous
 OldContent.restored
+Interrupted.extent
+Interrupted.noPublication
+Interrupted.incomplete
+Interrupted.shortRead
+Interrupted.noTimeout
+Interrupted.high
+Interrupted.distinct

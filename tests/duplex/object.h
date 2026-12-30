@@ -119,4 +119,20 @@ static inline int old_content(unsigned op, unsigned bytes, unsigned hashed,
 {
     return op == 516 && bytes == 2097152 && hashed == 1 && original == 1 && !current;
 }
+
+static inline unsigned cut_offset(unsigned truncated)
+{
+    return !truncated ? 1048576u : truncated == 1 ? 1048575u : 0u;
+}
+
+static inline int cut_observed(unsigned truncated, unsigned payload, uint64_t wire, unsigned eof)
+{
+    return truncated <= 1 && payload == cut_offset(truncated) &&
+           wire == (uint64_t)payload + 64*48 && eof == 1;
+}
+
+static inline unsigned char cut_marker(unsigned i, unsigned role)
+{
+    return (unsigned char)(128u+((uint64_t)i+(role == 2))%127u);
+}
 #endif

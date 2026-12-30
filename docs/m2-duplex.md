@@ -310,3 +310,16 @@ Run 59 used Linux AMD64 batch `duplex-ci-38`. A and B both reported operation 51
 The old-content diagnostic records the original digest only on A. A sends the complemented version to B and wipes its slot. The test provider on B deliberately reverses the complement and returns 128 full spans with version 2 in every header. A requires a successful hash that matches the original and differs from the current version. A missing digest or a mismatch against both versions fails the diagnostic. Neither a positive completion receipt nor a resident commit is permitted.
 
 Run 60 used Linux AMD64 batch `duplex-ci-39`. Both peers recorded 2,097,152 stale bytes transferred, zero published bytes and zero commits on request 516. Each data lane wrote 2,106,544 bytes including warmup. Both workers and temporary forwards were removed.
+
+### Interrupted data stream
+
+In separate half-block and truncated-span trials A closes its data writer after 64 complete 16 KiB spans, or one byte before the end of span 64. The receiver must observe EOF at the selected offset. A timeout, arbitrary I/O failure or a short header fails the test. Only the independent control stream carries the terminal exchange. Both original slots must still match their respective digests when the staging slot is cleared. No directory change is permitted. The diagnostic releases the original slots only at teardown.
+
+Use dedicated deterministic bytes 128 through 254 for these two fault fixtures, with a one-position shift between the old slots. This avoids interactive command characters in the fixture body when the TLS client must honor input EOF. Reject any unexpected command event and compare every received byte. Never use an interactive transport for arbitrary application payloads. The EOF adapter must give the sending worker the sole data input writer. Other modes keep their ordinary noninteractive transport.
+
+Attempts 61 and 62 failed and are excluded. The first did not bind. The second produced an unexpected TLS client command event with the earlier fixture. Linux AMD64 batch `duplex-ci-42` then passed both socketpair cases. With the dedicated fixture, runs 63 and 64 observed EOF on B and matching byte counts on A. The control stream remained available for the abort exchange. Both peers checked the original slots after clearing staging. Neither case published data or committed a change. Workers and forwards were removed after each attempt.
+
+| Run | Mode | Payload bytes | Data bytes including headers, excluding warmup |
+| --- | --- | ---: | ---: |
+| 63 | half | 1048576 | 1051648 |
+| 64 | truncated | 1048575 | 1051647 |
