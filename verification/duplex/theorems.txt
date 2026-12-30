@@ -203,3 +203,7 @@ OldVersion.existing
 OldVersion.reject
 OldVersion.noReceipt
 OldVersion.traffic
+OldContent.exact
+OldContent.noCommit
+OldContent.ambiguous
+OldContent.restored

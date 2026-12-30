@@ -501,3 +501,24 @@ theorem noReceipt (v : Chunk.View) (now : v.key.version = 2)
 theorem traffic : 128 * (16384+48) = 2103296 ∧ 3248+48 = 3296 ∧
     3248+2103296 = 2106544 := by decide
 end OldVersion
+
+namespace OldContent
+def reject (op count hashed original current : Nat) : Bool :=
+  decide (op = 516 ∧ count = 2097152 ∧ hashed = 1 ∧ original = 1 ∧ current = 0)
+
+theorem exact (o n h a b : Nat) : reject o n h a b = true ↔
+    o = 516 ∧ n = 2097152 ∧ h = 1 ∧ a = 1 ∧ b = 0 := by simp [reject]
+
+theorem noCommit (o n h a b t : Nat) (bad : reject o n h a b = true) :
+    SlotCheck.action h b = 2 ∧ Resident.consume 3 t t 3 b true = 0 := by
+  obtain ⟨_,_,hh,_,hb⟩ := (exact o n h a b).mp bad
+  have m := (SlotCheck.fault h b).mpr ⟨hh,hb⟩
+  exact ⟨m,(SlotCheck.noDelivery h b t m).2⟩
+
+theorem ambiguous (o n h a : Nat) : reject o n h a a = false := by
+  simp [reject]
+  omega
+
+theorem restored (v : Nat) (bound : v < 256) :
+    255 - (255 - v) = v ∧ 255 - v ≠ v := by omega
+end OldContent

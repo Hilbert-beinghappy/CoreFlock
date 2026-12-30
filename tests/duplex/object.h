@@ -113,4 +113,10 @@ static inline unsigned page_offset(unsigned page)
 {
     return page < 512 ? 4096u*page : 2097152u;
 }
+
+static inline int old_content(unsigned op, unsigned bytes, unsigned hashed,
+                              unsigned original, unsigned current)
+{
+    return op == 516 && bytes == 2097152 && hashed == 1 && original == 1 && !current;
+}
 #endif

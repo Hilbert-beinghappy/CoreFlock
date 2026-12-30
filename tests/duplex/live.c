@@ -89,5 +89,13 @@ int main(void)
         if (printf("%u\n",page_offset(pages[i])) < 0) return 1;
     for (unsigned op=513; op<=517; ++op)
         if (printf("%u\n",object_version(op)) < 0) return 1;
+    const unsigned contents[][4] = {
+        {2097152,1,1,0},{2097152,1,0,1},{2097152,1,1,1},
+        {2097152,0,1,0},{2097151,1,1,0},{2097152,1,0,0}
+    };
+    for (unsigned i=0; i<6; ++i) {
+        const unsigned *v = contents[i];
+        if (printf("%d\n",old_content(516,v[0],v[1],v[2],v[3])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

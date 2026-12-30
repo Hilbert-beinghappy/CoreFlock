@@ -57,3 +57,6 @@ def main : IO Unit := do
     IO.println (PageFault.range p)
   for op in [513,514,515,516,517] do
     IO.println (OldVersion.version op)
+  for (n,h,a,b) in [(2097152,1,1,0),(2097152,1,0,1),(2097152,1,1,1),
+                     (2097152,0,1,0),(2097151,1,1,0),(2097152,1,0,0)] do
+    IO.println (if OldContent.reject 516 n h a b then 1 else 0)

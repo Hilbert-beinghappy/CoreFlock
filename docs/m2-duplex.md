@@ -304,3 +304,9 @@ Run 58 used Linux AMD64 batch `duplex-ci-35`. Both endpoints reported `wrong-pag
 Mode `old-version` stores a complemented 2 MiB object at version 2 using operation 515. A clears its staging slot and requests that version under operation 516. A current first span must pass the header check. B then sends a 48-byte header with only its version changed to 1. Both sides require rejection before payload and stop the resident without committing. This checks an old version label, not stale content mislabeled as current.
 
 Run 59 used Linux AMD64 batch `duplex-ci-38`. A and B both reported operation 516, expected version 2, received version 1, 48 header bytes, zero returned payload and zero commits. B wrote 3,296 data bytes including 3,248 warmup bytes. Both workers and the temporary forwarding configuration were removed.
+
+### Old content under current headers
+
+The old-content diagnostic records the original digest only on A. A sends the complemented version to B and wipes its slot. The test provider on B deliberately reverses the complement and returns 128 full spans with version 2 in every header. A requires a successful hash that matches the original and differs from the current version. A missing digest or a mismatch against both versions fails the diagnostic. Neither a positive completion receipt nor a resident commit is permitted.
+
+Run 60 used Linux AMD64 batch `duplex-ci-39`. Both peers recorded 2,097,152 stale bytes transferred, zero published bytes and zero commits on request 516. Each data lane wrote 2,106,544 bytes including warmup. Both workers and temporary forwards were removed.
