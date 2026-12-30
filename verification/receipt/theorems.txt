@@ -1,0 +1,10 @@
+Receipt.refinement
+Receipt.ready
+Receipt.more
+Receipt.range
+Receipt.success
+Receipt.reject
+Receipt.noEarly
+Receipt.consumed
+Receipt.finalByte
+Receipt.prefixByte
