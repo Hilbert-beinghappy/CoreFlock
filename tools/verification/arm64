@@ -7,7 +7,7 @@ umask 077
 suite=${2-m1}
 case "$suite" in
     m1) count=44 ;;
-    pace|mapping|touch|trial|guest|pair|hello|octets) count=4 ;;
+    pace|mapping|touch|trial|guest|pair|hello|octets|session) count=4 ;;
     *) exit 64 ;;
 esac
 cd "$(dirname "$0")/../.."
@@ -52,6 +52,9 @@ if [[ $suite == m1 ]]; then
        tests/{ledger,range,lease,bytes,cell,use,fragment,lifetime,capacity,swap,views}/replay.c
        tests/{ledger,range,lease,bytes,use,fragment,lifetime,capacity,swap,views}/{events,expected}.txt
        verification/swap/matrix.txt tests/ledger/detectors.c verification/link/c.sh verification/arm64/{sdk.sh,check.sh,packages.sha256})
+elif [[ $suite == session ]]; then
+    files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/{binding.h,replay.c,expected.txt}
+           verification/session/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 elif [[ $suite == guest ]]; then
     files=(worker/cf_{mapping,touch,trial}.{c,h} tests/guest/{linux.c,episode.c,episode.h}
            verification/guest/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})

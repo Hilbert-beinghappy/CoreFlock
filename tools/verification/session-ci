@@ -1,0 +1,26 @@
+#!/bin/bash
+# Rebuild the composed Lean trace before exercising the C integration fixture.
+set -euo pipefail
+umask 077
+export LC_ALL=C COREFLOCK_UNIT=session
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+cd "$(dirname "$0")/../.."
+out=.local/verification/$1
+mkdir -p .local/verification
+mkdir "$out"
+spec=(verification/session/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Hello.lean,Octets.lean,Pair.lean,Session.lean,SessionMain.lean} docs/m2-session.md)
+kernel=(verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
+        verification/session/{build.sh,c.sh,bounded.c} worker/cf_{pair,hello,octets}.{c,h}
+        tests/session/{binding.h,replay.c})
+trace=tests/session/expected.txt
+shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tools/verification/{session-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" 2>&1 | tee "$out/lean.log"
+grep -Fx 'AUDITED 44 declarations' "$out/lean.log"
+grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
+shasum -a 256 -c "$out/inputs" > "$out/before"
+bash tools/verification/batch c "$1-a" "${kernel[@]}" "$trace" 2>&1 | tee "$out/c.log"
+test "$(grep -c '^PASS AMD64 .* session$' "$out/c.log")" = 4
+test "$(grep -Fxc 'COMPLETE C session' "$out/c.log")" = 1
+shasum -a 256 -c "$out/inputs" > "$out/after"
+echo "PASS session Linux AMD64 $1"
