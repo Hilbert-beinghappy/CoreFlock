@@ -1,0 +1,10 @@
+Hello.bounds
+Hello.exact
+Hello.refuse
+Hello.phase
+Hello.negotiated
+Hello.oriented
+Hello.current
+Hello.stale
+Hello.positive
+Hello.noReflection
