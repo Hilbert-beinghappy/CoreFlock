@@ -69,7 +69,7 @@ elif [[ $suite == session ]]; then
     files=(worker/cf_{pair,hello,octets}.{c,h} tests/session/{binding.h,replay.c,expected.txt}
            verification/session/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 elif [[ $suite == guest ]]; then
-    files=(worker/cf_{mapping,touch,trial}.{c,h} tests/guest/{linux.c,episode.c,episode.h}
+    files=(worker/cf_{mapping,touch,trial,visit}.{c,h} tests/guest/{linux.c,episode.c,episode.h}
            verification/guest/build.sh verification/arm64/{sdk.sh,worker.sh,packages.sha256})
 else
     files=(worker/cf_"$suite".{c,h} tests/"$suite"/{detectors.c,replay.c,events.txt,expected.txt}

@@ -30,3 +30,9 @@ In Linux AMD64 batch `guest-ci-07`, the full runs recorded these cgroup peaks an
 Before writing any pre-touch markers on the second full mapping, read all 822,083,584 bytes and require zero throughout. Require a strictly newer local epoch, reject the saved completion for the previous tenant, and admit only a matching completion with full zero-read coverage. Repeat the 384-block workload with fresh random contents, then verify the wipe again. This test checks a remapped anonymous range within a process. It makes no claim about physical frame identity or remote lease reconciliation.
 
 Linux AMD64 batch `guest-ci-08` recorded 7.71 seconds and a peak of 827,564,032 bytes on A, 7.00 seconds and 827,019,264 bytes on B. Each worker completed both acquisitions with 822,083,584 bytes locked and zero mapping swap. Epoch 12 rejected the saved epoch 11 completion and a coverage count short by one byte. Both accepted the current completion with full coverage. The proof covers the admission predicate and scan bounds. The zero reads, locked mapping samples and cleanup were checked at runtime.
+
+### Routing across both passes
+
+Use fixed stable slot numbers within each endpoint. On the first exchange A replaces slot i with V[(5i+1) mod 384]. B replaces slot (5i+1) mod 384 with U[i]. On the second pass A needs V[383-i] and B must supply U[(7i+3) mod 384]. The inverse of 5 modulo 384 is 77. A selects (77 × (766-i)) mod 384 and B selects (5 × ((7i+3) mod 384) + 1) mod 384. These slot numbers exclude the eight scratch blocks. An offline directory replay checks each physical selection against the logical visit schedule before any network trial.
+
+Batch `guest-ci-10` passed both Linux AMD64 directory replays. Each replay checked 768 exchanges against the visit kernel and verified the endpoint halves after each pass. Only directory identifiers moved during this check. The full distributed payload trial remains separate.

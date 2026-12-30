@@ -3,7 +3,7 @@ set -euo pipefail
 export LC_ALL=C
 test "$(gcc-13 -dumpfullversion)" = 13.3.0
 test "$(clang-18 -dumpversion)" = 18.1.3
-sources=(worker/cf_{touch,trial,mapping}.c tests/guest/{episode,linux}.c)
+sources=(worker/cf_{touch,trial,mapping,visit}.c tests/guest/{episode,linux}.c)
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iworker -Itests/guest)
 mkdir -p guest

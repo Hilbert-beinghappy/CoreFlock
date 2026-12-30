@@ -45,4 +45,11 @@ static inline unsigned fresh_tenant(uint64_t previous, uint64_t current,
 {
     return previous && previous < current && observed == current && checked == 822083584;
 }
+
+static inline uint32_t second_slot(uint32_t side, uint32_t i)
+{
+    if (side > 1 || i >= STABLE_BLOCKS) return UINT32_MAX;
+    if (!side) return (77u*(766u-i))%384u;
+    return (5u*((7u*i+3u)%384u)+1u)%384u;
+}
 #endif
