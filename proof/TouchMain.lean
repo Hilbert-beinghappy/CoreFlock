@@ -13,7 +13,7 @@ def main (args : List String) : IO Unit := do
   IO.println "      assigns p[0..4096*pages-1];"
   IO.println "      ensures \\result == pages;"
   IO.println "      ensures \\forall integer j; 0 <= j < pages ==> p[j*4096] == tag;"
-  IO.println "      ensures \\forall integer j, k; 0 <= j < pages && 0 < k < 4096 ==> p[j*4096+k] == \\old(p[j*4096+k]);"
+  IO.println "      ensures \\forall integer x; 0 <= x < 4096*pages && x % 4096 != 0 ==> p[x] == \\old(p[x]);"
   IO.println ("    behavior refuse:\n      assumes !" ++ ok ++ ";")
   IO.println "      assigns \\nothing;\n      ensures \\result == 0;\n    complete behaviors;\n    disjoint behaviors;\n*/"
   IO.println "ACSL-END"

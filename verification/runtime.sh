@@ -8,6 +8,7 @@ mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
+    touch) unit=touch; suite=touch; overflow=4294967296; fixture=tests/touch/detectors.c ;;
     pace) unit=pace; suite=pace; overflow=4294967296; fixture=tests/pace/detectors.c ;;
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
@@ -30,7 +31,7 @@ if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 header="include/cf_$unit.h"
-if [[ $unit == pace || $unit == mapping ]]; then
+if [[ $unit == pace || $unit == mapping || $unit == touch ]]; then
     sources=("worker/cf_$unit.c" "tests/$unit/replay.c")
     header="worker/cf_$unit.h"
     common+=(-Iworker)
@@ -91,6 +92,7 @@ done
 case_no=0
 prefix="0 0 1 0"
 if [[ $suite == mapping ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
+if [[ $suite == touch ]]; then prefix="1"; fi
 if [[ $suite == pace ]]; then prefix="0 0 1 0 1"; fi
 if [[ $suite == views ]]; then prefix="0 0 1 0 0 0 0"; fi
 if [[ $suite == swap ]]; then prefix="0 0 1"; fi

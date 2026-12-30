@@ -5,7 +5,7 @@
       assigns p[0..4096*pages-1];
       ensures \result == pages;
       ensures \forall integer j; 0 <= j < pages ==> p[j*4096] == tag;
-      ensures \forall integer j, k; 0 <= j < pages && 0 < k < 4096 ==> p[j*4096+k] == \old(p[j*4096+k]);
+      ensures \forall integer x; 0 <= x < 4096*pages && x % 4096 != 0 ==> p[x] == \old(p[x]);
     behavior refuse:
       assumes !(0 < pages && pages <= 200704 && tag <= 255);
       assigns \nothing;
