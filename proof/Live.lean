@@ -1,3 +1,4 @@
+import Lane
 import ObjectTrial
 import Pace
 import Duplex
@@ -258,3 +259,55 @@ theorem extra (n d a k : Nat) (h : reconciled n d a) (pos : 0 < k) :
   unfold reconciled at *
   omega
 end TransferBytes
+
+namespace FormalMeter
+structure State where
+  last : Nat
+  ctrl : Nat
+  data : Nat
+
+def shut : State := ⟨Lane.closed,Lane.closed,Lane.closed⟩
+
+def step (s : State) (k t e c r l b : Nat) : State × Nat :=
+  if e < s.last ∨ s.ctrl > t ∨ s.data > t then (shut,2)
+  else
+    let d := Lane.reserve k t e c r (if l = 0 then s.ctrl else s.data) l b
+    if d = Lane.closed then (shut,2)
+    else if d = 0 then (⟨e,s.ctrl,s.data⟩,0)
+    else if l = 0 then (⟨e,d,s.data⟩,1) else (⟨e,s.ctrl,d⟩,1)
+
+theorem latched (k t e c r l b : Nat) :
+    step shut k t e c r l b = (shut,2) := by
+  simp [step,shut,Lane.latched]
+
+theorem regression (s : State) (k t e c r l b : Nat) (h : e < s.last) :
+    step s k t e c r l b = (shut,2) := by simp [step,h]
+
+theorem cancel (s : State) (k t e c r l b : Nat) (h : r ≠ 0) :
+    step s k t e c r l b = (shut,2) := by
+  have x := Authority.fit 1 k t e c r
+  unfold Authority.valid at x
+  have a : Authority.remaining 1 k t e c r = 0 := by omega
+  simp [step,Lane.reserve,a]
+
+theorem commit (s : State) (k t e c r l b : Nat)
+    (h : (step s k t e c r l b).2 = 1) :
+    s.last ≤ e ∧ (step s k t e c r l b).1.last = e ∧
+    (step s k t e c r l b).1.ctrl = (if l = 0 then e+1 else s.ctrl) ∧
+    (step s k t e c r l b).1.data = (if l = 0 then s.data else e+1) := by
+  by_cases a : e < s.last ∨ s.ctrl > t ∨ s.data > t
+  · simp [step,a] at h
+  have m : s.last ≤ e := by omega
+  let d := Lane.reserve k t e c r (if l = 0 then s.ctrl else s.data) l b
+  by_cases p : d = Lane.closed
+  · unfold d at p
+    simp [step,a,p] at h
+  by_cases q : d = 0
+  · unfold d at p q
+    simp [step,a,q,Lane.closed] at h
+  have x := Lane.exact k t e c r (if l = 0 then s.ctrl else s.data) l b ⟨q,p⟩
+  unfold d at p q
+  have bound : e+1 ≠ Lane.closed := by rw [← x.1]; exact p
+  simp only [step, a, ↓reduceIte, x.1, bound, Nat.succ_ne_zero]
+  by_cases z : l = 0 <;> simp [z,m]
+end FormalMeter

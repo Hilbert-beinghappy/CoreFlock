@@ -121,7 +121,29 @@ void check_duplex(void)
     __CPROVER_assert(!balance || prior+now <= 67305984, "duplex.total");
     __CPROVER_assert(!balance || (!reconciled(n,prior+1,now) &&
                      !reconciled(n,prior,now+1)), "duplex.surplus");
+    struct formal_meter fm;
+    __CPROVER_havoc_object(&fm);
+    const struct formal_meter old = fm;
+    const uint32_t decision = formal_charge(&fm,g,budget,n,s,guard,lane,bytes);
+    const int active = g == 1 && budget <= 18000000 && n >= old.last &&
+        old.ctrl <= budget && old.data <= budget && !guard && s && (uint64_t)n+s < budget;
+    const int allowed = active && bytes && ((!lane && bytes <= 1024 && old.ctrl <= n) ||
+        (lane == 1 && bytes <= 16384 && old.data <= n));
+    __CPROVER_assert((decision == 1) == allowed, "duplex.formal_send");
+    __CPROVER_assert((decision == 2) == !active, "duplex.formal_close");
+    __CPROVER_assert(!active || (fm.last == n &&
+        fm.ctrl == (allowed && !lane ? n+1 : old.ctrl) &&
+        fm.data == (allowed && lane ? n+1 : old.data)), "duplex.formal_commit");
+    __CPROVER_assert(active || (fm.last == UINT32_MAX && fm.ctrl == UINT32_MAX &&
+        fm.data == UINT32_MAX), "duplex.formal_latch");
+    const uint32_t again = formal_charge(&fm,1,18000000,n,1,0,lane,bytes);
+    __CPROVER_assert(decision != 2 || again == 2, "duplex.formal_closed");
+    __CPROVER_assert(!allowed || !again, "duplex.formal_retry");
 #ifdef WITNESSES
+    __CPROVER_cover(allowed && n > 7200000 && !lane);
+    __CPROVER_cover(allowed && lane && bytes == 16384);
+    __CPROVER_cover(active && !decision && lane == 1 && bytes == 1 && old.data > n);
+    __CPROVER_cover(decision == 2 && guard && again == 2);
     __CPROVER_cover(balance && n == 32);
     __CPROVER_cover(balance && !n);
     __CPROVER_cover(kind == 2 && now == cap);

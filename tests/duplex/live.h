@@ -15,6 +15,29 @@ static inline uint32_t remaining(uint64_t start, uint64_t now, uint32_t budget)
     return budget - (uint32_t)(now - start);
 }
 
+#include "cf_lane.h"
+/* One serialized owner per direction, retained across reconnects. */
+struct formal_meter { uint32_t last, ctrl, data; };
+
+static inline uint32_t formal_charge(struct formal_meter *m, uint32_t calibrated,
+    uint32_t end, uint32_t elapsed, uint32_t cleanup, uint32_t stop,
+    uint32_t lane, uint32_t bytes)
+{
+    uint32_t d = UINT32_MAX;
+    if (elapsed >= m->last && m->ctrl <= end && m->data <= end)
+        d = cf_lane(calibrated,end,elapsed,cleanup,stop,
+                    lane ? m->data : m->ctrl,lane,bytes);
+    if (d == UINT32_MAX) {
+        *m = (struct formal_meter){UINT32_MAX,UINT32_MAX,UINT32_MAX};
+        return 2;
+    }
+    m->last = elapsed;
+    if (!d) return 0;
+    if (lane) m->data = d;
+    else m->ctrl = d;
+    return 1;
+}
+
 #include "cf_pace.h"
 struct meter {
     struct cf_pace state;

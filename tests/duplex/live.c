@@ -57,5 +57,13 @@ int main(void)
     for (unsigned i=0; i<5; ++i)
         for (unsigned e=2; e<=5; ++e)
             if (printf("%u\n",supervisor_ticket(ids[i],e)) < 0) return 1;
+    struct formal_meter fm = {0};
+    const unsigned formal_ticks[] = {7200001,7200001,7200001,7200002,7200002,7200003};
+    const unsigned channels[] = {0,0,1,1,0,1};
+    for (unsigned i=0; i<6; ++i) {
+        const unsigned result = formal_charge(&fm,1,18000000,formal_ticks[i],30000,
+                                              i == 4,channels[i],1024);
+        if (printf("%u %u %u %u\n",result,fm.last,fm.ctrl,fm.data) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

@@ -37,3 +37,9 @@ def main : IO Unit := do
   for i in [0,1,2,96,97] do
     for e in [2,3,4,5] do
       IO.println (Supervisor.ticket i e)
+  let mut state : FormalMeter.State := ⟨0,0,0⟩
+  for (e,l,r) in [(7200001,0,0),(7200001,0,0),(7200001,1,0),(7200002,1,0),
+                  (7200002,0,1),(7200003,1,0)] do
+    let (next,code) := FormalMeter.step state 1 18000000 e 30000 r l 1024
+    IO.println s!"{code} {next.last} {next.ctrl} {next.data}"
+    state := next

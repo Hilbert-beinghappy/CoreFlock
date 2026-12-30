@@ -258,3 +258,7 @@ For each 32-object round, sample the container cgroup before and after transfer 
 Each `account` row contains a zero-based round, outgoing and incoming object counts, data sent, data received, acknowledgements sent and acknowledgements received. Count bytes actually returned by successful writes and reads. Check both directions after the transfer threads join. Each object contributes 2,097,152 payload bytes, 128 headers of 48 bytes and one 16-byte acknowledgement travelling the opposite way. A mismatched count or any surplus byte invalidates the round. Idle directions must have zero corresponding traffic. The one-object window performs no application retransmissions. Transport retries and TLS overhead remain outside these counters.
 
 See [run 46](m2-peak-46.csv) for the preceding bidirectional container high-water measurements.
+
+### Formal M2 reservation state
+
+The [serialized meter](../tests/duplex/live.h) keeps the last observed elapsed millisecond and two independent ready times. Initialize all three to zero once per authorized direction. A wait advances the observation without spending either lane. Revocation, a regressing clock, stale calibration or loss of cleanup time permanently closes both lanes. The owner must keep this state across reconnections and serialize updates. The [replay](../tests/duplex/live.c) exercises the formal profile without granting it to a network peer. Existing diagnostic sends retain the two-hour profile.
