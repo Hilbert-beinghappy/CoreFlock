@@ -15,11 +15,22 @@ static inline uint32_t span_width(uint32_t total, uint32_t pos)
     return total-pos > 16384 ? 16384 : total-pos;
 }
 
+static inline unsigned swap_source(unsigned commits, unsigned role)
+{
+    if (!role || role > 2) return 0;
+    return commits%2 ? 3u-role : role;
+}
+static inline unsigned object_id(struct trial_key k)
+{
+    if (k.op < 321 || k.op > 512) return k.op;
+    return swap_source((k.op-321)/2,1+(k.op-321)%2);
+}
+
 static inline struct span_header make_span(struct trial_key k, uint32_t pos)
 {
     return (struct span_header){{
         cf_encode32(k.binding),cf_encode32(11),cf_encode32(3),cf_encode32(7),
-        cf_encode32(k.op),cf_encode32(k.op),cf_encode32(0),cf_encode32(1),
+        cf_encode32(k.op),cf_encode32(object_id(k)),cf_encode32(0),cf_encode32(1),
         cf_encode32(k.op),cf_encode32(k.total),cf_encode32(pos),
         cf_encode32(span_width(k.total,pos))
     }};
@@ -28,7 +39,7 @@ static inline struct span_header make_span(struct trial_key k, uint32_t pos)
 static inline uint32_t propose_span(struct trial_key k, uint32_t pos, struct span_header h)
 {
     return cf_chunk_end((struct cf_chunk){
-        k.binding,11,3,7,k.op,k.op,0,1,k.op,k.total,pos,1,
+        k.binding,11,3,7,k.op,object_id(k),0,1,k.op,k.total,pos,1,
         cf_decode32(h.word[0]),cf_decode32(h.word[1]),cf_decode32(h.word[2]),
         cf_decode32(h.word[3]),cf_decode32(h.word[4]),cf_decode32(h.word[5]),
         cf_decode32(h.word[6]),cf_decode32(h.word[7]),cf_decode32(h.word[8]),
@@ -58,4 +69,17 @@ static inline uint32_t object_budget(_Bool sustained)
 {
     return sustained ? 30000u : 10000u;
 }
+static inline unsigned swap_step(unsigned phase, unsigned event, unsigned pair_id,
+                                 unsigned incoming, unsigned live, unsigned evidence)
+{
+    return phase < 7 && event == phase+1 && pair_id && pair_id <= 96 &&
+           incoming == pair_id && live == 1 && evidence == 1 ? event : 0;
+}
+
+static inline unsigned swap_op(unsigned pair_id, unsigned sender)
+{
+    if (!pair_id || pair_id > 96 || !sender || sender > 2) return 0;
+    return 320u + 2u*(pair_id-1u) + sender;
+}
+
 #endif

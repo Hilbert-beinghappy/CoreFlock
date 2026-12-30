@@ -40,5 +40,12 @@ int main(void)
     for (unsigned b=0; b<2; ++b)
         for (unsigned j=0; j<5; ++j)
             if (printf("%u\n",remaining(0,ticks[j],object_budget(b!=0))) < 0) return 1;
+    for (unsigned p=0; p<8; ++p)
+        if (printf("%u\n",swap_step(p,p+1,96,96,1,1)) < 0) return 1;
+    const unsigned commits[] = {0,1,2,95,96};
+    for (unsigned j=0; j<5; ++j)
+        if (printf("%u\n",swap_source(commits[j],1)-1) < 0) return 1;
+    for (unsigned s=1; s<=2; ++s)
+        if (printf("%u\n",swap_op(96,s)) < 0) return 1;
     return fflush(stdout) != 0;
 }

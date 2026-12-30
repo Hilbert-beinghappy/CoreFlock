@@ -5,16 +5,20 @@
 #include <stdlib.h>
 
 /* Independent fixtures generated with LC_ALL=C awk, then GNU sha256sum. */
-static const struct fixture { uint32_t total; const char *sha; } fixtures[] = {
-    {8192,"25df2449b2e5a35fea14e02a7158e283801a1069c9f84631b9a9dacb2f809a7f"},
-    {65536,"4b640d85ab3ba30fd02c9fc9db4a8928f416322ad27022ea58a65aaee68a4df2"},
-    {262144,"31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be"},
-    {2097152,"1e075c8d478ad21844e33e830a695ef03a4d2488b69ee275bd8947618bb1be1e"}
+static const struct fixture { uint32_t total; const char *sha; unsigned shift; } fixtures[] = {
+    {8192,"25df2449b2e5a35fea14e02a7158e283801a1069c9f84631b9a9dacb2f809a7f",0},
+    {65536,"4b640d85ab3ba30fd02c9fc9db4a8928f416322ad27022ea58a65aaee68a4df2",0},
+    {262144,"31a1f9dea0169551092d05e8bf4a446228c8c3eb4c9b713c66adcb7fd53c89be",0},
+    {2097152,"1e075c8d478ad21844e33e830a695ef03a4d2488b69ee275bd8947618bb1be1e",0}
+};
+
+static const struct fixture second_object = {
+    2097152,"2050a2db8e5b24ac7bc3d98a3242527c3183100473abc5a278a282d6e46d9c3f",1
 };
 
 static int hash_fixture(struct deadline limit, unsigned char *buf, struct fixture spec)
 {
-    for (uint32_t i=0; i<spec.total; ++i) if (buf[i] != i%251u) return 0;
+    for (uint32_t i=0; i<spec.total; ++i) if (buf[i] != (i+spec.shift)%251u) return 0;
     int in[2], out[2];
     if (pipe(in)) return 0;
     if (pipe(out)) { close(in[0]); close(in[1]); return 0; }
@@ -62,7 +66,8 @@ static int object_exchange(struct streams f, struct meter *meter, unsigned char 
     if (!sample_ms(&limit.start)) return 0;
     const uint64_t setup = limit.start;
     if (tx) {
-        for (uint32_t i=0; i<key.total; ++i) buf[i] = (unsigned char)(i%251u);
+        if (key.op < 321)
+            for (uint32_t i=0; i<key.total; ++i) buf[i] = (unsigned char)(i%251u);
         if (!verified(limit,buf,spec)) return 0;
     } else memset(buf,0xff,key.total);
     uint64_t begin,arrived,checked,done;
@@ -172,5 +177,111 @@ static int sustain(struct streams f, struct meter *meter, unsigned role,
                             fflush(stdout))) return 0;
     }
     return 1;
+}
+
+/* In this private trial there are no application readers or external grants.
+   Losing either participant invalidates the entire volatile attempt. */
+struct movement {
+    struct streams f;
+    struct meter *meter;
+    unsigned char *slot;
+    struct trial_key key;
+    int tx,report,ok;
+};
+
+static void *move_slot(void *arg)
+{
+    struct movement *m = arg;
+    const struct fixture spec = object_id(m->key) == 1 ? fixtures[3] : second_object;
+    m->ok = object_exchange(m->f,m->meter,m->slot,m->key,spec,m->tx,m->report);
+    return NULL;
+}
+
+static int wipe_slot(volatile unsigned char *slot)
+{
+    for (unsigned i=0; i<2097152; ++i) slot[i] = 0;
+    for (unsigned i=0; i<2097152; ++i) if (slot[i]) return 0;
+    return 1;
+}
+
+struct swap_trial {
+    struct streams f;
+    struct meter *meter;
+    unsigned generation,role,committed,phase;
+    unsigned char *slots[2];
+};
+
+static int signal_move(struct swap_trial *t, unsigned pair_id, unsigned event,
+                       unsigned sender, struct deadline limit)
+{
+    const int send = t->role == sender;
+    const struct ping expected = packet(t->generation,pair_id,sender,event);
+    struct ping wire = expected;
+    if (!channels_open(t->f) ||
+        !io(limit,t->meter,0,send ? t->f.cw : t->f.cr,&wire,sizeof wire,send)) return 0;
+    t->phase = swap_step(t->phase,event,pair_id,cf_decode32(wire.seq),
+                         channels_open(t->f) != 0,memcmp(&wire,&expected,sizeof wire) == 0);
+    return t->phase != 0;
+}
+
+static int swap_once(struct swap_trial *t, int report)
+{
+    const unsigned pair_id = t->committed+1, role = t->role;
+    unsigned char *old = t->slots[t->committed%2], *tmp = t->slots[pair_id%2];
+    struct deadline limit = {0,45000};
+    uint64_t ready,checked,published,end;
+    if (t->phase || !sample_ms(&limit.start) ||
+        !signal_move(t,pair_id,1,1,limit) || !signal_move(t,pair_id,2,2,limit) ||
+        !sample_ms(&ready)) return 0;
+    struct movement tx = {t->f,t->meter,old,
+        {t->generation,swap_op(pair_id,role),2097152},1,report,0};
+    struct movement rx = {t->f,t->meter,tmp,
+        {t->generation,swap_op(pair_id,3u-role),2097152},0,report,0};
+    pthread_t thread;
+    if (pthread_create(&thread,NULL,move_slot,&rx)) return 0;
+    move_slot(&tx);
+    if (pthread_join(thread,NULL)) _exit(3);
+    t->phase = swap_step(t->phase,3,pair_id,pair_id,channels_open(t->f) != 0,tx.ok && rx.ok);
+    if (!t->phase || !sample_ms(&checked) ||
+        !signal_move(t,pair_id,4,1,limit) || !signal_move(t,pair_id,5,2,limit)) return 0;
+    /* A publishes both locations with one parity change. B retains its old
+       slot until SETTLE. No thread can still reference the outgoing bytes. */
+    if (role == 1) t->committed = pair_id;
+    if (!sample_ms(&published) || !signal_move(t,pair_id,6,1,limit)) return 0;
+    if (role == 2) t->committed = pair_id;
+    if (!wipe_slot(old) || !signal_move(t,pair_id,7,2,limit) || !sample_ms(&end) ||
+        ready < limit.start || checked < ready || published < checked || end < published) return 0;
+    t->phase = 0;
+    return !report || (printf("swap %u %u %llu %llu %llu %llu\n",pair_id,
+        swap_source(t->committed,role),(unsigned long long)(ready-limit.start),
+        (unsigned long long)(checked-ready),(unsigned long long)(published-checked),
+        (unsigned long long)(end-published)) > 0 && !fflush(stdout));
+}
+
+static int swap_trial(struct streams f, struct meter *meter, unsigned role,
+                      unsigned generation, int report)
+{
+    struct swap_trial t = {f,meter,generation,role,0,0,{malloc(2097152),calloc(1,2097152)}};
+    int ok = t.slots[0] && t.slots[1];
+    if (ok) {
+        for (unsigned i=0; i<2097152; ++i)
+            t.slots[0][i] = (unsigned char)((i+role-1)%251);
+    }
+    const unsigned count = report ? 32u : 2u;
+    for (unsigned r=0; ok && r<(report ? 3u : 1u); ++r) {
+        uint64_t start,end;
+        const uint64_t data = meter->bytes[1], ctrl = meter->bytes[0];
+        if (!sample_ms(&start)) { ok = 0; break; }
+        for (unsigned i=0; ok && i<count; ++i) ok = swap_once(&t,report);
+        ok = ok && sample_ms(&end) && end >= start && t.committed == (r+1)*count &&
+             meter->bytes[0] == ctrl+count*64u && meter->bytes[1] == data+count*2103296u;
+        if (ok && report) ok = printf("round %u %llu\n",r,(unsigned long long)(end-start)) > 0 &&
+                              !fflush(stdout);
+    }
+    for (unsigned i=0; i<2; ++i) {
+        if (t.slots[i] && !wipe_slot(t.slots[i])) ok = 0;
+        free(t.slots[i]);
+    }
+    return ok;
 }
 #endif

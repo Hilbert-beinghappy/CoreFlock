@@ -70,3 +70,55 @@ theorem both (m : Nat) : (schedule m 1 && schedule m 2) = true ↔ m = 3 := by
 theorem accounting : 32*2097152 = 67108864 ∧ 32*128*48 = 196608 ∧
     3*4*32*2097152 = 805306368 := by decide
 end Sustained
+
+namespace SwapTrial
+
+/-- PREPARE, RESERVED, both receipts, COMMIT, COMMITTED, SETTLE, ERASED. -/
+def advance (phase event pairId incoming live evidence : Nat) :=
+  if phase < 7 ∧ event = phase + 1 ∧ 1 ≤ pairId ∧ pairId ≤ 96 ∧
+      incoming = pairId ∧ live = 1 ∧ evidence = 1 then event else 0
+
+theorem admitted (p e i j l v : Nat) (h : advance p e i j l v ≠ 0) :
+    advance p e i j l v = p + 1 ∧ p < 7 ∧ e = p + 1 ∧ 1 ≤ i ∧ i ≤ 96 ∧
+    j = i ∧ l = 1 ∧ v = 1 := by
+  unfold advance at *
+  split at h
+  · rename_i a
+    rw [ite_eq_left a]
+    omega
+  · contradiction
+
+theorem release (p e i j l v : Nat) (h : advance p e i j l v = 7) :
+    p = 6 ∧ e = 7 ∧ i = j ∧ l = 1 ∧ v = 1 := by
+  have a := admitted p e i j l v (by omega)
+  omega
+
+def slot (commits : Nat) := commits % 2
+theorem alternate (n : Nat) : slot (n+1) = 1 - slot n ∧ slot (n+2) = slot n := by
+  unfold slot
+  omega
+
+def operation (pairId sender : Nat) := 320 + 2 * (pairId - 1) + sender
+theorem distinct (i j s t : Nat) (a : 1 ≤ i) (b : 1 ≤ j)
+    (c : s = 1 ∨ s = 2) (d : t = 1 ∨ t = 2)
+    (h : operation i s = operation j t) : i = j ∧ s = t := by
+  unfold operation at h
+  omega
+
+theorem path : (List.range 7).map (fun p => advance p (p+1) 96 96 1 1)
+    = [1,2,3,4,5,6,7] := by decide
+
+def source (n role : Nat) := if slot n = 0 then role else 3-role
+
+theorem identity (n role : Nat) (h : role = 1 ∨ role = 2) :
+    source (n+1) role = source n (3-role) ∧ source n role ≠ source n (3-role) := by
+  unfold source slot
+  split <;> split <;> omega
+
+theorem publish (p e i j l v : Nat) (h : advance p e i j l v = 5) :
+    p = 4 ∧ e = 5 ∧ i = j ∧ l = 1 ∧ v = 1 := by
+  have a := admitted p e i j l v (by omega)
+  omega
+
+theorem control : 3 * 16 * 96 = 4608 ∧ 96 * 2097152 = 201326592 := by decide
+end SwapTrial

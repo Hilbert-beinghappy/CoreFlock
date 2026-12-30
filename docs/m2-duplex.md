@@ -165,3 +165,27 @@ From run 31, bound each whole object by 30 seconds including preparation, pacing
 Batch `duplex-ci-09` on Linux AMD64 audited 135 declarations and compared 470 trace rows. CBMC passed 156 properties and covered 16 witnesses. GCC 13 and Clang 18 passed debug and release builds. All four sanitizer checks passed with their negative controls. The log counted 35 TSan startup conflicts before successful executions. The release binary SHA-256 was `e9ef729252786fc2cb12a57ee01cdaf16088225cb8d4fdfe2fde2519af4470b7`. This revision has no native ARM64 result.
 
 [Run 31](m2-flow-31-incomplete.csv) failed after 72 reports on each side. Round zero took 113,820 ms on A and 113,837 ms on B. Operation 228 reached the time limit at 30,013 ms on B and 30,019 ms on A. The reverse operation 198 also failed at 4,499 ms on A and 3,907 ms on B. Both processes returned 1. These elapsed times identify the expired operation but do not isolate the network or scheduling cause.
+
+## Paired slot exchange
+
+Select `swap` on both endpoints. Each process has one 2 MiB active slot and one 2 MiB temporary slot. Fill the originals once, with byte i equal to i modulo 251 on A and (i + 1) modulo 251 on B. Check the pinned digests before sending and after receiving. Reuse the committed bytes for the next pair. The original data is never regenerated between pairs. The no-argument replay checks two consecutive swaps.
+
+A requests a reservation and waits for B to confirm. Each peer sends its active slot and receives into its temporary slot concurrently. The receiver acknowledges only a complete verified object. Each peer joins both transfers before advancing. A sends COMMIT and waits for COMMITTED. A then changes both object locations with a single parity update. B keeps the old slot until SETTLE. Both processes overwrite every byte of the retired slot through volatile stores and read back zeros. B returns ERASED before A can issue the next request. Each side transmits three 16-byte negotiation records and one 16-byte object receipt per pair.
+
+The attempt has two fixed object IDs, one immutable version and a single outstanding pair. The operation distinguishes successive slot incarnations. The sole application observer is the test supervisor. No borrowed views, durable decisions or external allocations exist. A failed run discards both synthetic objects. The exercise does not provide recovery from ambiguous commits, storage durability or lease renewal. The Lean and CBMC checks cover phase admission, identity and slot alternation. They assume genuine I/O evidence. Thread scheduling, TLS and the physical effects of erasure are outside these proofs.
+
+Use the same 360-second total and 30-second object deadlines as the sustained calibration, with a 45-second outer check on each pair at control exchanges. Measure each round from before the first preparation through the final settlement, including per-pair output. Transfer times include backpressure and verification. Both roles record their local time between receipt completion and processing the commit acknowledgement. B measures settlement from sending that acknowledgement through sending ERASED.
+
+Linux AMD64 batch `duplex-ci-13` checked 143 Lean declarations, 485 trace rows, 169 bounded properties and 18 coverage witnesses. GCC and Clang passed debug and release builds. Four sanitizer controls passed after 11 TSan startup conflicts. The GCC release SHA-256 was `a7fd7aa243bd85c32b5da9b2db31e15e61ac9065183c914a4e536cdd7bd8d8b2`.
+
+[Run 33](m2-swap-33-incomplete.csv) ended with 94 settled pairs on each side. B hit the 360-second process alarm during pair 95 and returned 142. A returned 1. The sampled path changed from direct to relay. Exclude this run, including the first two rounds. A subsequent sample returned to direct. Recalibrate on a fresh binding before using any results for capacity planning.
+
+Run 34 completed all 96 pairs on both endpoints with zero exit status. All path samples were direct. The [pair timings](m2-swap-34.csv) and [individual movements](m2-move-34.csv) agree on operation numbers 321 through 512, directions and lengths. Each direction carried 201,326,592 verified payload bytes. Each process wrote 201,919,664 data-lane and 9,392 control-lane bytes including warmup. Local pair durations sum the four measured stages. Columns below use milliseconds and nearest ranks.
+
+| Round | A total | B total | A p50 | B p50 | A p95 | B p95 | A max | B max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 93364 | 93355 | 1700 | 1701 | 7522 | 7524 | 8873 | 8872 |
+| 1 | 83992 | 84013 | 1447 | 1446 | 10588 | 10532 | 12796 | 12777 |
+| 2 | 45802 | 45782 | 1452 | 1451 | 1615 | 1616 | 1692 | 1690 |
+
+The slowest round averaged 2.917625 seconds per pair. At that rate 768 pairs would take 2,240.736 seconds before initial fill, application work and cleanup. Measure initial fill again on the current path before sizing a larger experiment.
