@@ -1,0 +1,10 @@
+/*@ assigns \nothing;
+    behavior active:
+      assumes ((p == 0 && k <= 1 && t <= 7200000) || (p == 1 && k == 1 && t <= 18000000)) && c > 0 && e + c < t && r == 0;
+      ensures \result == t-e-c;
+    behavior reject:
+      assumes !(((p == 0 && k <= 1 && t <= 7200000) || (p == 1 && k == 1 && t <= 18000000)) && c > 0 && e + c < t && r == 0);
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
