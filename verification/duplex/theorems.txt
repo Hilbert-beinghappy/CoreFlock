@@ -75,3 +75,7 @@ Live.idle
 Live.stopped
 Live.evidence
 Live.lost
+Deadline.exact
+Deadline.noExtension
+Deadline.boundary
+Deadline.reversal

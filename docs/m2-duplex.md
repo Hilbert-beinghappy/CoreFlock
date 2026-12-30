@@ -51,3 +51,18 @@ On A the interval between starting application I/O and validating both ACKs was 
 The duplex-ci-02 and duplex-arm-02 builds checked the original 404 rows plus eight local binding cases. The combined proof audit covered 77 declarations. CBMC passed 35 properties and reached eight witnesses. Thread scheduling, system calls and TLS remain external assumptions. The four sanitizer runs passed after four pre-main layout conflicts for TSan.
 
 Run 18 kept fresh TLS identities but sent binding 60017 to a listener expecting 60018. Both 48-byte HELLO records arrived intact. B returned status 1 before sending either ACK. Both response streams were empty. A waited until its external eight-second limit (status 124). Neither side reported idle. This demonstrates rejection on B. A still needs a bounded application-level response deadline. The temporary forwards, containers and independent engine were removed after each attempt.
+
+## Response deadline
+
+For the diagnostic, allow 30 seconds for B to wait for the launcher and receive both initial records. A has three seconds for its initial exchange. Use a fresh three-second budget per paired request and response, shared by both lanes and all partial reads or writes. No deadline restarts after a short read or interruption. Reject a failed clock, a sample before the start, or a sample at or after expiry. These are test limits. The outer 45-second alarm remains a last resort.
+
+The duplex-ci-03 and duplex-arm-03 batches covered 81 Lean declarations, 45 CBMC properties, ten witnesses and 419 trace rows. A separate pipe test keeps the writer open after a single byte. The two-byte read must consume that byte and time out without returning success. The AMD64 detector controls passed after nine TSan pre-main conflicts.
+
+Run 19 used the AMD64 release binary `112fcef9cb4b02e4733e3a06f720f76024938607e2ef3ce40ea6e283b55e1ed5`. A sent binding 60018 to a listener expecting 60019. The two HELLO digests matched across endpoints. Both response streams were empty and neither process reported idle. Both returned 1. The launcher measured 3.005850 seconds on A from starting the local TLS wrappers to process exit. The eight-second external timeout did not fire.
+
+Run 20 replaced both endpoints and used binding 60020. Both peers reported idle, completed [200 requests](m2-duplex-20.csv) and returned zero. The four stream hashes matched the receivers and the expected encoding. The peer status sample on B reported a direct path. A measured 121,425,973 ns until both ACKs passed. B waited 12,866,811,341 ns including launcher delay. Both temporary deployments were removed.
+
+| Initiator | p50 ns | p95 ns | Maximum ns |
+| --- | ---: | ---: | ---: |
+| A | 5553589 | 7436397 | 50342114 |
+| B | 5704441 | 7246382 | 48398156 |

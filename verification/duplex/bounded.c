@@ -27,7 +27,18 @@ void check_duplex(void)
     __CPROVER_assert((idle == CF_IDLE) == (hello == 1 && guard == 1 &&
         possible && same && n == 1), "duplex.idle");
     __CPROVER_assert(!idle || idle == CF_IDLE, "duplex.range");
+    uint64_t start,now;
+    uint32_t budget;
+    __CPROVER_havoc_object(&start);
+    __CPROVER_havoc_object(&now);
+    __CPROVER_havoc_object(&budget);
+    const uint32_t left = remaining(start,now,budget);
+    __CPROVER_assert(left <= budget, "duplex.budget");
+    __CPROVER_assert((left > 0) == (now >= start && now-start < budget), "duplex.deadline");
+    __CPROVER_assert(!left || (now-start == budget-left), "duplex.elapsed");
 #ifdef WITNESSES
+    __CPROVER_cover(left == 1 && now == UINT64_MAX);
+    __CPROVER_cover(!left && now > start && now-start == budget);
     __CPROVER_cover(idle == CF_IDLE);
     __CPROVER_cover(!idle && ok && n == 1 && hello == 1 && !guard);
     __CPROVER_cover(ok && n == 1 && s == 1);

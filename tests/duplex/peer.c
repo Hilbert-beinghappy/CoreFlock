@@ -5,6 +5,8 @@
 #include "live.h"
 #include <pthread.h>
 #include <poll.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -14,25 +16,52 @@
 #include <time.h>
 #include <unistd.h>
 
-/* One writer per pipe, absolute process alarm, no partial record delivery. */
-static int io(int fd, void *buf, size_t size, int send_bytes)
+struct deadline { uint64_t start; uint32_t budget; };
+
+static int sample_ms(uint64_t *ms)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t) || t.tv_sec < 0 ||
+        (uint64_t)t.tv_sec > (UINT64_MAX-999)/1000) return 0;
+    *ms = (uint64_t)t.tv_sec*1000 + (uint64_t)t.tv_nsec/1000000;
+    return 1;
+}
+
+static int wait_ms(struct deadline limit)
+{
+    uint64_t now;
+    if (!sample_ms(&now) || limit.budget > INT_MAX) return 0;
+    return (int)remaining(limit.start,now,limit.budget);
+}
+
+/* All calls for one paired exchange share a single monotonic start. */
+static int io(struct deadline limit, int fd, void *buf, size_t size, int send_bytes)
 {
     unsigned char *p = buf;
+    const int flags = fcntl(fd,F_GETFL);
+    if (flags < 0 || (!(flags & O_NONBLOCK) && fcntl(fd,F_SETFL,flags | O_NONBLOCK))) return 0;
+    struct pollfd event = {fd,send_bytes ? POLLOUT : POLLIN,0};
     while (size) {
+        const int left = wait_ms(limit);
+        if (!left) return 0;
+        const int ready = poll(&event,1,left);
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready != 1 || !(event.revents & event.events) ||
+            (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
         const ssize_t got = send_bytes ? write(fd,p,size) : read(fd,p,size);
-        if (got < 0 && errno == EINTR) continue;
+        if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
         if (got <= 0 || (size_t)got > size) return 0;
         p += (size_t)got;
         size -= (size_t)got;
     }
-    return 1;
+    return wait_ms(limit) > 0;
 }
 
 struct streams { int cr,cw,dr,dw; };
 
-static int both(struct streams f, void *c, void *d, size_t size, int tx)
+static int both(struct deadline limit, struct streams f, void *c, void *d, size_t size, int tx)
 {
-    return io(tx ? f.cw : f.cr,c,size,tx) && io(tx ? f.dw : f.dr,d,size,tx);
+    return io(limit,tx ? f.cw : f.cr,c,size,tx) && io(limit,tx ? f.dw : f.dr,d,size,tx);
 }
 
 struct local_loop {
@@ -54,11 +83,13 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 {
     struct timespec start,bound;
     if (clock_gettime(CLOCK_MONOTONIC,&start)) return 1;
+    struct deadline limit = {0,role == 1 ? 3000u : 30000u};
+    if (!sample_ms(&limit.start)) return 1;
     const uint32_t other = 3u-role;
     const struct cf_pair key = authority(role,g);
     struct record c = emit_record(key,7,role,1), d = emit_record(key,7,role,2);
-    if (role == 1 && !both(f,&c,&d,sizeof c,1)) return 1;
-    if (!both(f,&c,&d,sizeof c,0)) return 1;
+    if (role == 1 && !both(limit,f,&c,&d,sizeof c,1)) return 1;
+    if (!both(limit,f,&c,&d,sizeof c,0)) return 1;
     const int hello = inspect_record(c,sizeof c,1,other,1,g) &&
         inspect_record(d,sizeof d,1,other,2,g);
     if (!hello) return 1;
@@ -67,7 +98,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (role == 2) {
         c = emit_record(key,7,role,1);
         d = emit_record(key,7,role,2);
-        if (!both(f,&c,&d,sizeof c,1)) return 1;
+        if (!both(limit,f,&c,&d,sizeof c,1)) return 1;
     }
     if (clock_gettime(CLOCK_MONOTONIC,&bound)) return 1;
     if (report) {
@@ -75,17 +106,19 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (ns < 0 || printf("handshake_ns=%lld\n",ns) < 0) return 1;
     }
     for (unsigned n=1; n<=200; ++n) {
+        limit.budget = 3000;
+        if (!sample_ms(&limit.start)) return 1;
         const int first = (n%2 == 1) == (role == 1);
         struct ping x = packet(g,n,role,1), y = packet(g,n,role,2);
         struct timespec begin,end;
-        if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(f,&x,&y,sizeof x,1))) return 1;
-        if (!both(f,&x,&y,sizeof x,0)) return 1;
+        if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(limit,f,&x,&y,sizeof x,1))) return 1;
+        if (!both(limit,f,&x,&y,sizeof x,0)) return 1;
         const int exchanged = match_pair(g,n,other,x,y);
         if (!exchanged) return 1;
         if (!first) {
             x = packet(g,n,role,1);
             y = packet(g,n,role,2);
-            if (!both(f,&x,&y,sizeof x,1)) return 1;
+            if (!both(limit,f,&x,&y,sizeof x,1)) return 1;
         } else if (report) {
             if (clock_gettime(CLOCK_MONOTONIC,&end)) return 1;
             const long long ns = (end.tv_sec-begin.tv_sec)*1000000000LL + end.tv_nsec-begin.tv_nsec;
@@ -94,7 +127,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (n == 1) {
             struct cf_completion m = binding_ticket(hello != 0,exchanged != 0);
             unsigned char phase;
-            if (!io(loop->fd[0][1],&m,sizeof m,1) || !io(loop->fd[1][0],&phase,1,0) ||
+            if (!io(limit,loop->fd[0][1],&m,sizeof m,1) || !io(limit,loop->fd[1][0],&phase,1,0) ||
                 phase != CF_IDLE) return 1;
             if (report && puts("IDLE") < 0) return 1;
         }
@@ -147,11 +180,22 @@ static int check(unsigned stale)
         WEXITSTATUS(status) != (int)stale || rc != (int)stale;
 }
 
+static int stalled(void)
+{
+    int p[2];
+    struct deadline limit = {0,25};
+    unsigned char buf[2] = {0};
+    if (pipe(p)) return 1;
+    const int failed = write(p[1],"x",1) != 1 || !sample_ms(&limit.start) ||
+        io(limit,p[0],buf,sizeof buf,0) || buf[0] != 'x' || wait_ms(limit) != 0;
+    return close(p[0]) || close(p[1]) || failed;
+}
+
 int main(int argc, char **argv);
 int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
-    if (argc == 1) return check(0) || check(1);
+    if (argc == 1) return stalled() || check(0) || check(1);
     if (argc != 3) return 2;
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;
     uint32_t g = 0;
