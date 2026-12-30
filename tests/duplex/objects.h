@@ -5,6 +5,7 @@
 #include "cf_decimal.h"
 #include <inttypes.h>
 #include <stdlib.h>
+#include <sys/random.h>
 
 /* Independent fixtures generated with LC_ALL=C awk, then GNU sha256sum. */
 static const struct fixture { uint32_t total; const char *sha; unsigned shift; } fixtures[] = {
@@ -18,9 +19,8 @@ static const struct fixture second_object = {
     2097152,"2050a2db8e5b24ac7bc3d98a3242527c3183100473abc5a278a282d6e46d9c3f",1
 };
 
-static int hash_fixture(struct deadline limit, unsigned char *buf, struct fixture spec)
+static int hash_buffer(struct deadline limit, unsigned char *buf, uint32_t total, char result[64])
 {
-    for (uint32_t i=0; i<spec.total; ++i) if (buf[i] != (i+spec.shift)%251u) return 0;
     int in[2], out[2];
     if (pipe(in)) return 0;
     if (pipe(out)) { close(in[0]); close(in[1]); return 0; }
@@ -33,7 +33,7 @@ static int hash_fixture(struct deadline limit, unsigned char *buf, struct fixtur
         _exit(2);
     }
     close(in[0]); close(out[1]);
-    int ok = child > 0 && io(limit,NULL,0,in[1],buf,spec.total,1);
+    int ok = child > 0 && io(limit,NULL,0,in[1],buf,total,1);
     if (close(in[1])) ok = 0;
     char line[68];
     ok = ok && io(limit,NULL,0,out[0],line,sizeof line,0);
@@ -41,7 +41,9 @@ static int hash_fixture(struct deadline limit, unsigned char *buf, struct fixtur
     int status;
     if (child < 0 || waitpid(child,&status,0) != child ||
         !WIFEXITED(status) || WEXITSTATUS(status) != 0) return 0;
-    return ok && !memcmp(line,spec.sha,64) && !memcmp(line+64,"  -\n",4);
+    if (!ok || memcmp(line+64,"  -\n",4)) return 0;
+    memcpy(result,line,64);
+    return 1;
 }
 
 /* Do not let two concurrent helper children inherit each other's pipe writers. */
@@ -50,7 +52,10 @@ static pthread_mutex_t hash_lock = PTHREAD_MUTEX_INITIALIZER;
 static int verified(struct deadline limit, unsigned char *buf, struct fixture spec)
 {
     if (pthread_mutex_lock(&hash_lock)) return 0;
-    const int ok = hash_fixture(limit,buf,spec);
+    char actual[64];
+    int ok = hash_buffer(limit,buf,spec.total,actual) && !memcmp(actual,spec.sha,64);
+    if (spec.shift != UINT32_MAX)
+        for (uint32_t i=0; ok && i<spec.total; ++i) ok = buf[i] == (i+spec.shift)%251u;
     if (pthread_mutex_unlock(&hash_lock)) _exit(3);
     return ok;
 }
@@ -346,5 +351,83 @@ static int swap_trial(struct streams f, struct meter *meter, unsigned role,
         free(t.slots[i]);
     }
     return ok;
+}
+
+static int hold_control(struct swap_trial *t, struct deadline limit, unsigned sender,
+                        void *bytes, size_t size)
+{
+    const int tx = t->role == sender;
+    return channels_open(t->f) &&
+           io(limit,t->meter,0,tx ? t->f.cw : t->f.cr,bytes,size,tx);
+}
+
+static int hold_signal(struct swap_trial *t, struct deadline limit, unsigned sender,
+                       unsigned event)
+{
+    const struct ping want = packet(t->generation,514,sender,event);
+    struct ping wire = want;
+    return hold_control(t,limit,sender,&wire,sizeof wire) && !memcmp(&wire,&want,sizeof want);
+}
+
+static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
+{
+    unsigned char *slot = t->slots[0];
+    const int owner = t->role == 1;
+    struct deadline limit = {0,75000};
+    char expected[64], reply[64];
+    const struct fixture spec = {2097152,expected,UINT32_MAX};
+    const struct trial_key put = {t->generation,513,2097152};
+    const struct trial_key get = {t->generation,514,2097152};
+    if (!sample_ms(&limit.start)) return 0;
+    if (owner && (getrandom(slot,put.total,0) != put.total ||
+                  !hash_buffer(limit,slot,put.total,expected))) return 0;
+    if (!hold_control(t,limit,1,expected,sizeof expected) ||
+        !object_exchange(t->f,t->meter,slot,put,spec,owner,report)) return 0;
+    if (owner) {
+        if (!wipe_slot(slot)) return 0;
+        unsigned char local[8192];
+        for (unsigned i=0; i<sizeof local; ++i) local[i] = (unsigned char)(i%251u);
+        if (!verified(limit,local,fixtures[0])) return 0;
+    }
+    if (!confirm_step(t,limit,ticket,CF_REQUEST_RESERVED,CF_RECEIVING) ||
+        !hold_signal(t,limit,1,1)) return 0;
+    const uint64_t before = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (!owner && !hash_buffer(limit,slot,get.total,reply)) return 0;
+    if (!hold_signal(t,limit,2,get.total) || !hold_control(t,limit,2,reply,sizeof reply) ||
+        memcmp(expected,reply,64)) return 0;
+    struct pollfd pending = {t->f.dr,POLLIN,0};
+    if (owner && poll(&pending,1,0) != 0) return 0;
+    const uint64_t held = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (held != before) return 0;
+    const unsigned phase = withheld_step(1,get.op,0,1);
+    if (phase != 2 || !hold_signal(t,limit,1,2) ||
+        !object_exchange(t->f,t->meter,slot,get,spec,!owner,report)) return 0;
+    const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (after < before || after-before != 2103296) return 0;
+    const unsigned done = withheld_step(phase,get.op,get.total,1);
+    if (done != 3 || withheld_step(done,get.op,get.total,1) ||
+        !confirm_step(t,limit,ticket,CF_VERIFIED,CF_PREPARED) ||
+        !confirm_step(t,limit,ticket,CF_COMMITTED,CF_SETTLING) ||
+        !wipe_slot(slot) || !hold_signal(t,limit,2,3) ||
+        !confirm_step(t,limit,ticket,CF_SETTLED,CF_IDLE)) return 0;
+    /* Both peers must reach idle before either can close its streams. */
+    if (!hold_signal(t,limit,1,4) || !hold_signal(t,limit,2,5)) return 0;
+    return !report || printf("withhold 514 0 2097152 1\n") > 0;
+}
+
+static int withheld_trial(struct streams f, struct meter *meter, unsigned role,
+                          unsigned generation, int report, int command, int reply)
+{
+    struct swap_trial t = {f,meter,generation,role,0,0,{malloc(2097152),NULL},command,reply};
+    if (!t.slots[0]) return 0;
+    const uint64_t ctrl = meter->bytes[0], data = meter->bytes[1];
+    const uint64_t replies = meter->received[0], incoming = meter->received[1];
+    const int ok = hold_exchange(&t,report ? 1u : 3u,report);
+    const int cleared = wipe_slot(t.slots[0]);
+    free(t.slots[0]);
+    return ok && cleared && meter->bytes[0] >= ctrl && meter->bytes[1] >= data &&
+           meter->received[0] >= replies && meter->received[1] >= incoming &&
+           held_balance(meter->bytes[1]-data,meter->received[1]-incoming,
+                        meter->bytes[0]-ctrl,meter->received[0]-replies);
 }
 #endif

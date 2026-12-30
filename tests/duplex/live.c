@@ -73,5 +73,13 @@ int main(void)
         for (unsigned j=0; j<3; ++j) path = observe_path(path,paths[i][j]);
         if (printf("%u\n",path) < 0) return 1;
     }
+    const unsigned withheld[][4] = {
+        {1,514,0,1},{2,514,0,1},{2,514,1048576,1},{2,513,2097152,1},
+        {2,514,2097152,0},{2,514,2097152,1},{3,514,2097152,1},{0,514,2097152,1}
+    };
+    for (unsigned i=0; i<8; ++i) {
+        const unsigned *v = withheld[i];
+        if (printf("%u\n",withheld_step(v[0],v[1],v[2],v[3])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

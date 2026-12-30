@@ -379,3 +379,55 @@ theorem consistent (xs : List Nat) (start : Nat) (ok : xs.foldl observe start �
         exact ⟨eq.trans hz.1,hx⟩
     · exact tail y h
 end CalibrationPath
+
+namespace Withhold
+def object (op : Nat) := if op = 514 then 513 else op
+
+def step (phase op bytes matched : Nat) : Nat :=
+  if op ≠ 514 ∨ matched ≠ 1 then 0
+  else if phase = 1 ∧ bytes = 0 then 2
+  else if phase = 2 ∧ bytes = 2097152 then 3 else 0
+
+theorem identity : object 513 = object 514 ∧ object 514 = 513 := by decide
+
+theorem metadata (p o m : Nat) : step p o 0 m ≠ 3 := by
+  unfold step
+  split <;> simp <;> split <;> decide
+
+theorem commit (p o b m : Nat) : step p o b m = 3 ↔
+    p = 2 ∧ o = 514 ∧ b = 2097152 ∧ m = 1 := by
+  unfold step
+  split <;> try split
+  all_goals try split
+  all_goals omega
+
+theorem release (o b m : Nat) : step 1 o b m = 2 ↔
+    o = 514 ∧ b = 0 ∧ m = 1 := by
+  unfold step
+  split <;> try split
+  all_goals simp_all <;> omega
+
+theorem terminal (p o b m : Nat) (h : p = 0 ∨ p = 3) :
+    step p o b m = 0 := by
+  rcases h with rfl | rfl <;> simp [step]
+
+theorem once (o b m x y z : Nat) (h : step 2 o b m = 3) :
+    step (step 2 o b m) x y z = 0 := by
+  rw [h]
+  exact terminal _ _ _ _ (Or.inr rfl)
+end Withhold
+
+namespace Withhold
+def balanced (tx rx ctrl reply : Nat) : Prop :=
+  tx = 2103296 ∧ rx = 2103296 ∧ ctrl = 128 ∧ reply = 128
+
+theorem accounting : balanced (2097152 + 128*48) (2097152 + 128*48)
+    (64 + 16 + 16 + 16 + 16) (16 + 16 + 64 + 16 + 16) := by
+  unfold balanced
+  decide
+
+theorem missingBarrier (tx rx ctrl reply : Nat) (h : ctrl = 112 ∨ reply = 112) :
+    ¬ balanced tx rx ctrl reply := by
+  unfold balanced
+  omega
+end Withhold
