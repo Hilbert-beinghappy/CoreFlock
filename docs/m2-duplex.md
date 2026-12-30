@@ -341,3 +341,9 @@ Both modes passed separate direct A–B trials on Linux AMD64 with mutual TLS. P
 Two more trials cut the A to B data stream. B observes EOF after recording a promise without replying, or after accepting publication before settlement. The peers retain their last known phases. The only expected pairs are prepared/promised and published/published. The control channel exchanges the retained records for the test observer. Both workers close the view and stop without settlement. Both slots must still match their original or candidate contents before teardown. No quarantined slot becomes available for reuse during the trial.
 
 Both direct Linux AMD64 trials passed with mutual TLS. The observer used a separate barrier before closing the data writer and exchanged records over the surviving control stream. Each direction carried 2,106,544 data bytes, including the probe and framing. The promise trial used 3,376 control bytes per direction and recorded phases (1,2) with zero publications. The publication trial used 3,392 and recorded (3,3) with one publication. Neither trial released a slot before teardown. This covers a data stream EOF with live control. Simultaneous loss of both channels is outside this fixture.
+
+### Full M2 supervisor sequence
+
+Keep the calibration sequence capped at 96 pairs. In a fresh resident session reserve ticket 1 for binding, then allocate four consecutive completions per operation. Operations 1–384 cover initial placement, 385–768 cover the first exchange pass and 769–1152 cover the second. Verify each phase reply and reject a replay at the pass boundary. The sequence test does no payload IO and grants no execution window.
+
+In Linux AMD64 batch `duplex-ci-50`, both resident loops reached idle on ticket 4,609 in all four compiler configurations. A separate session replayed the reservation from operation 385 at operation 769. Both residents stopped with no phase reply.

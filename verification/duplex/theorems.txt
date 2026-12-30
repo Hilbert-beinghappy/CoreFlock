@@ -236,3 +236,8 @@ DecisionEOF.noRelease
 DecisionEOF.promised
 DecisionEOF.published
 DecisionEOF.closed
+FullSequence.bounded
+FullSequence.injective
+FullSequence.consecutive
+FullSequence.cycle
+FullSequence.replay

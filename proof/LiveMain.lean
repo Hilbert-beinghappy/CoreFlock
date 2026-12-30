@@ -71,3 +71,6 @@ def main : IO Unit := do
       IO.println phase
   for (a,b,e) in [(1,2,1),(3,3,1),(1,2,0),(3,3,0),(2,3,1),(3,4,1)] do
     IO.println (DecisionEOF.retained a b e)
+  for i in [0,1,384,385,768,769,1152,1153] do
+    for e in [2,3,4,5] do
+      IO.println (FullSequence.ticket i e)

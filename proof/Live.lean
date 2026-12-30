@@ -646,3 +646,45 @@ theorem published (g : Nat) (h : 0 < g) :
 
 theorem closed (a b : Nat) : retained a b 0 = 0 := by simp [retained]
 end DecisionEOF
+
+namespace FullSequence
+def ticket (i e : Nat) :=
+  if 1 ≤ i ∧ i ≤ 1152 ∧ 2 ≤ e ∧ e ≤ 5 then 4*(i-1)+e else 0
+
+theorem bounded (i e : Nat) (h : ticket i e ≠ 0) :
+    2 ≤ ticket i e ∧ ticket i e ≤ 4609 ∧ 1 ≤ i ∧ i ≤ 1152 ∧ 2 ≤ e ∧ e ≤ 5 := by
+  unfold ticket at *
+  split at h
+  · rename_i a
+    rw [ite_eq_left a]
+    omega
+  · contradiction
+
+theorem injective (i e j f : Nat) (h : ticket i e ≠ 0) (k : ticket i e = ticket j f) :
+    i = j ∧ e = f := by
+  have a := bounded _ _ h
+  have b := bounded j f (by omega)
+  unfold ticket at k
+  split at k <;> split at k <;> omega
+
+theorem consecutive (i : Nat) (h : 1 ≤ i) (k : i < 1152) :
+    ticket i 5 + 1 = ticket (i+1) 2 := by
+  unfold ticket
+  split <;> split <;> omega
+
+theorem cycle (i : Nat) (a : 1 ≤ i) (b : i ≤ 1152) :
+    [2,3,4,5].map (fun e => Resident.consume e (ticket i e) (ticket i e) e 1 true) =
+    [3,4,5,2] := by
+  have pos (e : Nat) (x : 2 ≤ e) (y : e ≤ 5) : ticket i e ≠ 0 := by
+    unfold ticket
+    split <;> omega
+  simp [Resident.consume,Service.step,pos 2 (by decide) (by decide),
+    pos 3 (by decide) (by decide),pos 4 (by decide) (by decide),pos 5 (by decide) (by decide)]
+
+theorem replay (i j : Nat) (h : i ≠ j) :
+    Resident.consume 2 (ticket i 2) (ticket j 2) 2 1 true = 0 := by
+  apply Classical.byContradiction
+  intro bad
+  have a := Resident.authorized _ _ _ _ _ _ bad
+  exact h (injective _ _ _ _ a.2.1 a.2.2.1.symm).1
+end FullSequence

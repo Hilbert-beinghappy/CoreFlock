@@ -212,7 +212,18 @@ void check_duplex(void)
     __CPROVER_assert((quarantine == 1) == (g == 1 && n == 2 && s == 1), "duplex.promise_cut");
     __CPROVER_assert((quarantine == 2) == (g == 3 && n == 3 && s == 1), "duplex.publish_cut");
     __CPROVER_assert(!quarantine || (g < 4 && n < 4), "duplex.no_release");
+    const unsigned ref_full = full_ticket(n,s);
+    const struct cf_completion observed_full = {
+        cf_encode32(full_ticket(g,lane)),cf_encode32(lane),cf_encode32(1)};
+    const unsigned advanced = cf_consume(s,ref_full,observed_full,bytes);
+    __CPROVER_assert(!ref_full || (ref_full >= 2 && ref_full <= 4609), "duplex.sequence_bound");
+    __CPROVER_assert(!advanced || (bytes == 1 && n == g && s == lane &&
+        advanced == (s == 5 ? 2 : s+1)), "duplex.sequence_guard");
+    __CPROVER_assert(!n || n >= 1152 || full_ticket(n,5)+1 == full_ticket(n+1,2),
+                     "duplex.sequence_next");
 #ifdef WITNESSES
+    __CPROVER_cover(ref_full == 4609 && advanced == CF_IDLE);
+    __CPROVER_cover(n == 769 && s == 2 && g == 385 && lane == 2 && bytes == 1 && !advanced);
     __CPROVER_cover(quarantine == 1);
     __CPROVER_cover(quarantine == 2);
     __CPROVER_cover(promise == CF_PROMISED);
