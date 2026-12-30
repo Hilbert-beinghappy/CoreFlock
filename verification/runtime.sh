@@ -10,6 +10,7 @@ case "${1:-slot}" in
     session|record) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
+    chunk) unit=chunk; suite=chunk; overflow=4294967296; fixture=tests/chunk/detectors.c ;;
     hello) unit=hello; suite=hello; overflow=4294967296; fixture=tests/hello/detectors.c ;;
     pair) unit=pair; suite=pair; overflow=4294967296; fixture=tests/pair/detectors.c ;;
     trial) unit=trial; suite=trial; overflow=4294967296; fixture=tests/trial/detectors.c ;;
@@ -36,7 +37,7 @@ if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 header="include/cf_$unit.h"
-if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == octets ]]; then
+if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == chunk || $unit == octets ]]; then
     sources=("worker/cf_$unit.c" "tests/$unit/replay.c")
     header="worker/cf_$unit.h"
     common+=(-Iworker)
@@ -110,6 +111,7 @@ done
 case_no=0
 prefix="0 0 1 0"
 if [[ $suite == mapping ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
+if [[ $suite == chunk ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-23); fi
 if [[ $suite == hello ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-21); fi
 if [[ $suite == pair ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-29); fi
 if [[ $suite == trial ]]; then prefix="1 0"; fi
