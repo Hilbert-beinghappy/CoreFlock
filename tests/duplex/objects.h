@@ -361,10 +361,10 @@ static int hold_control(struct swap_trial *t, struct deadline limit, unsigned se
            io(limit,t->meter,0,tx ? t->f.cw : t->f.cr,bytes,size,tx);
 }
 
-static int hold_signal(struct swap_trial *t, struct deadline limit, unsigned sender,
-                       unsigned event)
+static int hold_signal(struct swap_trial *t, struct deadline limit, unsigned op,
+                       unsigned sender, unsigned event)
 {
-    const struct ping want = packet(t->generation,514,sender,event);
+    const struct ping want = packet(t->generation,op,sender,event);
     struct ping wire = want;
     return hold_control(t,limit,sender,&wire,sizeof wire) && !memcmp(&wire,&want,sizeof want);
 }
@@ -404,17 +404,17 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
         if (!verified(limit,local,fixtures[0])) return 0;
     }
     if (!confirm_step(t,limit,ticket,CF_REQUEST_RESERVED,CF_RECEIVING) ||
-        !hold_signal(t,limit,1,1)) return 0;
+        !hold_signal(t,limit,get.op,1,1)) return 0;
     const uint64_t before = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (!owner && !hash_buffer(limit,slot,get.total,reply)) return 0;
-    if (!hold_signal(t,limit,2,get.total) || !hold_control(t,limit,2,reply,sizeof reply) ||
+    if (!hold_signal(t,limit,get.op,2,get.total) || !hold_control(t,limit,2,reply,sizeof reply) ||
         memcmp(expected,reply,64)) return 0;
     struct pollfd pending = {t->f.dr,POLLIN,0};
     if (owner && poll(&pending,1,0) != 0) return 0;
     const uint64_t held = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (held != before) return 0;
     const unsigned phase = withheld_step(1,get.op,0,1);
-    if (phase != 2 || !hold_signal(t,limit,1,2) ||
+    if (phase != 2 || !hold_signal(t,limit,get.op,1,2) ||
         !object_exchange(t->f,t->meter,slot,get,spec,!owner,report)) return 0;
     const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (after < before || after-before != 2103296) return 0;
@@ -429,12 +429,12 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
     const int hashed = hash_buffer(limit,slot,get.total,observed);
     const unsigned action = slot_action(hashed != 0,hashed && !memcmp(observed,expected,64));
     if (corrupt) {
-        if (action != (owner ? 2u : 1u) || !hold_signal(t,limit,2,6) ||
+        if (action != (owner ? 2u : 1u) || !hold_signal(t,limit,get.op,2,6) ||
             withheld_step(phase,get.op,get.total,0)) return 0;
         if (owner && (!reject_slot(t,limit,ticket) || !wipe_slot(slot))) return 0;
-        if (!hold_signal(t,limit,1,7)) return 0;
+        if (!hold_signal(t,limit,get.op,1,7)) return 0;
         if (!owner && (!reject_slot(t,limit,ticket) || !wipe_slot(slot))) return 0;
-        if (!hold_signal(t,limit,2,8)) return 0;
+        if (!hold_signal(t,limit,get.op,2,8)) return 0;
         if (report == 11) return printf("wrong-page 514 511 2097152 0 0\n") > 0;
         return printf("corrupt 514 1 0 0\n") > 0;
     }
@@ -443,10 +443,10 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
     if (done != 3 || withheld_step(done,get.op,get.total,1) ||
         !confirm_step(t,limit,ticket,CF_VERIFIED,CF_PREPARED) ||
         !confirm_step(t,limit,ticket,CF_COMMITTED,CF_SETTLING) ||
-        !wipe_slot(slot) || !hold_signal(t,limit,2,3) ||
+        !wipe_slot(slot) || !hold_signal(t,limit,get.op,2,3) ||
         !confirm_step(t,limit,ticket,CF_SETTLED,CF_IDLE)) return 0;
     /* Both peers must reach idle before either can close its streams. */
-    if (!hold_signal(t,limit,1,4) || !hold_signal(t,limit,2,5)) return 0;
+    if (!hold_signal(t,limit,get.op,1,4) || !hold_signal(t,limit,get.op,2,5)) return 0;
     return !report || printf("withhold 514 0 2097152 1\n") > 0;
 }
 
@@ -464,5 +464,53 @@ static int withheld_trial(struct streams f, struct meter *meter, unsigned role,
            meter->received[0] >= replies && meter->received[1] >= incoming &&
            held_balance(meter->bytes[1]-data,meter->received[1]-incoming,
                         meter->bytes[0]-ctrl,meter->received[0]-replies);
+}
+
+static int old_exchange(struct swap_trial *t)
+{
+    const int owner = t->role == 1;
+    struct deadline limit = {0,45000};
+    const struct trial_key put = {t->generation,515,2097152};
+    const struct trial_key get = {t->generation,516,2097152};
+    unsigned char *slot = t->slots[0];
+    char expected[64];
+    const struct fixture spec = {put.total,expected,UINT32_MAX};
+    if (!sample_ms(&limit.start)) return 0;
+    if (owner) {
+        if (getrandom(slot,put.total,0) != put.total) return 0;
+        for (uint32_t i=0; i<put.total; ++i) slot[i] ^= 255u;
+        if (!hash_buffer(limit,slot,put.total,expected)) return 0;
+    }
+    if (!hold_control(t,limit,1,expected,sizeof expected) ||
+        !object_exchange(t->f,t->meter,slot,put,spec,owner,1) ||
+        (owner && !wipe_slot(slot)) ||
+        !confirm_step(t,limit,1,CF_REQUEST_RESERVED,CF_RECEIVING) ||
+        !hold_signal(t,limit,get.op,1,2)) return 0;
+    struct span_header header = make_span(get,0);
+    if (propose_span(get,0,header) != 16384) return 0;
+    struct span_header bad = header;
+    bad.word[7] = cf_encode32(1);
+    if (!owner) header = bad;
+    if (!io(limit,t->meter,1,owner ? t->f.dr : t->f.dw,&header,sizeof header,!owner) ||
+        memcmp(&bad,&header,sizeof bad) || propose_span(get,0,header)) return 0;
+    if (owner && !reject_slot(t,limit,1)) return 0;
+    if (!hold_signal(t,limit,get.op,1,3)) return 0;
+    if (!owner && (!reject_slot(t,limit,1) || !wipe_slot(slot))) return 0;
+    return hold_signal(t,limit,get.op,2,4);
+}
+
+static int old_trial(struct streams f, struct meter *m, unsigned role,
+                     unsigned generation, int command, int reply)
+{
+    if (role != 1 && role != 2) return 0;
+    struct swap_trial t = {f,m,generation,role,0,0,{malloc(2097152),NULL},command,reply};
+    if (!t.slots[0]) return 0;
+    const int ok = old_exchange(&t);
+    const int cleared = wipe_slot(t.slots[0]);
+    free(t.slots[0]);
+    const unsigned ctrl[] = {3344,3280}, data[] = {2106544,3296};
+    return ok && cleared && m->bytes[0] == ctrl[role-1] && m->bytes[1] == data[role-1] &&
+           m->received[0] == ctrl[2-role] && m->received[1] == data[2-role] &&
+           printf("old-version 516 2 1 48 0 0\n") > 0;
 }
 #endif

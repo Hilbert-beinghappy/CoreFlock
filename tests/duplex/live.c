@@ -87,5 +87,7 @@ int main(void)
     const unsigned pages[] = {0,1,511,512,UINT32_MAX};
     for (unsigned i=0; i<5; ++i)
         if (printf("%u\n",page_offset(pages[i])) < 0) return 1;
+    for (unsigned op=513; op<=517; ++op)
+        if (printf("%u\n",object_version(op)) < 0) return 1;
     return fflush(stdout) != 0;
 }

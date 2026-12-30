@@ -298,3 +298,9 @@ Run 57 on Linux AMD64 used `duplex-ci-33`. A changed the low bit of the last byt
 Mode `wrong-page` replaces page 511 of the staged return with page 0 of the same block. Both pages are 4,096 bytes. The injector first verifies they differ. The logical length, object reference and transport acknowledgement stay unchanged. On mismatch the entire 2 MiB staging slot is quarantined until wiped. The fault diagnostic reports the affected operation, target page, quarantined bytes, published bytes and commit count.
 
 Run 58 used Linux AMD64 batch `duplex-ci-35`. Both endpoints reported `wrong-page 514 511 2097152 0 0`. B still had the verified source. A detected the substituted page before publication, and both residents stopped. The paired observation was direct and both temporary workers and forwards were removed. Recovery from a second copy remains untested here.
+
+### Old version header
+
+Mode `old-version` stores a complemented 2 MiB object at version 2 using operation 515. A clears its staging slot and requests that version under operation 516. A current first span must pass the header check. B then sends a 48-byte header with only its version changed to 1. Both sides require rejection before payload and stop the resident without committing. This checks an old version label, not stale content mislabeled as current.
+
+Run 59 used Linux AMD64 batch `duplex-ci-38`. A and B both reported operation 516, expected version 2, received version 1, 48 header bytes, zero returned payload and zero commits. B wrote 3,296 data bytes including 3,248 warmup bytes. Both workers and the temporary forwarding configuration were removed.

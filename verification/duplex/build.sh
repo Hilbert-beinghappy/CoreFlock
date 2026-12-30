@@ -41,6 +41,10 @@ for cc in gcc-13 clang-18; do
           END {if (NR != 17 || !data || !control) exit 1}
         ' "$dest.samples"
         sha256sum "$dest.samples"
+        "$dest" --old-version-test > "$dest.old"
+        test "$(grep -Fxc 'old-version 516 2 1 48 0 0' "$dest.old")" = 2
+        test "$(grep -Fxc 'bytes=3344,2106544' "$dest.old")" = 1
+        test "$(grep -Fxc 'bytes=3280,3296' "$dest.old")" = 1
         "$dest" --wrong-page-test > "$dest.page"
         test "$(grep -Fxc 'wrong-page 514 511 2097152 0 0' "$dest.page")" = 2
         test "$(grep -Fxc 'bytes=3376,2106544' "$dest.page")" = 2
