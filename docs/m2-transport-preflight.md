@@ -24,3 +24,14 @@ The interval uses the initiating shell wall clock from the start of the write to
 These probes exercise routing and certificate checks with existing tools. They do not execute the C admission function. D06 still requires live job and generation binding, wrong-peer and stale-session controls, directional failure and recovery, accounting, and cancellation under saturation. The tests do not establish survival of an active job across operator logout.
 
 Each run ended with removal of the private forward and both containers. Final checks found no temporary listeners or socket directories, no probe image on A, and no remaining engine on B.
+
+## Rejection after key rotation
+
+Run 04 retained only a copy of B's public data leaf for the next negative test. Both workers exited and removed their containers. Run 05 used a new engine on B and new identities on both sides. The same mutual TLS settings were used with one change per connection.
+
+| Lane | Deliberate change | Peer evidence | Completed server handshakes | Response bytes |
+| --- | --- | --- | ---: | ---: |
+| Control | A presented the current data identity | B saw the data name and failed client verification with code 18. A received alert 48. | 0 | 0 |
+| Data | A trusted only the previous data leaf | A saw the new server name and failed verification with code 18. B received alert 48. | 0 | 0 |
+
+Both clients exited with status 1 before the eight-second timeout. The forwarding configuration was cleared and both supervisors returned success after cleanup. These controls test certificate selection. A peer with a valid current certificate and stale application metadata must still be rejected by the worker protocol.
