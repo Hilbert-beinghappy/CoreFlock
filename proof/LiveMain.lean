@@ -85,3 +85,6 @@ def main : IO Unit := do
   for i in [0,7,31,32,63,64,95,383,384] do
     IO.println (MatchedRoute.fill i)
     IO.println (MatchedRoute.swap i)
+  for (n,c,o,v) in [(8,1,2,1),(8,8,37,1),(8,9,385,1),(8,16,392,1),(96,96,93,1),
+                    (96,97,385,1),(96,192,480,1),(96,192,480,0),(96,192,479,1),(96,0,2,1)] do
+    IO.println (LockedCalibration.step n c o v)

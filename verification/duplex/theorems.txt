@@ -292,3 +292,13 @@ MatchedRoute.same
 MatchedRoute.unique
 MatchedRoute.groups
 MatchedRoute.reject
+LockedCalibration.advance
+LockedCalibration.terminal
+LockedCalibration.stop
+LockedCalibration.ticket
+LockedCalibration.scratch
+LockedCalibration.traffic
+LockedCalibration.capped
+LockedCalibration.unchanged
+LockedCalibration.control
+LockedCalibration.deadline
