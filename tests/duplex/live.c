@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "live.h"
+#include "object.h"
 #include <stdio.h>
 int main(void)
 {
@@ -18,5 +19,15 @@ int main(void)
     const unsigned seq[] = {1,2,3,199,200};
     for (unsigned i=0; i<5; ++i)
         if (printf("%u\n",reply_bytes(seq[i])) < 0) return 1;
+    const unsigned totals[] = {8192,65536,262144,2097152};
+    for (unsigned i=0; i<4; ++i) {
+        const struct trial_key key = {6,1,totals[i]};
+        const unsigned positions[] = {0,key.total-1,key.total};
+        for (unsigned j=0; j<3; ++j) {
+            const unsigned pos = positions[j], count = span_width(key.total,pos);
+            const unsigned end = propose_span(key,pos,make_span(key,pos));
+            if (printf("%u\n",finish_span(key,pos,end,count,pos+count==key.total)) < 0) return 1;
+        }
+    }
     return fflush(stdout) != 0;
 }

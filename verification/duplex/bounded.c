@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ping.h"
 #include "live.h"
+#include "object.h"
 void check_duplex(void)
 {
     struct ping c,d;
@@ -51,7 +52,27 @@ void check_duplex(void)
     __CPROVER_assert(reply_bytes(n) <= 32, "duplex.width");
     if (n > 0 && n <= 200)
         __CPROVER_assert((reply_bytes(n-1) == 32) == (n > 2), "duplex.adjacent");
+    struct trial_key k;
+    struct span_header hdr;
+    uint32_t pos,observed,digest;
+    __CPROVER_havoc_object(&k);
+    __CPROVER_havoc_object(&hdr);
+    __CPROVER_havoc_object(&pos);
+    __CPROVER_havoc_object(&observed);
+    __CPROVER_havoc_object(&digest);
+    const uint32_t end = propose_span(k,pos,hdr);
+    const uint32_t result = finish_span(k,pos,end,observed,digest);
+    __CPROVER_assert(!result || (end && end > pos && end <= k.total &&
+        end-pos == observed && observed == cf_decode32(hdr.word[11]) &&
+        observed <= 16384 && k.total <= 2097152), "duplex.span");
+    __CPROVER_assert(!result || (k.binding == cf_decode32(hdr.word[0]) &&
+        k.op == cf_decode32(hdr.word[4]) && pos == cf_decode32(hdr.word[10])), "duplex.key");
+    __CPROVER_assert(result != 2 || (end == k.total && digest == 1), "duplex.verified");
+    const uint32_t proposed = propose_span(k,pos,make_span(k,pos));
+    __CPROVER_assert(!proposed || proposed-pos == span_width(k.total,pos), "duplex.progress");
 #ifdef WITNESSES
+    __CPROVER_cover(result == 1 && observed == 16384);
+    __CPROVER_cover(result == 2 && k.total == 2097152);
     __CPROVER_cover(permit == 1 && bytes == 16384);
     __CPROVER_cover(permit == 1 && bytes == 1024 && !lane);
     __CPROVER_cover(left == 1 && now == UINT64_MAX);

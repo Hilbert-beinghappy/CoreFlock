@@ -10,3 +10,6 @@ def main : IO Unit := do
     IO.println n
   for n in [1,2,3,199,200] do
     IO.println ((Adjacent.group n).length * 16)
+  for total in [8192,65536,262144,2097152] do
+    for pos in [0,total-1,total] do
+      IO.println (ObjectTrial.row total pos)

@@ -7,19 +7,19 @@ mkdir "$out"
 tool=/work/cbmc-6.11.0-a01/cbmc
 echo "a62af25d27425610608221d79c202f993efe1d5a85cece186119bec196382995  $tool" | sha256sum --strict -c -
 base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm sc --unwind 17
-      -I worker -I tests/duplex worker/cf_{pair,hello,octets,service,pace}.c verification/duplex/bounded.c
+      -I worker -I tests/duplex worker/cf_{pair,hello,octets,service,pace,chunk,receipt}.c verification/duplex/bounded.c
       --function check_duplex)
 "${base[@]}" --all-properties --trace --unwinding-assertions --bounds-check --pointer-check \
     --pointer-primitive-check --pointer-overflow-check --signed-overflow-check \
     --unsigned-overflow-check --conversion-check --memory-leak-check --memory-cleanup-check > "$out/check" 2>&1 ||
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
-grep -E '^\*\* 0 of 135 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent; do
+grep -E '^\*\* 0 of 146 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 12 of 12 covered ' "$out/cover"
+grep -E '^\*\* 14 of 14 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log

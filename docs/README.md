@@ -299,3 +299,5 @@ The [C stream diagnostic](../tests/duplex/peer.c) checks paired handshakes and e
 In [runs 17 and 18](m2-duplex.md#resident-binding-test) the diagnostic supervisor started the resident C event loop. Both peers reported idle on a fresh binding. With stale records the listener withheld both acknowledgments and the initiator timed out. No RAM was granted.
 
 The [response deadline test](m2-duplex.md#response-deadline) repeated the stale binding with an internal three-second limit. Both C processes rejected the exchange before the outer timeout. A fresh pair then completed another 200 requests.
+
+The [single-object diagnostic](m2-duplex.md#single-object-exercise) exercised 8 KiB, 64 KiB, 256 KiB and 2 MiB in both directions. The [128 paired measurements](m2-object-23.csv) cover delivery and verification of synthetic objects in private staging memory. Distributed storage and sustained-load acceptance remain pending.

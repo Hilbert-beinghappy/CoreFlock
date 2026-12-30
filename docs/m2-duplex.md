@@ -92,3 +92,38 @@ In [run 22](m2-duplex-22.csv), both endpoints reached idle and returned zero aft
 | B | 5561385 | 7286853 | 46807884 |
 
 Median latency returned to about 5.5 ms with the same permit limits. This is one run per configuration with different live connections. It does not establish a general performance ranking or sustained throughput.
+
+## Single-object exercise
+
+Reserve one private staging area per peer. Freeze the authenticated generation, diagnostic job and attempt, policy, operation, object, block, version, slot and total. The source and receiver independently check the fixture against pinned SHA-256 values. Each byte at offset i has value i modulo 251. Each receiver must also verify the full 48-byte header against its own expected metadata before reading a span. Each span contains at most 16,384 bytes. Advance only after an exact read under the same authority. A final receipt permits a verification reply only. This fixture never publishes data.
+
+Exercise 8 KiB, 64 KiB, 256 KiB and 2 MiB, 16 operations per size and direction. Measure the delivery through the verification reply separately from setup. Each record and payload write consumes an outbound permit. V01 and V10 bound the cursor, V02 through V05 bind the operation, V08 stops new work on failure. V06 and V09 leave failed staging private until process teardown. Identity, OS buffers, SHA-256 and transport delivery are external assumptions.
+
+For the live matrix, append `objects` to the two peer arguments. The local tests use one repetition per size and direction with socket pairs. Both paths invoke the system `/usr/bin/sha256sum` on a pipe. Reproduce an independent input by generating exactly N bytes with `LC_ALL=C awk -v n="$N" 'BEGIN{for(i=0;i<n;i++)printf "%c",i%251}'` and piping the output to `sha256sum`. The intentionally repetitive fixture checks framing and byte accuracy. It cannot establish incompressible capacity or residency.
+
+The duplex-ci-06 and duplex-arm-06 batches audited 128 Lean declarations, 146 CBMC properties, 14 witnesses and 442 trace rows. All four detector controls passed after 15 TSan startup conflicts. Run 23 used release digest `545e834a601a418be5a40cc2031dfd7da667af7f096841abfa5cbf49b77d1f80` with fresh TLS identities and binding 60023. B sampled a direct path. Both peers reached idle and returned zero. The [paired rows](m2-object-23.csv) matched all 128 operation identifiers, directions and lengths. Each sender counted the following application bytes.
+
+| Component | Bytes per direction |
+| --- | ---: |
+| Unique scheduled payload | 38,928,384 |
+| 2,384 span headers | 114,432 |
+| Data handshake and short exchanges | 3,248 |
+| Total data stream | 39,046,064 |
+| Control handshake and short exchanges | 3,248 |
+| 64 verification replies | 1,024 |
+| Total control stream | 4,272 |
+
+Each row below covers 16 transfers. Measure from the source after fixture creation and source verification until the peer verification reply arrives. Nearest-rank p95 is the maximum for 16 observations. All times are whole monotonic milliseconds.
+
+| Payload bytes | Sender | p50 ms | Maximum ms |
+| ---: | --- | ---: | ---: |
+| 8192 | A | 53 | 56 |
+| 8192 | B | 56 | 61 |
+| 65536 | A | 30 | 57 |
+| 65536 | B | 40 | 70 |
+| 262144 | A | 114 | 122 |
+| 262144 | B | 100 | 161 |
+| 2097152 | A | 653 | 1347 |
+| 2097152 | B | 802 | 928 |
+
+Source write times include permit waits and pipe backpressure. Source verification is included in setup. The source performs no extra digest pass after writing. Receiver read times include waiting for the source. Receiver verification covers a byte comparison and digest check. Queue wait, transport overhead, retries below TLS, saturated cancellation, publication and recovery remain separate measurements. The 45-second alarm included launcher delay on B. Its wrapper elapsed time was approximately 44 seconds.
