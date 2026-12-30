@@ -114,3 +114,34 @@ theorem manifest (n : Nat) (h : n = 384 ∨ n = 1536) :
     2*n*64 = (if n = 384 then 49152 else 196608) := by
   rcases h with rfl | rfl <;> decide
 end Entropy
+
+namespace StableReadback
+def step (count phase matched : Nat) : Nat :=
+  if (count = 8 ∨ count = 384) ∧ 0 < phase ∧ phase ≤ 2*count ∧ matched = 1
+  then phase+1 else 0
+
+theorem diagnostic (p m : Nat) : step 8 p m = Entropy.advance p m := by
+  simp [step,Entropy.advance]
+
+theorem complete (p m : Nat) : step 384 p m = 769 ↔ p = 768 ∧ m = 1 := by
+  unfold step
+  split <;> omega
+
+theorem failed (n p m k : Nat) (bad : m ≠ 1) :
+    step n (step n p m) k = 0 := by simp [step,bad]
+
+theorem extent (i j : Nat) (a : i < 384) (b : j < Entropy.block) :
+    i*Entropy.block+j < 805306368 ∧ i*64+63 < 24576 := by
+  unfold Entropy.block at *
+  omega
+
+theorem scratch (i j : Nat) (a : i < 384) (b : j < Entropy.block) :
+    i*Entropy.block+j < 384*Entropy.block ∧
+    384*Entropy.block + 8*Entropy.block = Preflight.pinned := by
+  have h := extent i j a b
+  exact ⟨h.1,by decide⟩
+
+theorem phase (n i pass : Nat) (hn : n = 8 ∨ n = 384) (hi : i < n) (hp : pass < 2) :
+    step n (pass*n+i+1) 1 = pass*n+i+2 := by
+  rcases hn with rfl | rfl <;> unfold step <;> split <;> omega
+end StableReadback

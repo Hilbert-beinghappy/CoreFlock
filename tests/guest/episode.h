@@ -26,7 +26,7 @@ static inline uint8_t invert(uint8_t b)
     return (uint8_t)(255u-b);
 }
 
-enum { BLOCK_BYTES = 2097152, LOCAL_BLOCKS = 8 };
+enum { BLOCK_BYTES = 2097152, LOCAL_BLOCKS = 8, STABLE_BLOCKS = 384 };
 
 static inline uint32_t fill_cursor(uint32_t done, uint32_t got)
 {
@@ -34,8 +34,9 @@ static inline uint32_t fill_cursor(uint32_t done, uint32_t got)
     return done+got;
 }
 
-static inline uint32_t read_step(uint32_t phase, uint32_t matched)
+static inline uint32_t read_step(uint32_t count, uint32_t phase, uint32_t matched)
 {
-    return phase && phase <= 16 && matched == 1 ? phase+1 : 0;
+    if (count != LOCAL_BLOCKS && count != STABLE_BLOCKS) return 0;
+    return phase && phase <= 2*count && matched == 1 ? phase+1 : 0;
 }
 #endif

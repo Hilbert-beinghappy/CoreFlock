@@ -86,3 +86,9 @@ Entropy.restore
 Entropy.finish
 Entropy.failed
 Entropy.manifest
+StableReadback.diagnostic
+StableReadback.complete
+StableReadback.failed
+StableReadback.extent
+StableReadback.scratch
+StableReadback.phase
