@@ -1,0 +1,115 @@
+#!/bin/bash
+# Summarize only a finished, unchanged m1-ci run in a trusted evidence directory.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,37}$ ]] || exit 64
+id=$1
+cd "$(dirname "$0")/../.."
+out=".local/verification/$id"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/coreflock-report.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+test -s "$out/revision" && test -s "$out/logs" || exit 1
+shasum -a 256 -c "$out/logs" >/dev/null
+shasum -a 256 -c "$out/revision" >/dev/null
+sort -u "$out/inputs" | cmp - "$out/revision"
+printf '%s\n' "$out"/*.log | sort > "$tmp/files"
+awk '{print $2}' "$out/logs" | sort | cmp - "$tmp/files"
+for unit in base lease bytes cell use fragment lifetime capacity; do
+    log="$out/$unit.log"
+    list="verification/$unit/theorems.txt"
+    if [[ $unit == base ]]; then list=verification/theorems.txt; fi
+    test "$(grep -Fxc "PASS lean $id-$unit-b" "$log")" = 1
+    test "$(grep -Fxc "PASS c $id-$unit-a" "$log")" = 1
+    awk -F"'" '/^\047.*\047 (depends on axioms:|does not depend on any axioms)/{print $2}' "$log" | sort > "$tmp/checked"
+    sort "$list" | cmp - "$tmp/checked"
+    cat "$tmp/checked" >> "$tmp/theorems"
+done
+sort -u "$tmp/theorems" > "$tmp/unique"
+test -s "$tmp/unique"
+test "$(grep -Fxc "PASS c $id-base-range" "$out/base.log")" = 1
+test "$(grep -Fxc "PASS c $id-link" "$out/link.log")" = 1
+
+# Reconcile the counts against named goals and successful proof audits.
+# Capture each unit separately because slots and ranges share one transcript.
+for model in slot range lease bytes cell use; do
+    batch="$id-$model-a"
+    goals="verification/$model/wp-goals.txt"
+    log="$out/$model.log"
+    case "$model" in
+        slot) batch="$id-base-a"; log="$out/base.log"; goals=verification/wp-goals.txt; bridge=Bridge ;;
+        range) batch="$id-base-range"; log="$out/base.log"; bridge=RangeBridge ;;
+        lease) bridge=LeaseBridge ;;
+        bytes) bridge=BytesBridge ;;
+        cell) bridge=CellBridge ;;
+        use) bridge=UseBridge ;;
+    esac
+    awk -v b="$batch" '
+       $1=="c" && $2==b && $3=="SHA256SUMS" {active=1; start++}
+       active {print}
+       $0=="PASS c " b {active=0; stop++}
+       END{if(start!=1 || stop!=1 || active)exit 1}
+    ' "$log" > "$tmp/c"
+    test "$(grep -Fxc "COMPLETE C $model" "$tmp/c")" = 1
+    sed -nE 's/.* Goal (typed_[^ ]+) : Valid.*/\1/p' "$tmp/c" | sort | cmp - "$goals"
+    awk '$1=="namespace"{ns=$2} $1=="theorem"{print ns "." $2}' "proof/$bridge.lean" | sort > "$tmp/map"
+    test -s "$tmp/map"
+    comm -23 "$tmp/map" "$tmp/unique" > "$tmp/missing"
+    test ! -s "$tmp/missing"
+    awk -v m="$model" -v map="$(wc -l < "$tmp/map")" -v wp="$(wc -l < "$goals")" '
+        /[Ii]nventory: [0-9]+ functions?,/ {
+            sub(/^.*[Ii]nventory: /,"")
+            f=$1; r=$3; stores=$7
+            for(i=1;i<=NF;i++)if($i~/^postconditions/)post=$(i-1)
+            inv++
+        }
+        /^\*\* 0 of [1-9][0-9]* failed / {cb+=$4}
+        /^\*\* [1-9][0-9]* of [1-9][0-9]* covered / && $2==$4 {wit+=$2}
+        /^CONTROL / {controls++}
+        /Proved goals:/ {if ($4!=wp || $6!=wp) exit 1; proved++}
+        END{
+            if(inv!=1 || proved!=1 || !f || !r || !post || !map || !cb || !wit || !controls)exit 1
+            printf "| %s | %d | %d | %d | %d | %d | %d | %d | %d | %d |\n",m,f,r,stores,post,map,wp,cb,wit,controls
+        }
+    ' "$tmp/c" >> "$tmp/rows"
+done
+test "$(wc -l < "$tmp/rows")" -eq 6
+for suite in fragment lifetime capacity; do
+    test "$(grep -Fxc "COMPLETE C $suite" "$out/$suite.log")" = 1
+done
+echo "# Linux AMD64 local core checks"
+printf '\nBatch `%s` checked %d distinct Lean theorems across the six modules and three fixed scenarios.\n' "$id" "$(wc -l < "$tmp/unique")"
+printf 'Input manifest SHA-256 was `%s`.\n\n' "$(shasum -a 256 "$out/revision" | cut -d ' ' -f 1)"
+echo '| Unit | Functions | Returns | Direct stores | Postconditions | Bridge theorems | WP valid | CBMC passed | Witnesses | Mutations caught |'
+echo '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'
+cat "$tmp/rows"
+awk -F '|' '{for(i=3;i<=11;i++)sum[i]+=$i} END{printf "| Total |";for(i=3;i<=11;i++)printf " %d |",sum[i]; print ""}' "$tmp/rows"
+echo
+echo 'The table counts the registered checks once per module. Store sites are assignments under exclusive access. Publication occurs at the successful API return. Bridge theorems include supporting lemmas. Bounded properties are counted per harness. Scenarios reuse existing kernels and add no product entry points.'
+echo
+echo 'Native ARM64 execution, concurrent clients, external authorization and physical backend acceptance remain open. See [the verification details](README.md) for scope and assumptions.'
+
+# Count runtime executions separately from the distinct formal obligations.
+awk '
+    /^([A-Z]+-)?TRACE-BEGIN$/ {if(active)exit 1; active=1; next}
+    /^([A-Z]+-)?TRACE-END$/ {if(!active)exit 1; active=0; traces++; next}
+    active {if ($0 !~ /^[0-9]+( [0-9]+)*$/)exit 1; rows++}
+    /^E02 AMD64 .* PASS / {builds++}
+    /^E05 .* PASS / {runs++}
+    /^TSan pre-main layout conflict \(thread / {regular++}
+    /^TSan pre-main layout conflict \(thread.control / {control++}
+    /^Negative WP .* INCONCLUSIVE / {unclear++}
+    /^FRAME CONTROL .* confirmed / {refuted++}
+    END {
+       if(active || traces!=9 || rows!=578 || builds!=36 || runs!=36 || refuted!=4)exit 1
+       print ""
+       print "## Trace and control results"
+       print ""
+       printf "The %d replays covered %d steps per build, including the byte trace repeated through the cell controller. ",traces,rows
+       printf "All %d compiler runs and %d sanitizer runs with separate controls completed. ",builds,runs
+       printf "TSan recorded %d startup conflicts on replays and %d on controls before successful execution.\n",regular,control
+       print ""
+       printf "The two deliberately false refusal contracts were exercised %d times, including range repetitions. ",refuted
+       printf "The negative solver result was inconclusive %d times. Each change was detected by the contract comparison and a concrete execution witness.\n",unclear
+    }
+' "$out"/*.log

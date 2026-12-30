@@ -1,0 +1,57 @@
+#!/bin/bash
+# Verify one reviewed revision. A failure leaves all evidence in fresh paths.
+set -euo pipefail
+export LC_ALL=C
+unset COREFLOCK_UNIT
+umask 077
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,37}$ ]] || exit 64
+id=$1
+cd "$(dirname "$0")/../.."
+root=.local/verification
+out="$root/$id"
+mkdir -p "$root"
+mkdir "$out"
+
+# Catch a new translation unit, including one omitted from a batch manifest.
+kernels=(src/cf_{slot,range,lease,bytes,cell,use}.c include/cf_{slot,range,lease,bytes,cell,use}.h)
+layout() {
+    printf '%s\n' "${kernels[@]}" | sort > "$out/list"
+    find src include -not -type d -not -name '._*' -not -name '.DS_Store' -print |
+        sort | diff -u "$out/list" -
+}
+layout
+shasum -a 256 "${kernels[@]}" verification/link/c.sh tools/verification/{m1-ci,batch,ci,unit-ci,scenario-ci} > "$out/inputs"
+units=(base lease bytes cell use fragment lifetime capacity)
+for unit in "${units[@]}"; do
+    batch="$id-$unit"
+    case "$unit" in
+        base) command=(ci "$batch") ;;
+        fragment|lifetime|capacity) command=(scenario-ci "$unit" "$batch") ;;
+        *) command=(unit-ci "$unit" "$batch") ;;
+    esac
+    bash "tools/verification/${command[0]}" "${command[@]:1}" 2>&1 | tee "$out/$unit.log"
+    test -s "$root/$batch/inputs"
+    cat "$root/$batch/inputs" >> "$out/inputs"
+    for log in lean c; do
+        if [[ $log == lean ]]; then suffix=b; else suffix=a; fi
+        grep -Fx "PASS $log $batch-$suffix" "$root/$batch/$log.log" > /dev/null
+    done
+done
+grep -Fx "PASS c $id-base-range" "$root/$id-base/range.log" >/dev/null
+shasum -a 256 -c "$out/inputs" > "$out/before-link"
+COREFLOCK_UNIT=link bash tools/verification/batch c "$id-link" verification/link/c.sh "${kernels[@]}" 2>&1 | tee "$out/link.log"
+for mode in debug release; do
+    for cc in gcc-13 clang-18; do
+        line="AMD64 $cc $mode linked 6 units, 10 entries, ABI checked, extra entry rejected (1)"
+        test "$(grep -Fxc "$line" "$out/link.log")" = 1
+    done
+    line="AArch64 $mode freestanding objects and ABI checked, AMD64 mix rejected (65). Native ARM64 E02 not run."
+    test "$(grep -Fxc "$line" "$out/link.log")" = 1
+done
+grep -Fx "PASS c $id-link" "$out/link.log" >/dev/null
+layout
+shasum -a 256 -c "$out/inputs" > "$out/after-link"
+sort -u "$out/inputs" > "$out/revision"
+shasum -a 256 "$out/revision"
+shasum -a 256 "$out"/*.log > "$out/logs"
+echo "PASS M1 local-core suite Linux AMD64 $id (native ARM64 and system acceptance pending)"
