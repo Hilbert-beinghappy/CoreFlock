@@ -82,3 +82,6 @@ def main : IO Unit := do
   for r in [1,2,3] do
     for i in [0,1,2,3] do
       IO.println (LockedCycle.slot r i)
+  for i in [0,7,31,32,63,64,95,383,384] do
+    IO.println (MatchedRoute.fill i)
+    IO.println (MatchedRoute.swap i)

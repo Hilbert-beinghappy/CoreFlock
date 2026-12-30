@@ -243,7 +243,16 @@ void check_duplex(void)
     __CPROVER_assert((physical < 392) == (g && g <= 2 && n < 3), "duplex.lock_range");
     __CPROVER_assert(physical >= 392 || physical != locked_slot(g,s) || n == s, "duplex.lock_unique");
     __CPROVER_assert(physical >= 392 || physical*2097152u+2097151u < 822083584u, "duplex.lock_fit");
+    const unsigned fill_op = matched_fill(n), swap_id = matched_swap(n);
+    __CPROVER_assert(n >= 384 || (fill_op && fill_op <= 384 && swap_id == 385+n),
+                     "duplex.matched_range");
+    __CPROVER_assert(n < 384 || (!fill_op && !swap_id), "duplex.matched_invalid");
+    __CPROVER_assert(n >= 384 || (pool_block(fill_op,1) == pool_block(swap_id,2) &&
+        pool_block(swap_id,1) == n), "duplex.matched_block");
+    __CPROVER_assert(!fill_op || matched_fill(g) != fill_op || n == g, "duplex.matched_unique");
 #ifdef WITNESSES
+    __CPROVER_cover(n == 95 && fill_op == 93 && swap_id == 480);
+    __CPROVER_cover(n == 383 && swap_id == 768);
     __CPROVER_cover(physical == 383);
     __CPROVER_cover(physical == 384);
     __CPROVER_cover(sparse == 6);

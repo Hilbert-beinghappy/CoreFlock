@@ -365,3 +365,9 @@ Both Linux AMD64 peers completed the five-operation trial over two mutually auth
 The locked variant runs the same sparse payload trial while both endpoints hold full 784 MiB anonymous mappings. A starts in stable slots 3 and 230, B in 16 and 383. Both begin with scratch slot 384. Pool offsets are zero-based. The wire slot names the logical destination before each publication. Swapping pointers moves the former stable buffer into the scratch role. Require a successful mapping sample before the peer barrier and another after the final checks. Verify the complete wipe and removal before accepting cleanup. This measures concurrent residency with sparse traffic.
 
 With Linux AMD64 build `duplex-ci-56`, both workers simultaneously held 822,083,584 locked bytes. Before and after the five operations each reported the same mapping size, RSS and locked count, with zero swap. Cgroup peaks reached 843,018,240 bytes on A and 831,954,944 on B under separate 1 GiB ceilings. Both verified zero contents before unmapping and zero locked bytes afterward. An earlier attempt lacked a utility for validating cgroup events and was excluded. The successful trial checked those counters with shell builtins. The separate guest regression `guest-ci-14` also passed using the shared mapping reader.
+
+### Matched calibration route
+
+For a 96-pair calibration, fill precisely the B slots needed by the first 96 exchanges. At index i issue fill number 1 + ((5i + 1) mod 384) and pair number 385 + i. Keep the two phases separate. Time three groups of 32 operations in each phase. Each B slot is filled once before its matching exchange. This route also supports an eight-pair diagnostic and the full first pass. Neither the diagnostic nor the calibration counts as a complete M2 trial.
+
+Linux AMD64 batch `duplex-ci-58` checked the fill and exchange block identities, versions and unique destinations for all 384 indices. The offline route check provides no timing estimate.

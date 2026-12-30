@@ -15,12 +15,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
 tail -5 "$out/check"
-grep -E '^\*\* 0 of 363 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus formal_send formal_close formal_commit formal_latch formal_closed formal_retry alarm_bound original calibration direct relay path_range path_sticky metadata delivery once same_object held_balance slot_ok slot_fault slot_reject page_range page_split current_version old_version version_bound replayed no_receipt ambiguous cut_offset cut_reject cut_progress cut_high cut_distinct before prepared abort_stop lookup release no_repeat stale promise_cut publish_cut no_release sequence_bound sequence_guard sequence_next pool_range pool_unique pool_span pool_exact pool_progress sparse sparse_end sparse_stop lock_range lock_unique lock_fit; do
+grep -E '^\*\* 0 of 372 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus formal_send formal_close formal_commit formal_latch formal_closed formal_retry alarm_bound original calibration direct relay path_range path_sticky metadata delivery once same_object held_balance slot_ok slot_fault slot_reject page_range page_split current_version old_version version_bound replayed no_receipt ambiguous cut_offset cut_reject cut_progress cut_high cut_distinct before prepared abort_stop lookup release no_repeat stale promise_cut publish_cut no_release sequence_bound sequence_guard sequence_next pool_range pool_unique pool_span pool_exact pool_progress sparse sparse_end sparse_stop lock_range lock_unique lock_fit matched_range matched_invalid matched_block matched_unique; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 61 of 61 covered ' "$out/cover"
+grep -E '^\*\* 63 of 63 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log
