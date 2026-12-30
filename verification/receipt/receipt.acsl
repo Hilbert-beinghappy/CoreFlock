@@ -1,0 +1,13 @@
+/*@ assigns \nothing;
+    behavior more:
+      assumes (v.ref != 0 && v.completed == v.ref && v.io == 1 && v.live == 1 && v.source == 1 && v.cursor < v.finish && v.finish <= v.total && v.total <= 2097152 && v.count <= 16384 && v.count == v.finish - v.cursor && v.finish < v.total && v.digest == 0);
+      ensures \result == 1;
+    behavior ready:
+      assumes (v.ref != 0 && v.completed == v.ref && v.io == 1 && v.live == 1 && v.source == 1 && v.cursor < v.finish && v.finish <= v.total && v.total <= 2097152 && v.count <= 16384 && v.count == v.finish - v.cursor && v.finish == v.total && v.digest == 1);
+      ensures \result == 2;
+    behavior deny:
+      assumes !((v.ref != 0 && v.completed == v.ref && v.io == 1 && v.live == 1 && v.source == 1 && v.cursor < v.finish && v.finish <= v.total && v.total <= 2097152 && v.count <= 16384 && v.count == v.finish - v.cursor && v.finish < v.total && v.digest == 0) || (v.ref != 0 && v.completed == v.ref && v.io == 1 && v.live == 1 && v.source == 1 && v.cursor < v.finish && v.finish <= v.total && v.total <= 2097152 && v.count <= 16384 && v.count == v.finish - v.cursor && v.finish == v.total && v.digest == 1));
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
