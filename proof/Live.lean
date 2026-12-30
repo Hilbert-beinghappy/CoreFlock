@@ -571,3 +571,32 @@ theorem distinct (i : Nat) : marker i 1 ≠ marker i 2 := by
   unfold marker
   omega
 end Interrupted
+
+namespace BeforeDecision
+def classify (phase decisions eof sent received : Nat) : Nat :=
+  if decisions ≠ 0 ∨ eof ≠ 1 ∨ sent ≠ received then 0
+  else if phase = 2 ∧ sent = 0 then 1
+  else if phase = 4 ∧ sent = 2103296 then 2 else 0
+
+theorem before (p d e a b : Nat) : classify p d e a b = 1 ↔
+    p = 2 ∧ d = 0 ∧ e = 1 ∧ a = 0 ∧ b = 0 := by
+  unfold classify
+  split <;> try split
+  all_goals try split
+  all_goals omega
+
+theorem prepared (p d e a b : Nat) : classify p d e a b = 2 ↔
+    p = 4 ∧ d = 0 ∧ e = 1 ∧ a = 2103296 ∧ b = 2103296 := by
+  unfold classify
+  split <;> try split
+  all_goals try split
+  all_goals omega
+
+theorem frozen (p d e a b : Nat) (h : d ≠ 0) :
+    classify p d e a b = 0 := by simp [classify,h]
+
+theorem terminate (p t : Nat) : Resident.consume p t t p 0 true = 0 := by
+  simp [Resident.consume,Service.step]
+
+theorem control : 3248 + 64 + 16 + 16 + 16 = 3360 ∧ 3248 + 16 + 16 = 3280 := by decide
+end BeforeDecision

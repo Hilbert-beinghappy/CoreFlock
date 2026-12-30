@@ -214,3 +214,8 @@ Interrupted.shortRead
 Interrupted.noTimeout
 Interrupted.high
 Interrupted.distinct
+BeforeDecision.before
+BeforeDecision.prepared
+BeforeDecision.frozen
+BeforeDecision.terminate
+BeforeDecision.control
