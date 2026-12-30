@@ -2,6 +2,8 @@
 #ifndef CF_TEST_OBJECTS_H
 #define CF_TEST_OBJECTS_H
 #include "object.h"
+#include "cf_decimal.h"
+#include <inttypes.h>
 #include <stdlib.h>
 
 /* Independent fixtures generated with LC_ALL=C awk, then GNU sha256sum. */
@@ -159,12 +161,44 @@ static void *transfer_flow(void *arg)
     return NULL;
 }
 
+static int counter(const char *path, uint64_t *out)
+{
+    FILE *fp = fopen(path,"r");
+    if (!fp) return 0;
+    struct cf_decimal d = {0,0};
+    int c;
+    while ((c = fgetc(fp)) != EOF && c != '\n') {
+        d = cf_digit(d,(uint64_t)c);
+        if (d.state != 1) break;
+    }
+    const int ok = d.state == 1 && c == '\n' && fgetc(fp) == EOF && !ferror(fp);
+    if (fclose(fp) || !ok) return 0;
+    *out = d.value;
+    return 1;
+}
+
+static int report_memory(unsigned round, int sampled, uint64_t before)
+{
+    uint64_t cap,swap,current,high;
+    if (!counter("/sys/fs/cgroup/memory.max",&cap) ||
+        !counter("/sys/fs/cgroup/memory.swap.max",&swap) ||
+        cap != 268435456 || swap) return 0;
+    if (!sampled || !counter("/sys/fs/cgroup/memory.current",&current) ||
+        !counter("/sys/fs/cgroup/memory.peak",&high))
+        return printf("memory %u missing\n",round) > 0;
+    const unsigned kind = peak_class(cap,swap,before,current,high);
+    return printf("memory %u %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64
+                  " %" PRIu64 "\n",round,kind,cap,swap,before,current,high) > 0 && kind;
+}
+
 static int sustain(struct streams f, struct meter *meter, unsigned role,
                    unsigned generation, unsigned mode, unsigned count)
 {
     const int send = active_flow(mode,role);
     const int receive = active_flow(mode,3u-role);
     for (unsigned r=0; r<(count == 32 ? 3u : 1u); ++r) {
+        uint64_t before = 0;
+        const int sampled = count == 32 && counter("/sys/fs/cgroup/memory.peak",&before);
         struct flow tx = {f,meter,generation,role,r,count,1,1};
         struct flow rx = {f,meter,generation,3u-role,r,count,0,1};
         const uint64_t data = meter->bytes[1], ctrl = meter->bytes[0];
@@ -177,6 +211,7 @@ static int sustain(struct streams f, struct meter *meter, unsigned role,
         if (!tx.ok || !rx.ok || !sample_ms(&end) || end <= start ||
             meter->bytes[1] != data + (send ? count*2103296u : 0u) ||
             meter->bytes[0] != ctrl + (receive ? count*16u : 0u)) return 0;
+        if (count == 32 && !report_memory(r,sampled,before)) return 0;
         if (count == 32 && (printf("round %u %llu\n",r,(unsigned long long)(end-start)) < 0 ||
                             fflush(stdout))) return 0;
     }

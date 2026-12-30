@@ -155,3 +155,6 @@ PollWait.accepted
 PollWait.exact
 PollWait.latched
 PollWait.splitInterval
+Peak.growth
+Peak.unchanged
+Peak.closed

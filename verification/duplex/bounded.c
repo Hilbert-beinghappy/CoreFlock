@@ -106,7 +106,18 @@ void check_duplex(void)
     __CPROVER_assert(sum == UINT64_MAX || (sum >= prior && sum-prior == now-start),
                       "duplex.wait_exact");
     __CPROVER_assert(wait_add(UINT64_MAX,start,now) == UINT64_MAX, "duplex.wait_latched");
+    uint64_t cap,swap;
+    __CPROVER_havoc_object(&cap);
+    __CPROVER_havoc_object(&swap);
+    const unsigned kind = peak_class(cap,swap,prior,start,now);
+    const _Bool valid = cap == 268435456 && !swap && prior && prior <= now &&
+                        start && start <= now && now <= cap;
+    __CPROVER_assert((kind == 2) == (valid && prior < now), "duplex.peak_growth");
+    __CPROVER_assert((kind == 1) == (valid && prior == now), "duplex.peak_held");
+    __CPROVER_assert((kind == 0) == !valid, "duplex.peak_closed");
 #ifdef WITNESSES
+    __CPROVER_cover(kind == 2 && now == cap);
+    __CPROVER_cover(kind == 1 && start < now);
     __CPROVER_cover(sum == UINT64_MAX-1 && now > start);
     __CPROVER_cover(sum == UINT64_MAX && now > start && prior < UINT64_MAX);
     __CPROVER_cover(next == 2 && req == 385);

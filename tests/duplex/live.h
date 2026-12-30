@@ -52,4 +52,12 @@ static inline uint64_t wait_add(uint64_t total, uint64_t first, uint64_t last)
     if (last < first || last-first >= UINT64_MAX-total) return UINT64_MAX;
     return total + (last-first);
 }
+
+static inline unsigned peak_class(uint64_t cap, uint64_t swap, uint64_t before,
+                                  uint64_t current, uint64_t high)
+{
+    if (cap != 268435456 || swap || !before || before > high ||
+        !current || current > high || high > cap) return 0;
+    return before < high ? 2u : 1u;
+}
 #endif
