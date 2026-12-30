@@ -45,6 +45,10 @@ def allow (v : View) : Bool :=
   v.key.generation != 0 && v.stop == 0 && v.tick < v.expiry && v.expiry <= 7200000 &&
   laneOK v.key v.ctrl 1 && laneOK v.key v.data 2 && v.ctrl.ref != v.data.ref
 
+theorem roleBounds (a b : Nat) :
+    ((a = 1 ∧ b = 2) ∨ (a = 2 ∧ b = 1)) ↔
+    (0 < a ∧ a ≤ 2 ∧ 0 < b ∧ b ≤ 2 ∧ a ≠ b) := by omega
+
 theorem exactLane (k : Binding) (l : Lane) (n : Nat) :
     laneOK k l n = true ↔ bound k l n := by
   simp [laneOK,bound,Nat.pos_iff_ne_zero,and_assoc]

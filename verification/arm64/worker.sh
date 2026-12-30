@@ -17,6 +17,8 @@ case "$suite" in
         exit 0 ;;
     mapping) export_name=cf_check_mapping; overflow=18446744073709551616; rows=34
              prefix=$(head -1 tests/mapping/events.txt | cut -d ' ' -f 1-19) ;;
+    pair) export_name=cf_pair_ready; overflow=4294967296; rows=48
+          prefix=$(head -1 tests/pair/events.txt | cut -d ' ' -f 1-29) ;;
     trial) export_name=cf_trial; overflow=4294967296; prefix='1 0'; rows=40 ;;
     touch) export_name=cf_touch; overflow=4294967296; prefix='1'; rows=12 ;;
     pace) export_name=cf_permit; overflow=4294967296; prefix='0 0 1 0 1'; rows=22 ;;
