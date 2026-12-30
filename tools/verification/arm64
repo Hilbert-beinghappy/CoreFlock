@@ -1,0 +1,45 @@
+#!/bin/bash
+# Only the ARM64 validation lane. Never send private configuration to Docker.
+set -euo pipefail
+export LC_ALL=C COPYFILE_DISABLE=1
+umask 077
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,37}$ ]] || exit 64
+cd "$(dirname "$0")/../.."
+test "$(uname -sm)" = 'Darwin arm64'
+test "$(docker context show)" = desktop-linux
+test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = linux/arm64
+test "$(docker info --format '{{.Architecture}}')" = aarch64
+image=${COREFLOCK_ARM_IMAGE:-coreflock-verify:noble-24.04.5-arm64}
+test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+id=$(docker image inspect "$image" --format '{{.Id}}')
+test "$(docker image inspect "$id" --format '{{join .RootFS.Layers ","}}')" = sha256:d0cebb41bb205a8e4e2afc60987dca30619a4fb2c6ec4a1a23a42839254a2ba6
+cache=.local/arm64/noble
+batch=.local/verification/$1
+mkdir -p .local/verification
+mkdir "$batch"
+docker version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}' > "$batch/platform"
+docker image inspect "$id" --format '{{.Id}} {{json .RootFS.Layers}}' >> "$batch/platform"
+echo 'c3982735059a16f853f11366c09412902c9e8fc29652729d527f19036c20c867  docs/m1-amd64.sha256' | shasum -a 256 -c -
+grep -E '  (src/|include/|tests/|verification/link/c.sh$)' docs/m1-amd64.sha256 | shasum -a 256 -c - > "$batch/baseline"
+packages=()
+while read -r hash file; do
+    [[ $file =~ ^pool/[a-zA-Z0-9/_.+~-]+\.deb$ ]] && [[ $file != *..* ]] || exit 1
+    packages+=("$file")
+done < verification/arm64/packages.sha256
+test "${#packages[@]}" = 52
+files=(src/cf_{slot,range,lease,bytes,cell,use}.c include/cf_{slot,range,lease,bytes,cell,use}.h
+       tests/{ledger,range,lease,bytes,cell,use,fragment,lifetime,capacity}/replay.c
+       tests/{ledger,range,lease,bytes,use,fragment,lifetime,capacity}/{events,expected}.txt
+       tests/ledger/detectors.c verification/link/c.sh verification/arm64/{sdk.sh,check.sh,packages.sha256})
+for file in "${files[@]}"; do test -f "$file" && test ! -L "$file" || exit 1; done
+shasum -a 256 "${files[@]}" > "$batch/inputs"
+tar --format=ustar --uid 0 --gid 0 --uname root --gname root -cf - "${files[@]}" -C "$batch" inputs -C "$PWD/$cache" "${packages[@]}" |
+  timeout -k 10s 300s docker run -i --rm --platform linux/arm64 --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 3500m --memory-swap 3500m --cpus 5 --user 1000:1000 --tmpfs /work:rw,nosuid,nodev,exec,size=2400m,uid=1000,gid=1000,mode=700 --tmpfs /tmp:rw,nosuid,nodev,exec,size=512m,mode=1777 --log-driver none -w /work "$id" /bin/bash -euc '
+    tar -xf -
+    sha256sum --strict -c inputs
+    bash verification/arm64/check.sh
+  ' 2>&1 | tee "$batch/arm.log"
+test "$(grep -c '^PASS ARM64 ' "$batch/arm.log")" = 36
+test "$(tail -1 "$batch/arm.log")" = 'COMPLETE native ARM64'
+shasum -a 256 -c "$batch/inputs" > "$batch/after"
+shasum -a 256 "$batch"/{inputs,platform,arm.log}
