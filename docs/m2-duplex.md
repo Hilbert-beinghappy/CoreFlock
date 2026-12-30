@@ -34,3 +34,20 @@ Each lane carried 3,248 application bytes per direction, comprising 48 handshake
 | [16](m2-duplex-16.csv) | B | 5799137 | 7807888 | 15618678 |
 
 Both TCP connections originated on A. Each side initiated application exchanges. These measurements exclude connection setup and authentication. They do not measure in-process reconnect time or recovery of outstanding work. The diagnostic has no live allocation authority and runs separately from the resident event loop.
+
+## Resident binding test
+
+After validating both handshake records and completing exchange 1 in both directions, the C supervisor can submit ticket 1 to a fresh resident loop. The sole permitted acknowledgement is idle (2). Guard loss, incomplete evidence and stale records must not produce an idle reply. The loop remains alive during the other 199 exchanges. The supervisor closes the owner guard and joins the loop on exit. This diagnostic does not submit an allocation or assert durable storage. Its first exchange and live authority must belong to the same pair. Global withdrawal terminates the foreground diagnostic and its loop together.
+
+Run 17 used the duplex-ci-02 GCC release binary with SHA-256 `56e2663de0f26bbfdbffe3a9cfb56ecd1df7f19ec3f6ffd1d8d36e5515ba1e47` on both sides. Both supervisors recorded one idle reply, completed all [200 exchanges](m2-duplex-17.csv) and joined their resident thread. Each of the four directional stream hashes matched the receiver and an independent encoding for binding 60017. B sampled a direct path. The diagnostic still has no allocation authority.
+
+| Initiator | p50 ns | p95 ns | Maximum ns |
+| --- | ---: | ---: | ---: |
+| A | 6284527 | 8819577 | 13169452 |
+| B | 6321634 | 10473647 | 53111750 |
+
+On A the interval between starting application I/O and validating both ACKs was 95,751,674 ns. On B the interval from waiting for incoming records through writing both ACKs was 11,693,972,241 ns, including waiting for the launcher to start A. Neither interval isolates TLS negotiation.
+
+The duplex-ci-02 and duplex-arm-02 builds checked the original 404 rows plus eight local binding cases. The combined proof audit covered 77 declarations. CBMC passed 35 properties and reached eight witnesses. Thread scheduling, system calls and TLS remain external assumptions. The four sanitizer runs passed after four pre-main layout conflicts for TSan.
+
+Run 18 kept fresh TLS identities but sent binding 60017 to a listener expecting 60018. Both 48-byte HELLO records arrived intact. B returned status 1 before sending either ACK. Both response streams were empty. A waited until its external eight-second limit (status 124). Neither side reported idle. This demonstrates rejection on B. A still needs a bounded application-level response deadline. The temporary forwards, containers and independent engine were removed after each attempt.

@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "live.h"
+#include <stdio.h>
+int main(void)
+{
+    for (unsigned h=0; h<2; ++h)
+        for (unsigned x=0; x<2; ++x)
+            for (unsigned g=0; g<2; ++g)
+                if (printf("%u\n",cf_consume(CF_BINDING,1,binding_ticket(h!=0,x!=0),g)) < 0) return 1;
+    return fflush(stdout) != 0;
+}

@@ -49,6 +49,10 @@ if [[ $unit == session || $unit == duplex || $unit == record ]]; then
     events=/dev/null
     common+=(-Iworker)
 fi
+if [[ $unit == duplex ]]; then
+    sources+=(worker/cf_service.c worker/resident.c)
+    common+=(-pthread -DCF_RESIDENT_TEST)
+fi
 if [[ $unit == resident ]]; then
     sources=(worker/cf_{service,octets}.c worker/resident.c tests/resident/replay.c)
     events=/dev/null

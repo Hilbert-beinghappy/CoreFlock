@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean)
+sources=(Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean Service.lean Resident.lean Live.lean LiveMain.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -18,10 +18,10 @@ test "$(sort -u found | wc -l)" -eq "$(wc -l < found)"
 test "$(grep -Ewc 'theorem|lemma' "${sources[@]}" -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
 diff -u ../verification/duplex/theorems.txt found
 mkdir -p .lake/build/lib/lean
-for mod in Hello Octets Pair Session RecordInput Duplex; do
+for mod in Hello Octets Pair Session RecordInput Duplex Service Resident Live; do
     lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/$mod.olean" "$mod.lean"
 done
-{ echo 'import Duplex'; sed 's/^/#print axioms /' found; } > Audit.lean
+{ echo 'import Live'; sed 's/^/#print axioms /' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
@@ -37,14 +37,18 @@ awk '
   {exit 1}
   END {for (x in need) exit 1}
 ' found audit.log
-printf 'import Duplex\nopen Duplex\ntheorem bad : examplePair 6 201 2 = true := by rfl\n' > Unsound.lean
+printf 'import Live\nopen Live\ntheorem bad : bind true false true = 2 := by rfl\n' > Unsound.lean
 if lake env lean -DwarningAsError=true Unsound.lean > unsound.log 2>&1; then exit 1; fi
 grep -Eq '^Unsound.lean:3:[0-9]+: error: Tactic .rfl. failed' unsound.log
 test "$(grep -c 'error:' unsound.log)" = 1
-echo 'REJECTED excess exchange counterexample'
+echo 'REJECTED absent round trip counterexample'
 echo "AUDITED $(wc -l < found) declarations"
 sha256sum Duplex.lean
 lake env lean -DwarningAsError=true --run DuplexMain.lean > trace
 diff -u ../tests/duplex/expected.txt trace
 test "$(wc -l < trace)" = 404
 sha256sum DuplexMain.lean trace
+lake env lean -DwarningAsError=true --run LiveMain.lean > live
+diff -u ../tests/duplex/live.txt live
+test "$(wc -l < live)" = 8
+sha256sum Live.lean LiveMain.lean live

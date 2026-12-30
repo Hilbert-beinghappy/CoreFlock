@@ -2,6 +2,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "../record/input.h"
 #include "ping.h"
+#include "live.h"
+#include <pthread.h>
+#include <poll.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -32,16 +35,33 @@ static int both(struct streams f, void *c, void *d, size_t size, int tx)
     return io(tx ? f.cw : f.cr,c,size,tx) && io(tx ? f.dw : f.dr,d,size,tx);
 }
 
-static int run(struct streams f, uint32_t role, uint32_t g, int report)
+struct local_loop {
+    int fd[5][2];
+    int result;
+};
+
+static void *serve(void *arg)
 {
-    alarm(45);
+    struct local_loop *loop = arg;
+    int (*p)[2] = loop->fd;
+    loop->result = cf_resident(p[0][0],p[1][1],p[2][0],p[3][0],p[4][0]);
+    if (close(p[1][1])) loop->result = 2;
+    return NULL;
+}
+
+static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
+                    struct local_loop *loop)
+{
+    struct timespec start,bound;
+    if (clock_gettime(CLOCK_MONOTONIC,&start)) return 1;
     const uint32_t other = 3u-role;
     const struct cf_pair key = authority(role,g);
     struct record c = emit_record(key,7,role,1), d = emit_record(key,7,role,2);
     if (role == 1 && !both(f,&c,&d,sizeof c,1)) return 1;
-    if (!both(f,&c,&d,sizeof c,0) ||
-        !inspect_record(c,sizeof c,1,other,1,g) ||
-        !inspect_record(d,sizeof d,1,other,2,g)) return 1;
+    if (!both(f,&c,&d,sizeof c,0)) return 1;
+    const int hello = inspect_record(c,sizeof c,1,other,1,g) &&
+        inspect_record(d,sizeof d,1,other,2,g);
+    if (!hello) return 1;
     /* This diagnostic has no allocation authority. */
     if (accept_records(key,7,other,c,d)) return 1;
     if (role == 2) {
@@ -49,12 +69,19 @@ static int run(struct streams f, uint32_t role, uint32_t g, int report)
         d = emit_record(key,7,role,2);
         if (!both(f,&c,&d,sizeof c,1)) return 1;
     }
+    if (clock_gettime(CLOCK_MONOTONIC,&bound)) return 1;
+    if (report) {
+        const long long ns = (bound.tv_sec-start.tv_sec)*1000000000LL + bound.tv_nsec-start.tv_nsec;
+        if (ns < 0 || printf("handshake_ns=%lld\n",ns) < 0) return 1;
+    }
     for (unsigned n=1; n<=200; ++n) {
         const int first = (n%2 == 1) == (role == 1);
         struct ping x = packet(g,n,role,1), y = packet(g,n,role,2);
         struct timespec begin,end;
         if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(f,&x,&y,sizeof x,1))) return 1;
-        if (!both(f,&x,&y,sizeof x,0) || !match_pair(g,n,other,x,y)) return 1;
+        if (!both(f,&x,&y,sizeof x,0)) return 1;
+        const int exchanged = match_pair(g,n,other,x,y);
+        if (!exchanged) return 1;
         if (!first) {
             x = packet(g,n,role,1);
             y = packet(g,n,role,2);
@@ -64,8 +91,39 @@ static int run(struct streams f, uint32_t role, uint32_t g, int report)
             const long long ns = (end.tv_sec-begin.tv_sec)*1000000000LL + end.tv_nsec-begin.tv_nsec;
             if (ns < 0 || printf("%u %lld\n",n,ns) < 0) return 1;
         }
+        if (n == 1) {
+            struct cf_completion m = binding_ticket(hello != 0,exchanged != 0);
+            unsigned char phase;
+            if (!io(loop->fd[0][1],&m,sizeof m,1) || !io(loop->fd[1][0],&phase,1,0) ||
+                phase != CF_IDLE) return 1;
+            if (report && puts("IDLE") < 0) return 1;
+        }
+        struct pollfd reply = {loop->fd[1][0],POLLIN,0};
+        if (poll(&reply,1,0) != 0) return 1;
     }
     return fflush(stdout) != 0;
+}
+
+static int run(struct streams f, uint32_t role, uint32_t g, int report)
+{
+    alarm(45);
+    struct local_loop loop = {0};
+    pthread_t thread;
+    unsigned count = 0;
+    int rc = 1;
+    for (; count<5; ++count) if (pipe(loop.fd[count])) goto finish;
+    if (pthread_create(&thread,NULL,serve,&loop)) goto finish;
+    rc = exchange(f,role,g,report,&loop);
+    if (close(loop.fd[2][1])) _exit(3);
+    loop.fd[2][1] = -1;
+    if (pthread_join(thread,NULL)) _exit(3);
+    loop.fd[1][1] = -1;
+    if (loop.result != 1) rc = 1;
+finish:
+    for (unsigned i=0; i<count; ++i)
+        for (unsigned j=0; j<2; ++j)
+            if (loop.fd[i][j] >= 0 && close(loop.fd[i][j])) rc = 1;
+    return rc;
 }
 
 static int check(unsigned stale)
