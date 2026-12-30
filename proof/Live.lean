@@ -234,3 +234,27 @@ theorem closed (c s b n h : Nat) (bad : h > c ∨ b > h ∨ n > h ∨ s ≠ 0) :
   unfold classify
   split <;> omega
 end Peak
+
+namespace TransferBytes
+def reconciled (count data ack : Nat) : Prop :=
+  count ≤ 32 ∧ data = count * 2103296 ∧ ack = count * 16
+instance (n d a : Nat) : Decidable (reconciled n d a) := by unfold reconciled; infer_instance
+
+theorem splitBytes (n data ack : Nat) (h : reconciled n data ack) :
+    data + ack = n * 2097152 + n * 128 * 48 + n * 16 := by
+  unfold reconciled at h
+  omega
+
+theorem unique (n m d a : Nat) (h : reconciled n d a) (k : reconciled m d a) : n = m := by
+  unfold reconciled at *
+  omega
+
+theorem bound (n d a : Nat) (h : reconciled n d a) : d + a ≤ 67305984 := by
+  unfold reconciled at h
+  omega
+
+theorem extra (n d a k : Nat) (h : reconciled n d a) (pos : 0 < k) :
+    ¬ reconciled n (d+k) a ∧ ¬ reconciled n d (a+k) := by
+  unfold reconciled at *
+  omega
+end TransferBytes

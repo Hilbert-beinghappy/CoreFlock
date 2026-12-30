@@ -27,6 +27,7 @@ for cc in gcc-13 clang-18; do
         sha256sum "$dest"
         "$dest" --samples > "$dest.samples"
         awk '
+          NR == 17 {if ($0 != "account 0 1 1 2103296 2103296 16 16") exit 1; next}
           NR % 2 {
             if (NF != 6 || $1 != "wait" || $2 != (NR+1)/2 || $3 != $2%2) exit 1
             for (i=4;i<=6;i++) if ($i !~ /^[0-9]+$/) exit 1
@@ -37,7 +38,7 @@ for cc in gcc-13 clang-18; do
           }
           NF != 8 || $1 != "object" || $2 != NR/2 || $4 != $2%2 {exit 1}
           total > ($8+1)*1000000 {exit 1}
-          END {if (NR != 16 || !data || !control) exit 1}
+          END {if (NR != 17 || !data || !control) exit 1}
         ' "$dest.samples"
         sha256sum "$dest.samples"
         "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace,chunk,receipt}.c tests/duplex/live.c -o "$dest-live"

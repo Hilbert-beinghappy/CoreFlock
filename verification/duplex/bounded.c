@@ -115,7 +115,15 @@ void check_duplex(void)
     __CPROVER_assert((kind == 2) == (valid && prior < now), "duplex.peak_growth");
     __CPROVER_assert((kind == 1) == (valid && prior == now), "duplex.peak_held");
     __CPROVER_assert((kind == 0) == !valid, "duplex.peak_closed");
+    const int balance = reconciled(n,prior,now);
+    __CPROVER_assert(balance == (n <= 32 && prior == (uint64_t)n*2097152 +
+                     (uint64_t)n*128*48 && now == (uint64_t)n*16), "duplex.balance");
+    __CPROVER_assert(!balance || prior+now <= 67305984, "duplex.total");
+    __CPROVER_assert(!balance || (!reconciled(n,prior+1,now) &&
+                     !reconciled(n,prior,now+1)), "duplex.surplus");
 #ifdef WITNESSES
+    __CPROVER_cover(balance && n == 32);
+    __CPROVER_cover(balance && !n);
     __CPROVER_cover(kind == 2 && now == cap);
     __CPROVER_cover(kind == 1 && start < now);
     __CPROVER_cover(sum == UINT64_MAX-1 && now > start);

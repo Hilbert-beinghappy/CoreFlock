@@ -202,6 +202,7 @@ static int sustain(struct streams f, struct meter *meter, unsigned role,
         struct flow tx = {f,meter,generation,role,r,count,1,1};
         struct flow rx = {f,meter,generation,3u-role,r,count,0,1};
         const uint64_t data = meter->bytes[1], ctrl = meter->bytes[0];
+        const uint64_t incoming = meter->received[1], replies = meter->received[0];
         uint64_t start,end;
         if (!sample_ms(&start)) return 0;
         pthread_t thread;
@@ -209,8 +210,15 @@ static int sustain(struct streams f, struct meter *meter, unsigned role,
         if (send) transfer_flow(&tx);
         if (receive && pthread_join(thread,NULL)) _exit(3);
         if (!tx.ok || !rx.ok || !sample_ms(&end) || end <= start ||
-            meter->bytes[1] != data + (send ? count*2103296u : 0u) ||
-            meter->bytes[0] != ctrl + (receive ? count*16u : 0u)) return 0;
+            meter->bytes[1] < data || meter->bytes[0] < ctrl ||
+            meter->received[1] < incoming || meter->received[0] < replies) return 0;
+        const unsigned sent = send ? count : 0, received = receive ? count : 0;
+        const uint64_t ds = meter->bytes[1]-data, dr = meter->received[1]-incoming;
+        const uint64_t cs = meter->bytes[0]-ctrl, cr = meter->received[0]-replies;
+        if (!reconciled(sent,ds,cr) || !reconciled(received,dr,cs)) return 0;
+        if ((count == 32 || (report_samples && role == 1)) &&
+            printf("account %u %u %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+                   r,sent,received,ds,dr,cs,cr) < 0) return 0;
         if (count == 32 && !report_memory(r,sampled,before)) return 0;
         if (count == 32 && (printf("round %u %llu\n",r,(unsigned long long)(end-start)) < 0 ||
                             fflush(stdout))) return 0;

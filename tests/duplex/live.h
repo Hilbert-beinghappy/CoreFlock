@@ -19,7 +19,7 @@ static inline uint32_t remaining(uint64_t start, uint64_t now, uint32_t budget)
 struct meter {
     struct cf_pace state;
     uint64_t start, previous;
-    uint64_t bytes[2];
+    uint64_t bytes[2], received[2];
 };
 
 static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint32_t bytes)
@@ -59,5 +59,10 @@ static inline unsigned peak_class(uint64_t cap, uint64_t swap, uint64_t before,
     if (cap != 268435456 || swap || !before || before > high ||
         !current || current > high || high > cap) return 0;
     return before < high ? 2u : 1u;
+}
+
+static inline int reconciled(uint32_t count, uint64_t data, uint64_t ack)
+{
+    return count <= 32 && data == count*2103296u && ack == count*16u;
 }
 #endif

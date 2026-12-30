@@ -104,7 +104,12 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
         const ssize_t got = send_bytes ? write(fd,p,size) : read(fd,p,size);
         if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
         if (got <= 0 || (size_t)got > size) return 0;
-        if (meter && send_bytes) meter->bytes[lane] += (uint64_t)got;
+        if (meter) {
+            /* Each lane has one reader and one writer with separate counters. */
+            uint64_t *sum = send_bytes ? &meter->bytes[lane] : &meter->received[lane];
+            if ((uint64_t)got > UINT64_MAX-*sum) return 0;
+            *sum += (uint64_t)got;
+        }
         p += (size_t)got;
         size -= (size_t)got;
     }
