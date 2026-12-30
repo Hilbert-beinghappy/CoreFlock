@@ -1,0 +1,7 @@
+Service.safe
+Service.stopped
+Service.order
+Service.cycle
+Service.revoked
+Service.disconnected
+Service.stale

@@ -12,8 +12,8 @@ for cc in gcc-13 clang-18; do
     for mode in release debug; do
         out="library-$cc-$mode"
         CC="$cc" bash verification/library/build.sh "$out" "$mode"
-        test "$(wc -l < "$out/exports")" = 20
-        test "$(find "$out" -name '*.out' -type f | wc -l)" = 22
+        test "$(wc -l < "$out/exports")" = 21
+        test "$(find "$out" -name '*.out' -type f | wc -l)" = 23
         echo "PASS $arch $cc $mode library"
     done
 done

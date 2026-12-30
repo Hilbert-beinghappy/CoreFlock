@@ -1,0 +1,13 @@
+/*@ assigns \nothing;
+    behavior advance:
+      assumes v.phase >= 1 && v.phase <= 5 && v.event == v.phase && v.ref != 0 && v.observed == v.ref && v.control == 1 && v.data == 1 && v.live == 1 && v.evidence == 1 && v.phase < 5;
+      ensures \result == v.phase + 1;
+    behavior settle:
+      assumes v.phase >= 1 && v.phase <= 5 && v.event == v.phase && v.ref != 0 && v.observed == v.ref && v.control == 1 && v.data == 1 && v.live == 1 && v.evidence == 1 && v.phase == 5;
+      ensures \result == 2;
+    behavior stop:
+      assumes !(v.phase >= 1 && v.phase <= 5 && v.event == v.phase && v.ref != 0 && v.observed == v.ref && v.control == 1 && v.data == 1 && v.live == 1 && v.evidence == 1);
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/
