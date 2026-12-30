@@ -1,0 +1,43 @@
+#!/bin/bash
+# Rebuild one independently versioned unit in two freshly named workspaces.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+test "$#" = 2 && [[ $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+unit=$1
+id=$2
+case "$unit" in
+    lease) lib=Lease; rules=LEASE-rules; trace=LEASE-TRACE ;;
+    *) exit 64 ;;
+esac
+export COREFLOCK_UNIT=$unit
+cd "$(dirname "$0")/../.."
+out=".local/verification/$id"
+mkdir -p .local/verification
+mkdir "$out"
+v=verification/$unit
+common=("docs/m1-$unit.md" "tests/$unit/events.txt" "tests/$unit/expected.txt")
+spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean "proof/$lib.lean"
+      "proof/${lib}Bridge.lean" "proof/${lib}Rules.lean" "proof/${lib}Main.lean" "$v/lean.sh" "$v/theorems.txt")
+kernel=(include/cf_slot.h "include/cf_$unit.h" "src/cf_$unit.c" "tests/$unit/replay.c"
+        tests/ledger/detectors.c verification/runtime.sh tools/verification/wp/env.sh
+        "$v"/{c.sh,reference.txt,bounded.sh,bounded.c,wp.sh,wp-goals.txt,mutations.sh} "$v/$unit.acsl")
+shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{unit-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
+extract() {
+    awk -v tag="$1" '
+        $0 == tag "-BEGIN" {starts++; active=1; next}
+        $0 == tag "-END" {ends++; active=0; next}
+        active {print}
+        END {if (active || starts != 1 || ends != 1) exit 1}
+    ' "$out/lean.log"
+}
+extract "$rules" > "$out/checked.acsl"
+diff -u "$v/$unit.acsl" "$out/checked.acsl"
+extract "$trace" > "$out/checked.trace"
+diff -u "tests/$unit/expected.txt" "$out/checked.trace"
+shasum -a 256 -c "$out/inputs" > "$out/before-c"
+bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+shasum -a 256 -c "$out/inputs" > "$out/after-c"
+echo "PASS $unit Linux AMD64 $id"

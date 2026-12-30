@@ -62,3 +62,19 @@ CBMC uses a single writer, two symbolic neighbors and unwind bound 2 with unwind
 Batch `range-ci-02` on Linux AMD64 (input manifest SHA-256 `af929cd11eb7085996a18d55e470811c3b815641274cd00b38e19ae6b2dab896`) rebuilt 68 listed Lean theorems across slots and ranges. Both GCC and Clang in Debug and Release reproduced the slot trace and 72 range cases (42 accepted, 30 refused). The range checks proved all 60 [WP goals](../verification/range/wp-goals.txt), passed 112 bounded properties, reached 27 witnesses and caught seven [source mutations](../verification/range/mutations.sh). All four sanitizers ran each suite and identified their controls. The slot regression proved the same 73 WP goals as before.
 
 WP initially timed out on a whole-struct merge. Assigning the same endpoints individually resolved the proof. The deliberately inconsistent addition frame timed out separately and was rejected by the exact annotation comparison. An earlier batch stopped after 12 TSan startup failures. The current cap is 48, restricted to the recorded pre-main collision. The passing run had 4 and 9 such failures on the slot tests and controls, and 17 and 2 on the range tests and controls. The runner retains all attempts and requires real execution for both.
+
+## Lease transfer
+
+The [lease protocol](m1-lease.md) models one frozen source version and one destination slot. A single ordered controller calls [`cf_lease_step`](../include/cf_lease.h) with locally validated evidence. The initial 24 B record starts with mode 0, boot 1 and an empty slot. Its six 32-bit words at offsets 0, 4, 8, 12, 16 and 20 represent mode, boot, phase, generation, operation sequence and payload length. A notice contains four 32-bit words passed by value. Both layouts are native. Only an authenticated replay starting at the initial state can justify restoration.
+
+| Function | Returns | Correspondence and writes |
+|---|---:|---|
+| `transfer_code` | 14 | `codeExact`, `codeBound` and `unpack` identify a mode and a slot action. No writes |
+| `lease_phase` | 7 | `phaseExact` maps modes to their local ledger phases. No writes |
+| `cf_lease_step` | 6 | `commitExact`, `safeWords`, `outputExact` and `clausesExact` cover five refusals and one commit. Exclusive access lasts through the final store and return |
+
+See the [proof bridge](../proof/LeaseBridge.lean) and [rendered contract](../verification/lease/lease.acsl). WP checks the C helpers against the generated logical definitions and verifies the public transition. Terminal generation cleanup consumes the current local evidence and never reopens lending. The controller is responsible for invalidating a receipt on repeated isolation, authenticating each event and enforcing deadlines. The C kernel cannot verify evidence provenance, transport completion or physical reclamation.
+
+Use `bash tools/verification/unit-ci lease BATCH_ID` with fresh workspaces. The CBMC check uses one writer, sequential consistency, unwind bound 5 with assertions, two neighboring records for the one-step check and one record for recovery through up to 14 notices.
+
+Linux AMD64 Docker batch `lease-ci-01` (input manifest SHA-256 `19bb9a10db56550a9877209c3bba2d05f11082882033aa7b22bd3129c3aa3c1d`) audited 79 Lean theorems including the shared ledger. GCC and Clang in Debug and Release matched all 35 traced notices and passed 33 additional boundary steps. WP proved all [191 registered obligations](../verification/lease/wp-goals.txt). CBMC passed 156 single-step and 158 recovery checks and reached 26 witnesses. Eleven [deliberate defects](../verification/lease/mutations.sh) produced their predicted first divergences. All four sanitizers ran and detected their controls. TSan encountered 16 and 22 pre-main collisions respectively. Two earlier frame goals timed out until the final default branch was expressed as two direct returns.
