@@ -1,4 +1,5 @@
 import Visit
+import Progress
 import Preflight
 import Trial
 import Touch
@@ -231,3 +232,36 @@ theorem layout (i j : Nat) (hi : 384 ≤ i) (h : i < 768) (hj : j < Entropy.bloc
   unfold Entropy.block at *
   omega
 end StreamManifest
+
+namespace DirectoryReplay
+open Progress
+
+theorem reads (a : Nat) (events : List Record)
+    (h : events.foldl (step 384 a) 1 = 1537) : events.length = 1536 := by
+  have done := prefixCount 384 a events (by omega)
+  omega
+
+theorem accepted (a c : Nat) (e : Record) (h : step 384 a c e ≠ 0) :
+    e = expected 384 a c ∧ e.seq = c ∧ e.verified = 1 ∧ c ≤ 1536 := by
+  have x := (exact 384 a c e).mp h
+  have y := advance 384 a c e h
+  exact ⟨x.2.2.2.2,y.2.2.1,y.2.2.2,x.2.2.2.1⟩
+
+theorem changed (a c : Nat) (e bad : Record) (h : step 384 a c e ≠ 0) (k : bad ≠ e) :
+    step 384 a c bad = 0 := by
+  apply Classical.byContradiction
+  intro ok
+  exact k ((accepted a c bad ok).1.trans (accepted a c e h).1.symm)
+
+theorem phases (pass side i : Nat) (p : pass = 1 ∨ pass = 2)
+    (s : side = 0 ∨ side = 1) (hi : i < 384) :
+    let c := ((pass-1)*2+side)*384+i+1
+    (expected 384 1 c).id = Visit.block 384 pass side i ∧
+    (expected 384 1 c).input = pass := by
+  dsimp only
+  have a : (((pass-1)*2+side)*384+i+1-1)/384 = (pass-1)*2+side := by omega
+  have b : (((pass-1)*2+side)*384+i+1-1)%384 = i := by omega
+  unfold expected
+  simp only [a,b]
+  rcases p with rfl | rfl <;> rcases s with rfl | rfl <;> exact ⟨rfl,rfl⟩
+end DirectoryReplay

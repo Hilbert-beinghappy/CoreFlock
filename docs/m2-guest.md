@@ -42,3 +42,9 @@ Batch `guest-ci-10` passed both Linux AMD64 directory replays. Each replay check
 On the second full acquisition, generate an additional 384 remote-bound originals one block at a time in scratch slot 384. Keep the 384 local originals in their stable slots. The 768 entries occupy exactly 49,152 bytes. Verify both digests per remote-bound entry, clear the staging block before advancing, and retain only digests for these remote-bound blocks. Check the seven untouched scratch slots separately. This offline rehearsal discards the staged bytes and cannot substitute for B receiving them.
 
 Linux AMD64 batch `guest-ci-13` completed both acquisitions in 9.99 seconds on A and 9.64 seconds on B. Peak cgroup usage reached 827,285,504 and 828,014,592 bytes respectively. Both workers reported 768 manifest entries, 49,152 digest bytes and a 2,097,152-byte staging range. These are independent local measurements with network IO excluded.
+
+### Versioned directory replay
+
+For each pass replay all 384 local reads before the first exchange. Supply the independent progress checker with the actual selected directory entry, version, eviction and sequence number. Update versions only after acceptance. A successful replay must reach cursor 1,537 after precisely 1,536 accepted reads. Test stale attempts, old versions, wrong IDs, wrong evictions, missing evidence and duplicate submissions at every cursor. This exercise uses simulated verification evidence for directory metadata only.
+
+Linux AMD64 batch `guest-ci-16` reached cursor 1,537 on each endpoint. Each replay accepted 1,536 reads and rejected all 9,216 negative cases. The mapping and entropy tests also passed independently.

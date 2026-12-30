@@ -3,6 +3,12 @@ Visit.secondUnique
 Visit.localUnique
 Visit.halves
 Visit.reject
+Progress.exact
+Progress.advance
+Progress.replay
+Progress.stopped
+Progress.terminal
+Progress.prefixCount
 Preflight.partition
 Preflight.minimum
 Preflight.logical
@@ -111,3 +117,7 @@ StreamManifest.accepted
 StreamManifest.sticky
 StreamManifest.terminal
 StreamManifest.layout
+DirectoryReplay.reads
+DirectoryReplay.accepted
+DirectoryReplay.changed
+DirectoryReplay.phases
