@@ -42,7 +42,22 @@ void check_guest(void)
     __CPROVER_assert(invert(invert(marker(stop))) == marker(stop) &&
                      invert(marker(stop)) != marker(stop), "guest.invert");
     __CPROVER_assert(stop >= 16777216 || stop+1 <= 16777216, "guest.index");
+    uint32_t d,g;
+    __CPROVER_havoc_object(&d);
+    __CPROVER_havoc_object(&g);
+    const uint32_t cursor = fill_cursor(d,g);
+    __CPROVER_assert((cursor != 0) == (g && (uint64_t)d+g <= BLOCK_BYTES), "guest.fill");
+    __CPROVER_assert(!cursor || (cursor > d && cursor == d+g), "guest.exact");
+    __CPROVER_assert(d >= LOCAL_BLOCKS || (d*BLOCK_BYTES+BLOCK_BYTES <= 16777216 &&
+        d*64+63 < 512), "guest.extent");
+    const uint32_t phase = read_step(d,g);
+    __CPROVER_assert((phase == 17) == (d == 16 && g == 1), "guest.finish");
+    __CPROVER_assert(g == 1 || !read_step(phase,1), "guest.sticky");
+    __CPROVER_assert(invert((uint8_t)(d%256u)) == ((d%256u)^255u), "guest.complement");
 #ifdef WITNESSES
+    __CPROVER_cover(cursor == BLOCK_BYTES && g == 1);
+    __CPROVER_cover(phase == 17);
+    __CPROVER_cover(d == 16 && !g && !phase);
     __CPROVER_cover(ok && need == 805306368);
     __CPROVER_cover(ok && need == 16777216);
     __CPROVER_cover(!r.errors && !r.cancel && r.order == 1234567);
