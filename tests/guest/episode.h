@@ -52,4 +52,11 @@ static inline uint32_t second_slot(uint32_t side, uint32_t i)
     if (!side) return (77u*(766u-i))%384u;
     return (5u*((7u*i+3u)%384u)+1u)%384u;
 }
+
+static inline uint32_t stream_complete(uint32_t cursor, uint32_t id,
+                                       uint32_t verified, uint32_t cleared)
+{
+    return cursor >= STABLE_BLOCKS && cursor < 2*STABLE_BLOCKS &&
+           id == cursor && verified == 1 && cleared == 1 ? cursor+1 : 0;
+}
 #endif

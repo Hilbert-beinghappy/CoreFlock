@@ -73,7 +73,16 @@ void check_guest(void)
     __CPROVER_assert(d >= 384 || (5*x+1)%384 == 383-d, "guest.route_local");
     __CPROVER_assert(d >= 384 || y == (35*d+16)%384, "guest.route_remote");
     __CPROVER_assert((g <= 1 && d < 384) || second_slot(g,d) == UINT32_MAX, "guest.route_invalid");
+    const uint32_t stage = stream_complete(d,g,stop,mask);
+    __CPROVER_assert(!stage || (d >= 384 && d < 768 && g == d && stop == 1 && mask == 1),
+                     "guest.stage_guard");
+    __CPROVER_assert((stage == 768) == (d == 767 && g == 767 && stop == 1 && mask == 1),
+                     "guest.stage_end");
+    __CPROVER_assert(!stage || (g*64 >= 24576 && g*64+63 < 49152), "guest.stage_range");
+    __CPROVER_assert(stage || !stream_complete(stage,g,1,1), "guest.stage_stop");
 #ifdef WITNESSES
+    __CPROVER_cover(stage == 768);
+    __CPROVER_cover(d == 384 && g == 384 && stop == 1 && !mask && !stage);
     __CPROVER_cover(d == 383 && x < 384 && y < 384);
     __CPROVER_cover(d == 384 && x == UINT32_MAX);
     __CPROVER_cover(accepted);

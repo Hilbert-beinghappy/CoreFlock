@@ -205,3 +205,29 @@ theorem remoteUnique (i j : Nat) (a : i < 384) (b : j < 384)
 theorem bounds (i : Nat) : localSlot i < 384 ∧ remoteSlot i < 384 :=
   ⟨Nat.mod_lt _ (by decide),Nat.mod_lt _ (by decide)⟩
 end SlotRoute
+
+namespace StreamManifest
+def complete (cursor id verified cleared : Nat) : Nat :=
+  if 384 ≤ cursor ∧ cursor < 768 ∧ id = cursor ∧ verified = 1 ∧ cleared = 1
+  then cursor + 1 else 0
+
+theorem accepted (c i v z : Nat) : complete c i v z ≠ 0 ↔
+    384 ≤ c ∧ c < 768 ∧ i = c ∧ v = 1 ∧ z = 1 := by
+  unfold complete
+  split <;> omega
+
+theorem sticky (i v z : Nat) : complete 0 i v z = 0 := by simp [complete]
+
+theorem terminal (c i v z : Nat) : complete c i v z = 768 ↔
+    c = 767 ∧ i = 767 ∧ v = 1 ∧ z = 1 := by
+  unfold complete
+  split <;> omega
+
+theorem layout (i j : Nat) (hi : 384 ≤ i) (h : i < 768) (hj : j < Entropy.block) :
+    24576 ≤ i*64 ∧ i*64+63 < 49152 ∧
+    805306368 ≤ 384*Entropy.block+j ∧ 384*Entropy.block+j < 807403520 ∧
+    807403520+7*Entropy.block = Preflight.pinned := by
+  have size : Preflight.pinned = 822083584 := by decide
+  unfold Entropy.block at *
+  omega
+end StreamManifest

@@ -107,3 +107,7 @@ SlotRoute.remoteForward
 SlotRoute.localUnique
 SlotRoute.remoteUnique
 SlotRoute.bounds
+StreamManifest.accepted
+StreamManifest.sticky
+StreamManifest.terminal
+StreamManifest.layout
