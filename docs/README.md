@@ -19,7 +19,7 @@ The trial action enum now uses the tag `enum cf_trial_action` so it can coexist 
 
 ## Implementation status
 
-Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). The C17 archive exports 22 functions across 17 module headers.
+Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). Check [job admission](m2-admission.md) with [cf_admit](../worker/cf_admission.c) before reading input. The C17 archive exports 23 functions across 18 module headers.
 
 The [two-host measurements](m2-duplex.md) use the [C test supervisor](../tests/duplex/peer.c) and [object transfer loops](../tests/duplex/objects.h). The supervisor connects the resident process to authenticated control and data streams.
 

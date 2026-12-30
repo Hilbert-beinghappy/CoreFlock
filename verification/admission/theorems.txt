@@ -1,0 +1,8 @@
+Admission.allow
+Admission.denied
+Admission.budget
+Admission.exact
+Admission.closed
+Admission.expired
+Admission.inherited
+Admission.boundary
