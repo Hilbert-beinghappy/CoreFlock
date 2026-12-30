@@ -9,6 +9,7 @@ id=$2
 cd "$(dirname "$0")/../.."
 case "$unit" in
     pace) mod=Pace ;;
+    mapping) mod=Mapping ;;
     *) exit 64 ;;
 esac
 export COREFLOCK_UNIT=$unit
