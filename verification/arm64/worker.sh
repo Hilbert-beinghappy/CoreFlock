@@ -22,6 +22,8 @@ case "$suite" in
     mapping) export_name=cf_check_mapping; overflow=18446744073709551616; rows=34
              prefix=$(head -1 tests/mapping/events.txt | cut -d ' ' -f 1-19) ;;
     octets) export_name=$'cf_decode32\ncf_encode32'; overflow=256; rows=16; prefix='0 0 0 0' ;;
+    receipt) export_name=cf_receipt_result; overflow=4294967296; rows=32
+          prefix=$(head -1 tests/receipt/events.txt | cut -d ' ' -f 1-9) ;;
     chunk) export_name=cf_chunk_end; overflow=4294967296; rows=40
           prefix=$(head -1 tests/chunk/events.txt | cut -d ' ' -f 1-23) ;;
     hello) export_name=cf_hello_ready; overflow=4294967296; rows=40
