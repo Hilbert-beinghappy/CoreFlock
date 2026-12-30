@@ -1,0 +1,9 @@
+/*@ assigns \nothing;
+    ensures \result.a == n / 16777216;
+    ensures \result.b == (n / 65536) % 256;
+    ensures \result.c == (n / 256) % 256;
+    ensures \result.d == n % 256;
+*/
+/*@ assigns \nothing;
+    ensures \result == v.a * 16777216 + v.b * 65536 + v.c * 256 + v.d;
+*/
