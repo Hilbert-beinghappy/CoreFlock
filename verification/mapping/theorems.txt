@@ -1,0 +1,14 @@
+Mapping.refinement
+Mapping.exclusive
+Mapping.exactProbe
+Mapping.exactPool
+Mapping.exactDeny
+Mapping.accepted
+Mapping.matching
+Mapping.bytes
+Mapping.oneByte
+Mapping.onePage
+Mapping.noWrap
+Mapping.diagnostic
+Mapping.production
+Mapping.wrongSize
