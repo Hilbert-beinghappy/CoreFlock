@@ -115,6 +115,14 @@ Sustained.bounds
 Sustained.unique
 Sustained.both
 Sustained.accounting
+SwapTrial.admitted
+SwapTrial.release
+SwapTrial.alternate
+SwapTrial.distinct
+SwapTrial.path
+SwapTrial.identity
+SwapTrial.publish
+SwapTrial.control
 Live.idle
 Live.stopped
 Live.evidence

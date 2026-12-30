@@ -79,7 +79,18 @@ void check_duplex(void)
     const uint32_t bound = object_budget(n >= 129);
     __CPROVER_assert((n >= 129 ? bound == 30000 : bound == 10000) &&
         !remaining(0,bound,bound), "duplex.stream_window");
+    const unsigned phase = swap_step(n,s,g,lane,bytes,observed);
+    __CPROVER_assert(!phase || (phase == n+1 && phase <= 7 && s == phase &&
+        g && g <= 96 && g == lane && bytes == 1 && observed == 1), "duplex.phase");
+    const unsigned move = swap_op(n,s);
+    if (move) {
+        const struct trial_key trial = {1,move,2097152};
+        __CPROVER_assert(move >= 321 && move <= 512 && object_id(trial) == swap_source(n-1,s)
+            && object_id(trial) == swap_source(n,3-s), "duplex.owner");
+    }
 #ifdef WITNESSES
+    __CPROVER_cover(phase == 7);
+    __CPROVER_cover(phase == 5);
     __CPROVER_cover(op == 129);
     __CPROVER_cover(op == 320);
     __CPROVER_cover(result == 1 && observed == 16384);

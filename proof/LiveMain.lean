@@ -23,3 +23,9 @@ def main : IO Unit := do
   for b in [false,true] do
     for n in [0,9999,10000,29999,30000] do
       IO.println (Deadline.remaining 0 n (StreamWindow.budget b))
+  for p in List.range 8 do
+    IO.println (SwapTrial.advance p (p+1) 96 96 1 1)
+  for p in [0,1,2,95,96] do
+    IO.println (SwapTrial.slot p)
+  for s in [1,2] do
+    IO.println (SwapTrial.operation 96 s)
