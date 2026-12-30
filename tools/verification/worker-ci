@@ -10,6 +10,7 @@ cd "$(dirname "$0")/../.."
 case "$unit" in
     pace) mod=Pace ;;
     octets) mod=Octets ;;
+    chunk) mod=Chunk ;;
     hello) mod=Hello ;;
     pair) mod=Pair ;;
     trial) mod=Trial ;;
@@ -27,7 +28,7 @@ spec=(proof/{lean-toolchain,lakefile.toml} "proof/$mod.lean" "proof/${mod}Main.l
 kernel=(worker/cf_"$unit".{c,h} tests/"$unit"/{detectors,replay}.c tests/ledger/detectors.c include/cf_slot.h
         verification/{gates,runtime}.sh tools/verification/wp/env.sh "$v/$unit.acsl"
         "$v"/{c.sh,mutations.sh,bounded.c,bounded.sh,wp.sh,wp-goals.txt})
-if [[ $unit == octets ]]; then kernel+=(verification/race/control.c); fi
+if [[ $unit == octets || $unit == chunk ]]; then kernel+=(verification/race/control.c); fi
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{worker-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
