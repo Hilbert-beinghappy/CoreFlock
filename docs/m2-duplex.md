@@ -226,3 +226,21 @@ Run 40 admitted the 3,248-byte prefix. Both peers reported IDLE and initiated 10
 Run 41 withheld even the initial data response from A. TLS checks succeeded on both lanes at both peers. B logged a handshake. Neither peer entered IDLE or completed a single short exchange. Both returned 1. A took 3,005 ms including wrapper overhead.
 
 Run 42 used new endpoints, distinct credentials and generation 60042 with unrestricted delivery. Both reached IDLE and returned 0. Each endpoint initiated 100 valid short exchanges and wrote exactly 3,248 bytes per lane. A and B recorded median round trips of 5,460,360 and 5,480,157 ns respectively. This checks fresh admission after loss. It does not resume an unresolved transaction.
+
+## Resident confirmation of exchanges
+
+The `swap` path now sends four local completion records per pair after binding ticket 1. Ticket numbers 2 through 385 identify the reservation, verified transfer, commit and settlement of pairs 1 through 96. For each phase the supervisor requires both transports to remain open and waits for the resident worker to return the expected state. The local pipe exchange shares the pair deadline. The directory parity change requires a settling reply. The next reservation requires an idle reply after retirement.
+
+A successful 96-pair run therefore includes 4,608 bytes of local completion records and 384 reply bytes on each endpoint in addition to the binding exchange. These local bytes are excluded from network counters. The supervisor remains responsible for the truth of its evidence. The resident verifies the sequence and state transitions without inspecting slot contents.
+
+Linux AMD64 batch `duplex-ci-17` audited 153 declarations, compared 517 trace rows and passed 178 bounded properties with 20 witnesses. GCC and Clang passed both build profiles. The four runtime checks passed with four TSan startup conflicts. The release SHA-256 was `2349e545be4ce1b34b00acc37b829a44a89f186ceac8aaa16ee9d899f3862113`.
+
+Run 43 passed on both workers. All sampled paths were direct. Both processes completed [96 pairs](m2-swap-43.csv) and agreed on [192 transfers](m2-move-43.csv). Each wrote 9,392 control and 201,919,664 data bytes including warmup. The measured intervals include resident confirmations. They span different network conditions from run 34 and cannot isolate the cost of a local confirmation.
+
+| Round | A total ms | B total ms | A pair p95 ms | B pair p95 ms | A max ms | B max ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 114962 | 114880 | 8488 | 8488 | 8701 | 8661 |
+| 1 | 130016 | 130079 | 7984 | 7983 | 10027 | 10029 |
+| 2 | 101683 | 101682 | 4749 | 4748 | 4811 | 4811 |
+
+Using the slower endpoint of the slowest round gives 4.06496875 seconds per pair. The projected time for 768 pairs alone is 3,121.896 seconds before initial fill and other work. Three times that estimate exceeds a two-hour authorization. Recalibrate before scheduling the larger experiment.

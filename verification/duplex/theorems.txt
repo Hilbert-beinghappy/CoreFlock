@@ -147,3 +147,7 @@ Pressure.expired
 Pressure.duration
 Pressure.held
 Pressure.maximum
+Supervisor.bounded
+Supervisor.unique
+Supervisor.guarded
+Supervisor.cycle

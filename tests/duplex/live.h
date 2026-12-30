@@ -41,4 +41,10 @@ static inline unsigned renew(uint64_t last, uint64_t now, unsigned seq, unsigned
     return remaining(last,now,30000) && seq && seq <= 24 && observed == seq &&
            full == 1 && live == 1 && !revoked ? seq : 0;
 }
+
+static inline unsigned supervisor_ticket(unsigned pair_id, unsigned event)
+{
+    if (!pair_id || pair_id > 96 || event < 2 || event > 5) return 0;
+    return 4u*(pair_id-1u) + event;
+}
 #endif

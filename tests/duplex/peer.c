@@ -255,7 +255,8 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report,report ? 16u : 1u)) return 1;
     if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
     if (report >= 3 && report <= 5 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
-    if ((report == 0 || report == 6) && !swap_trial(f,&mtr,role,g,report)) return 1;
+    if ((report == 0 || report == 6) &&
+        !swap_trial(f,&mtr,role,g,report,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
                          (unsigned long long)mtr.bytes[1]) < 0) return 1;
