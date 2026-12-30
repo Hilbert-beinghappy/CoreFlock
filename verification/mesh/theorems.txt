@@ -1,0 +1,10 @@
+Mesh.exactPorts
+Mesh.restricted
+Mesh.macExcluded
+Mesh.othersExcluded
+Mesh.nonTCP
+Mesh.otherPorts
+Mesh.otherDestinations
+Mesh.directions
+Mesh.allPaths
+Mesh.noCapacity
