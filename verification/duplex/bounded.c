@@ -179,7 +179,14 @@ void check_duplex(void)
     __CPROVER_assert(!propose_span(current,0,previous), "duplex.old_version");
     __CPROVER_assert(!end || cf_decode32(hdr.word[7]) == object_version(k.op),
                      "duplex.version_bound");
+    const int replayed = old_content(g,n,s,guard,digest);
+    __CPROVER_assert(replayed == (g == 516 && n == 2097152 && s == 1 &&
+        guard == 1 && !digest), "duplex.replayed");
+    __CPROVER_assert(!replayed || !finish_span(current,2080768,2097152,16384,digest),
+                     "duplex.no_receipt");
+    __CPROVER_assert(!old_content(g,n,s,guard,guard), "duplex.ambiguous");
 #ifdef WITNESSES
+    __CPROVER_cover(replayed);
     __CPROVER_cover(fresh == 16384 && g == 6);
     __CPROVER_cover(g == 511 && page == 2093056);
     __CPROVER_cover(g == UINT32_MAX && page == 2097152);

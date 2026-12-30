@@ -466,18 +466,49 @@ static int withheld_trial(struct streams f, struct meter *meter, unsigned role,
                         meter->bytes[0]-ctrl,meter->received[0]-replies);
 }
 
-static int old_exchange(struct swap_trial *t)
+/* Inject a stale payload under a current header. No positive receipt is sent. */
+static int stale_payload(struct swap_trial *t, struct deadline limit,
+                         struct trial_key key, const char original[64], const char current[64])
+{
+    const int tx = t->role == 2;
+    unsigned char *slot = t->slots[0];
+    if (tx)
+        for (uint32_t i=0; i<key.total; ++i) slot[i] ^= 255u;
+    uint32_t pos = 0;
+    while (pos < key.total) {
+        struct span_header h = make_span(key,pos);
+        const int fd = tx ? t->f.dw : t->f.dr;
+        if (!channels_open(t->f) || !io(limit,t->meter,1,fd,&h,sizeof h,tx)) return 0;
+        const uint32_t end = propose_span(key,pos,h);
+        if (end <= pos || end > key.total || end-pos != 16384 ||
+            !io(limit,t->meter,1,fd,slot+pos,end-pos,tx)) return 0;
+        if (end == key.total) {
+            if (tx) return 1;
+            char actual[64];
+            if (!hash_buffer(limit,slot,key.total,actual) ||
+                !old_content(key.op,end,1,!memcmp(original,actual,64),!memcmp(current,actual,64)) ||
+                finish_span(key,pos,end,end-pos,0)) return 0;
+            return wipe_slot(slot);
+        }
+        if (finish_span(key,pos,end,end-pos,0) != 1) return 0;
+        pos = end;
+    }
+    return 0;
+}
+
+static int old_exchange(struct swap_trial *t, int payload)
 {
     const int owner = t->role == 1;
     struct deadline limit = {0,45000};
     const struct trial_key put = {t->generation,515,2097152};
     const struct trial_key get = {t->generation,516,2097152};
     unsigned char *slot = t->slots[0];
-    char expected[64];
+    char expected[64], original[64] = {0};
     const struct fixture spec = {put.total,expected,UINT32_MAX};
     if (!sample_ms(&limit.start)) return 0;
     if (owner) {
-        if (getrandom(slot,put.total,0) != put.total) return 0;
+        if (getrandom(slot,put.total,0) != put.total ||
+            (payload && !hash_buffer(limit,slot,put.total,original))) return 0;
         for (uint32_t i=0; i<put.total; ++i) slot[i] ^= 255u;
         if (!hash_buffer(limit,slot,put.total,expected)) return 0;
     }
@@ -488,11 +519,15 @@ static int old_exchange(struct swap_trial *t)
         !hold_signal(t,limit,get.op,1,2)) return 0;
     struct span_header header = make_span(get,0);
     if (propose_span(get,0,header) != 16384) return 0;
-    struct span_header bad = header;
-    bad.word[7] = cf_encode32(1);
-    if (!owner) header = bad;
-    if (!io(limit,t->meter,1,owner ? t->f.dr : t->f.dw,&header,sizeof header,!owner) ||
-        memcmp(&bad,&header,sizeof bad) || propose_span(get,0,header)) return 0;
+    if (payload) {
+        if (!stale_payload(t,limit,get,original,expected)) return 0;
+    } else {
+        struct span_header bad = header;
+        bad.word[7] = cf_encode32(1);
+        if (!owner) header = bad;
+        if (!io(limit,t->meter,1,owner ? t->f.dr : t->f.dw,&header,sizeof header,!owner) ||
+            memcmp(&bad,&header,sizeof bad) || propose_span(get,0,header)) return 0;
+    }
     if (owner && !reject_slot(t,limit,1)) return 0;
     if (!hold_signal(t,limit,get.op,1,3)) return 0;
     if (!owner && (!reject_slot(t,limit,1) || !wipe_slot(slot))) return 0;
@@ -500,17 +535,18 @@ static int old_exchange(struct swap_trial *t)
 }
 
 static int old_trial(struct streams f, struct meter *m, unsigned role,
-                     unsigned generation, int command, int reply)
+                     unsigned generation, int command, int reply, int payload)
 {
     if (role != 1 && role != 2) return 0;
     struct swap_trial t = {f,m,generation,role,0,0,{malloc(2097152),NULL},command,reply};
     if (!t.slots[0]) return 0;
-    const int ok = old_exchange(&t);
+    const int ok = old_exchange(&t,payload);
     const int cleared = wipe_slot(t.slots[0]);
     free(t.slots[0]);
-    const unsigned ctrl[] = {3344,3280}, data[] = {2106544,3296};
+    const unsigned ctrl[] = {3344,3280}, data[] = {2106544,payload ? 2106544u : 3296u};
     return ok && cleared && m->bytes[0] == ctrl[role-1] && m->bytes[1] == data[role-1] &&
            m->received[0] == ctrl[2-role] && m->received[1] == data[2-role] &&
-           printf("old-version 516 2 1 48 0 0\n") > 0;
+           (payload ? puts("old-content 516 2 1 2097152 0 0") :
+                      puts("old-version 516 2 1 48 0 0")) >= 0;
 }
 #endif
