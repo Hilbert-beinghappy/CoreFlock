@@ -418,8 +418,13 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
         !object_exchange(t->f,t->meter,slot,get,spec,!owner,report)) return 0;
     const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (after < before || after-before != 2103296) return 0;
-    const int corrupt = report == 10;
-    if (corrupt && owner) slot[get.total-1] ^= 1u;
+    const int corrupt = report == 10 || report == 11;
+    if (owner && report == 10) slot[get.total-1] ^= 1u;
+    if (owner && report == 11) {
+        unsigned char *target = slot+page_offset(511);
+        if (!memcmp(target,slot,4096)) return 0;
+        memcpy(target,slot,4096);
+    }
     char observed[64];
     const int hashed = hash_buffer(limit,slot,get.total,observed);
     const unsigned action = slot_action(hashed != 0,hashed && !memcmp(observed,expected,64));
@@ -430,6 +435,7 @@ static int hold_exchange(struct swap_trial *t, unsigned ticket, int report)
         if (!hold_signal(t,limit,1,7)) return 0;
         if (!owner && (!reject_slot(t,limit,ticket) || !wipe_slot(slot))) return 0;
         if (!hold_signal(t,limit,2,8)) return 0;
+        if (report == 11) return printf("wrong-page 514 511 2097152 0 0\n") > 0;
         return printf("corrupt 514 1 0 0\n") > 0;
     }
     if (action != 1) return 0;

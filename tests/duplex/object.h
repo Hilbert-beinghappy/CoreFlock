@@ -102,4 +102,9 @@ static inline unsigned slot_action(unsigned hashed, unsigned same)
     if (!same) return 2;
     return same == 1 ? 1u : 0u;
 }
+
+static inline unsigned page_offset(unsigned page)
+{
+    return page < 512 ? 4096u*page : 2097152u;
+}
 #endif
