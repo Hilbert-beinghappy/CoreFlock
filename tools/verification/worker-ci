@@ -1,0 +1,41 @@
+#!/bin/bash
+# Reproduce one complete proof and C run on the same worker sources.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+test "$#" = 2 && [[ $2 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+unit=$1
+id=$2
+cd "$(dirname "$0")/../.."
+case "$unit" in
+    pace) mod=Pace ;;
+    *) exit 64 ;;
+esac
+export COREFLOCK_UNIT=$unit
+out=.local/verification/$id
+mkdir -p .local/verification
+mkdir "$out"
+v=verification/$unit
+common=("docs/m2-$unit.md" "tests/$unit"/{events,expected}.txt)
+spec=(proof/{lean-toolchain,lakefile.toml} "proof/$mod.lean" "proof/${mod}Main.lean" "$v"/{lean.sh,theorems.txt})
+kernel=(worker/cf_"$unit".{c,h} tests/"$unit"/{detectors,replay}.c tests/ledger/detectors.c include/cf_slot.h
+        verification/{gates,runtime}.sh tools/verification/wp/env.sh "$v/$unit.acsl"
+        "$v"/{c.sh,mutations.sh,bounded.c,bounded.sh,wp.sh,wp-goals.txt})
+shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{worker-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/lean.log"
+awk '
+  /^ACSL-BEGIN$/ {starts++; active=1; next}
+  /^ACSL-END$/ {ends++; active=0; next}
+  active {print}
+  END {if (active || starts != 1 || ends != 1) exit 1}
+' "$out/lean.log" > "$out/contract"
+test -s "$out/contract"
+diff -u "$v/$unit.acsl" "$out/contract"
+digest=$(shasum -a 256 "tests/$unit/expected.txt" | cut -d ' ' -f1)
+test "$(grep -Fxc "$digest  trace" "$out/lean.log")" = 1
+shasum -a 256 -c "$out/inputs" > "$out/before-c"
+bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
+test "$(grep -Fxc "COMPLETE C $unit" "$out/c.log")" = 1
+shasum -a 256 -c "$out/inputs" > "$out/after-c"
+echo "PASS $unit Linux AMD64 $id"

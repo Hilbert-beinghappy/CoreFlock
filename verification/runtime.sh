@@ -7,6 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
+    pace) unit=pace; suite=pace; overflow=4294967296; fixture=tests/pace/detectors.c ;;
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
     swap|views) unit=bytes; suite=$1; overflow=4294967296 ;;
@@ -27,6 +28,12 @@ if [[ $suite == lifetime ]]; then sources=(src/cf_cell.c src/cf_slot.c src/cf_by
 if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
+header="include/cf_$unit.h"
+if [[ $unit == pace ]]; then
+    sources=(worker/cf_pace.c tests/pace/replay.c)
+    header=worker/cf_pace.h
+    common+=(-Iworker)
+fi
 if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
@@ -58,7 +65,7 @@ check_trace() {
 
 test -s "$events" && test -s "$expected" || fail 'empty fixture'
 test "$(wc -l < "$events")" = "$(wc -l < "$expected")" || fail 'incomplete trace'
-sha256sum "${sources[@]}" "include/cf_$unit.h" "$fixture" "$events" "$expected" | tee runtime/inputs
+sha256sum "${sources[@]}" "$header" "$fixture" "$events" "$expected" | tee runtime/inputs
 for cc in gcc-13 clang-18; do
     "$cc" --version | tee "runtime/$cc.version"
     if [[ $cc == gcc-13 ]]; then version=$("$cc" -dumpfullversion); else version=$("$cc" -dumpversion); fi
@@ -82,6 +89,7 @@ done
 
 case_no=0
 prefix="0 0 1 0"
+if [[ $suite == pace ]]; then prefix="0 0 1 0 1"; fi
 if [[ $suite == views ]]; then prefix="0 0 1 0 0 0 0"; fi
 if [[ $suite == swap ]]; then prefix="0 0 1"; fi
 if [[ $suite == fragment ]]; then prefix="8388608 0 0"; fi

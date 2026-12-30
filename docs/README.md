@@ -175,3 +175,11 @@ This checks limits before allocating any pages. The physical mapping, retention 
 ## Private route checks
 
 The [four-worker report](mesh-connectivity.md) separates policy verification, first attempts, retries and teardown. The two TCP ports were reachable in all twelve directions after retries. The capacity experiments remain limited to A and B.
+
+## M2 send admission
+
+Run `bash tools/verification/worker-ci pace BATCH_ID` and `bash tools/verification/arm64 NEW_BATCH_ID pace`. The [outbound rule](m2-pace.md) uses eight bytes of state per direction. A permit covers one immediate write. Its rolling bound applies to admitted bytes. D06 still requires the actual network, stop and cleanup measurements.
+
+Batch `pace-ci-01` rechecked 12 Lean declarations, the generated ACSL clauses and 22 decisions. All 54 WP goals passed for one function with four exits and four stores. CBMC checked 58 properties and reached six witnesses for one serialized call with arbitrary 32-bit words. All four native AMD64 builds and four independent sanitizer runs matched the trace. TSan retried 18 test and 17 control startup conflicts. The replay caught five mutations covering deadline, cancellation, chunk size, tick reuse and terminal state. The joint input manifest SHA-256 was `d9cb9fcbcee14da3a76a3d06d1ceb3cfdcd326bbda3cbcd1733b65d7c636904e`.
+
+On native ARM64, `pace-arm-01` passed all four GCC and Clang debug and release configurations, ABI controls and 20 malformed-input checks. The input manifest SHA-256 was `6840a67bda0b69916d04f60aa83678a8582627c2e690598eba713f5346d28c3f`. The local runner checks 32 GiB by default. For an authorized temporary local run, `COREFLOCK_ARM_EPHEMERAL=1` selects a 4 GiB reserve with a 3,500 MiB container cap and equal combined limit. Build outputs live in tmpfs. The runner checks removal of the labelled container before returning success. Evidence and pinned tools are retained. Remote build limits are unchanged.

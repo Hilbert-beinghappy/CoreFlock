@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+source verification/arm64/sdk.sh
+suite=$1
+case "$suite" in
+    pace) export_name=cf_permit; prefix='0 0 1 0 1'; rows=22 ;;
+    *) exit 64 ;;
+esac
+out=arm
+mkdir "$out"
+sed -n '/^strict=(/,/^amd64=/p' verification/link/c.sh > "$out/common"
+source "$out/common"
+test "$(wc -l < "tests/$suite/events.txt")" = "$rows"
+test "$(wc -l < "tests/$suite/expected.txt")" = "$rows"
+for cc in gcc-13 clang-18; do
+    [[ $("$cc" -dumpmachine) == aarch64*-linux-gnu ]]
+    base=("$cc" --sysroot="$PWD/sdk" -B"$PWD/sdk/usr/bin/" "${strict[@]}" -Iworker)
+    if [[ $cc == clang-18 ]]; then base+=(--gcc-toolchain="$PWD/sdk/usr"); fi
+    for mode in debug release; do
+        flags=(-O0 -g3)
+        if [[ $mode == release ]]; then flags=(-O2 -DNDEBUG); fi
+        compile=("${base[@]}" "${flags[@]}")
+        if "${compile[@]}" -DBAD_ABI -fsyntax-only "tests/$suite/detectors.c" 2> err; then exit 1; fi
+        grep -Fq "intentional $suite ABI mismatch" err
+        "${compile[@]}" -c "worker/cf_$suite.c" -o worker.o
+        check_elf AArch64 REL worker.o
+        symbols --syms worker.o | diff -u <(echo "$export_name") -
+        "${compile[@]}" "tests/$suite/replay.c" worker.o -o replay
+        check_elf AArch64 DYN replay
+        sha256sum worker.o replay
+        ./replay < "tests/$suite/events.txt" > actual 2> err
+        test ! -s err
+        cmp "tests/$suite/expected.txt" actual
+        for bad in '' "$prefix" "$prefix 4294967296" "$prefix -1" "$prefix 1 2"; do
+            rc=0
+            ./replay <<< "$bad" > actual 2> err || rc=$?
+            test "$rc" = 2
+            test ! -s actual
+            grep -Fxq 'invalid input at row 1' err
+        done
+        echo "PASS ARM64 $cc $mode $suite"
+    done
+done
+echo 'COMPLETE native ARM64'
