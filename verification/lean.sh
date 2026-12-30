@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Ledger.lean Bridge.lean Main.lean Range.lean RangeMain.lean)
+sources=(Ledger.lean Bridge.lean Main.lean Range.lean RangeMain.lean RangeBridge.lean RangeRules.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -20,7 +20,7 @@ diff -u ../verification/theorems.txt found
 lake build
 test -s .lake/build/lib/lean/Ledger.olean
 test -s .lake/build/lib/lean/Range.olean
-{ echo 'import Bridge'; echo 'import Range'; sed 's/^/#print axioms /' found; } > Audit.lean
+{ echo 'import Bridge'; echo 'import RangeBridge'; sed 's/^/#print axioms /' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
@@ -57,3 +57,9 @@ lake env lean -DwarningAsError=true --run RangeMain.lean ../tests/range/events.t
 test "$(wc -l < range.out)" -eq 72
 diff -u ../tests/range/expected.txt range.out
 sha256sum Range.lean RangeMain.lean ../tests/range/events.txt range.out
+echo RANGE-BEGIN
+lake env lean -DwarningAsError=true --run RangeRules.lean
+echo RANGE-END
+echo RANGE-TRACE-BEGIN
+cat range.out
+echo RANGE-TRACE-END

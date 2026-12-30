@@ -1,5 +1,5 @@
 name = "coreflock"
-defaultTargets = ["ledger", "Range"]
+defaultTargets = ["ledger", "RangeBridge"]
 
 [leanOptions]
 warningAsError = true
@@ -12,6 +12,9 @@ name = "Bridge"
 
 [[lean_lib]]
 name = "Range"
+
+[[lean_lib]]
+name = "RangeBridge"
 
 [[lean_exe]]
 name = "ledger"
