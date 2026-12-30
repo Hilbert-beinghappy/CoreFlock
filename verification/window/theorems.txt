@@ -1,0 +1,5 @@
+Window.exact
+Window.fit
+Window.within
+Window.overhead
+Window.slow

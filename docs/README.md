@@ -21,7 +21,7 @@ The trial action enum now uses the tag `enum cf_trial_action` so it can coexist 
 
 The [read-only CLI](../cli/preview.c) checks [admission requests](m2-preview.md) against an owner-supplied snapshot. The [single-job worker](../cli/job.c) accepts [page tests and status queries](m2-job.md).
 
-Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). Check [job admission](m2-admission.md) with [cf_admit](../worker/cf_admission.c) before reading input. Use [cf_digit](../worker/cf_decimal.c) for [lossless decimal fields](m2-decimal.md). Use [cf_visit](../worker/cf_visit.c) for the [two-pass block order](m2-visit.md). Check [completion records](m2-progress.md) with [cf_progress](../worker/cf_progress.c). The C17 archive exports 26 functions across 21 module headers.
+Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). Check [job admission](m2-admission.md) with [cf_admit](../worker/cf_admission.c) before reading input. Use [cf_digit](../worker/cf_decimal.c) for [lossless decimal fields](m2-decimal.md). Use [cf_visit](../worker/cf_visit.c) for the [two-pass block order](m2-visit.md). Check [completion records](m2-progress.md) with [cf_progress](../worker/cf_progress.c). Size the [trial window](m2-window.md) with [cf_window](../worker/cf_window.c). The C17 archive exports 27 functions across 22 module headers.
 
 The [two-host measurements](m2-duplex.md) use the [C test supervisor](../tests/duplex/peer.c) and [object transfer loops](../tests/duplex/objects.h). The supervisor connects the resident process to authenticated control and data streams.
 
