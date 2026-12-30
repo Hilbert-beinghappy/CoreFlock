@@ -1,0 +1,9 @@
+Ingress.dualStack
+Ingress.ports
+Ingress.paired
+Ingress.unrelated
+Ingress.otherPort
+Ingress.udp
+Ingress.icmp
+Ingress.permitted
+Ingress.blocked
