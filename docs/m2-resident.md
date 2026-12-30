@@ -1,0 +1,9 @@
+# Resident worker process
+
+Run one Linux process per local authority. A trusted supervisor opens private pipes before launch. Standard input carries local completion records. Standard output returns one phase byte per successful decision. File descriptors 3, 4 and 5 are independent read ends for owner withdrawal, control loss and data loss. A byte, EOF or error on any guard ends the process. The supervisor closes the corresponding guard on authority loss and must enforce the shorter of its own remaining lease and the process limit. Never connect a peer directly to this interface.
+
+Each 12-byte record contains three big-endian unsigned 32-bit words. The first is a single-use local completion ticket starting at 1. The second is the [event](m2-service.md). The third is local evidence. The supervisor binds each ticket to a specific generation and operation. It must discard pipes at teardown, authenticate both lanes and validate durable effects before attesting them. A newly launched worker must have fresh pipes. No peer-supplied flags may substitute for these observations.
+
+The sole writer holds a phase and the next ticket. It checks guard readiness before consuming bytes and before replying. A terminal decision emits nothing. Each accepted record consumes one ticket. The last ticket ends the process without wrapping. Linux poll, monotonic time, exclusive nonblocking pipe ownership and the delivery of withdrawal are adapter assumptions. The local cutoff is two hours from launch. The supervisor is responsible for earlier cancellation including suspend. A stopped worker leaves recovery with the owner.
+
+V02, V03, V05 and V08 require exclusive live authority. V06 and V09 retain cleanup on all exits. V01, V04 and V10 remain obligations of the local evidence producer. These tests cover the local process boundary. Network authentication and storage effects require integration runs.
