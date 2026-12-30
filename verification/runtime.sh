@@ -10,6 +10,7 @@ case "${1:-slot}" in
     session|record|resident|duplex) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
+    site) unit=site; suite=site; overflow=4294967296; fixture=tests/site/detectors.c ;;
     service) unit=service; suite=service; overflow=4294967296; fixture=tests/service/detectors.c ;;
     receipt) unit=receipt; suite=receipt; overflow=4294967296; fixture=tests/receipt/detectors.c ;;
     chunk) unit=chunk; suite=chunk; overflow=4294967296; fixture=tests/chunk/detectors.c ;;
@@ -39,7 +40,7 @@ if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 header="include/cf_$unit.h"
-if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == chunk || $unit == service || $unit == receipt || $unit == octets ]]; then
+if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == chunk || $unit == service || $unit == site || $unit == receipt || $unit == octets ]]; then
     sources=("worker/cf_$unit.c" "tests/$unit/replay.c")
     header="worker/cf_$unit.h"
     common+=(-Iworker)
@@ -126,6 +127,7 @@ done
 case_no=0
 prefix="0 0 1 0"
 if [[ $suite == mapping ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
+if [[ $suite == site ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-23); fi
 if [[ $suite == service ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-7); fi
 if [[ $suite == receipt ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-9); fi
 if [[ $suite == chunk ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-23); fi

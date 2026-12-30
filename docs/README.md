@@ -19,6 +19,8 @@ The trial action enum now uses the tag `enum cf_trial_action` so it can coexist 
 
 ## Implementation status
 
+Before combining worker capacity use [cf_site_distinct](../worker/cf_site.c) to check [physical placement](m2-site.md). The C17 archive exports 22 functions across 17 module headers.
+
 The [two-host measurements](m2-duplex.md) use the [C test supervisor](../tests/duplex/peer.c) and [object transfer loops](../tests/duplex/objects.h). The supervisor connects the resident process to authenticated control and data streams.
 
 CoreFlock aims to share spare computing capacity while each machine keeps control of its own resources. The current C17 core handles [slot accounting](m1-slot.md), [byte ranges](m1-range.md), [lease transfers](m1-lease.md), [byte access](m1-bytes.md), [managed cells](m1-cell.md) and [last use](m1-use.md). The [integrated checks](m1-amd64.md) cover these components on Linux AMD64 in Docker. Distributed RAM, GPU execution and the cluster CLI remain pending.
