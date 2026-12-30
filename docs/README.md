@@ -247,4 +247,6 @@ The session-ci-01 input digest was `3b6f2f092488a05a92f2dd3960c675b4a2afdf948267
 
 ### Bounded handshake probe
 
+See [live record checks](m2-live-binding.md) for two-lane transport receipts and the incomplete first attempt at a truncation test.
+
 Run `bash tools/verification/record-ci NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH record`. The [probe](m2-record.md) emits or verifies a single bounded record. The record-ci-01 and record-arm-01 batches matched 54 observations, audited 52 Lean declarations and passed 21 CBMC properties with six witnesses. The symbolic check covers arbitrary record contents, length, stream status and expected fields for the diagnostic roles. The command parser and stdio are test adapters, checked dynamically on both architectures. The AMD64 controls passed with three TSan control startup conflicts. The input digests were `4c8adbaf94ae1a5e5343b3ddf285c7877b261e35bd29e3f446dfd09aeddc90d5` and `c5cbbabdaf008ac6b786cc29394e76b320c5b33bbaa76dcbf3a172b96405360e`. The AMD64 GCC release executable had SHA-256 `fa85fd35c9123f5511dda8b53cf986b4877e8ee1662e2517ba5ed58e53169955`.
