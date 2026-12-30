@@ -1,0 +1,21 @@
+# Rust build output
+/target/
+
+# Local proof artifacts and private reference documents
+/.lake/
+/proof/.lake/
+/*.pdf
+
+# Machine-specific configuration and credentials
+/.local/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519
+id_rsa
+
+# macOS metadata on external volumes
+.DS_Store
+._*
