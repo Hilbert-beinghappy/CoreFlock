@@ -8,6 +8,14 @@ unit=$1
 id=$2
 cd "$(dirname "$0")/../.."
 case "$unit" in
+    swap)
+        trace=SWAP-TRACE
+        docs=(docs/m1-bytes.md)
+        modules=(proof/{Swap,SwapMain}.lean)
+        cfiles=(include/cf_{slot,bytes}.h src/cf_{slot,bytes}.c tools/verification/wp/env.sh
+                verification/bytes/{bounded.c,bounded.sh,wp.sh,wp-goals.txt,bytes.acsl}
+                verification/swap/{bounded.c,matrix.txt})
+        ;;
     lifetime)
         trace=LIFETIME-TRACE
         docs=(docs/m1-use.md docs/m1-cell.md)
@@ -43,8 +51,12 @@ awk -v tag="$trace" '
 ' "$out/lean.log" > "$out/checked.trace"
 test -s "$out/checked.trace"
 diff -u "tests/$unit/expected.txt" "$out/checked.trace"
+if [[ $unit == swap ]]; then
+    grep -E '^[a-f0-9]{64}  matrix$' "$out/lean.log" | diff -u "$v/matrix.txt" -
+fi
 shasum -a 256 -c "$out/inputs" > "$out/before-c"
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/c.log"
 test "$(grep -Fxc "COMPLETE C $unit" "$out/c.log")" = 1
+if [[ $unit == swap ]]; then grep -Fx 'COMPLETE swap matrix' "$out/c.log"; fi
 shasum -a 256 -c "$out/inputs" > "$out/after-c"
 echo "PASS $unit Linux AMD64 $id"
