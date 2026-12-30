@@ -1,0 +1,13 @@
+/*@ assigns \nothing;
+    behavior small:
+      assumes n == 384 && f > 0 && x > 0 && l > 0 && 36*f + 72*x + 3*l <= t;
+      ensures \result == 36*f + 72*x + 3*l;
+    behavior large:
+      assumes n == 1536 && f > 0 && x > 0 && l > 0 && 144*f + 288*x + 3*l <= t;
+      ensures \result == 144*f + 288*x + 3*l;
+    behavior reject:
+      assumes !((n == 384 && f > 0 && x > 0 && l > 0 && 36*f + 72*x + 3*l <= t) || (n == 1536 && f > 0 && x > 0 && l > 0 && 144*f + 288*x + 3*l <= t));
+      ensures \result == 0;
+    complete behaviors;
+    disjoint behaviors;
+*/

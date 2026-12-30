@@ -11,6 +11,7 @@ case "${1:-slot}" in
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     progress) unit=progress; suite=progress; overflow=4294967296; fixture=tests/progress/detectors.c ;;
+    window) unit=window; suite=window; overflow=4294967296; fixture=tests/window/detectors.c ;;
     visit) unit=visit; suite=visit; overflow=4294967296; fixture=tests/visit/detectors.c ;;
     decimal) unit=decimal; suite=decimal; overflow=18446744073709551616; fixture=tests/decimal/detectors.c ;;
     admission) unit=admission; suite=admission; overflow=18446744073709551616; fixture=tests/admission/detectors.c ;;
@@ -44,7 +45,7 @@ if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 header="include/cf_$unit.h"
-if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == chunk || $unit == service || $unit == site || $unit == admission || $unit == progress || $unit == visit || $unit == decimal || $unit == receipt || $unit == octets ]]; then
+if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == chunk || $unit == service || $unit == site || $unit == admission || $unit == progress || $unit == window || $unit == visit || $unit == decimal || $unit == receipt || $unit == octets ]]; then
     sources=("worker/cf_$unit.c" "tests/$unit/replay.c")
     header="worker/cf_$unit.h"
     common+=(-Iworker)
@@ -147,6 +148,7 @@ case_no=0
 prefix="0 0 1 0"
 if [[ $suite == mapping ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
 if [[ $suite == progress ]]; then prefix=$(head -1 "$events" | cut -d " " -f 1-10); fi
+if [[ $suite == window ]]; then prefix="384 1 1 1"; fi
 if [[ $suite == visit ]]; then prefix="384 1 0"; fi
 if [[ $suite == decimal ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-2); fi
 if [[ $suite == admission ]]; then prefix=$(head -1 "$events" | cut -d ' ' -f 1-19); fi
