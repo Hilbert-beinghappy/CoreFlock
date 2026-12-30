@@ -7,7 +7,7 @@ test "$(uname -sm)" = 'Linux x86_64'
 mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
-    session|record|resident|duplex) unit=$1; suite=$1 ;;
+    session|record|resident|duplex|preview) unit=$1; suite=$1 ;;
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
     octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     decimal) unit=decimal; suite=decimal; overflow=18446744073709551616; fixture=tests/decimal/detectors.c ;;
@@ -61,6 +61,10 @@ if [[ $unit == resident ]]; then
     events=/dev/null
     common+=(-Iworker -DCF_RESIDENT_TEST)
 fi
+if [[ $unit == preview ]]; then
+    sources=(worker/cf_admission.c worker/cf_decimal.c cli/preview.c)
+    common+=(-Iworker)
+fi
 if [[ $unit != slot ]]; then common+=("-DTEST_${unit^^}"); fi
 
 report() { printf '%s\n' "$*" | tee -a runtime/summary; }
@@ -92,7 +96,10 @@ check_trace() {
 
 # The fixed session integration replay takes no input. Its two compiler
 # builds and trace comparisons run in verification/session/build.sh.
-if [[ $unit == resident ]]; then
+if [[ $unit == preview ]]; then
+    test "$(wc -l < "$expected")" = 23
+    sha256sum "${sources[@]}" cli/preview.h "$events" "$expected" preview/context | tee runtime/inputs
+elif [[ $unit == resident ]]; then
     test "$(wc -l < "$expected")" = 9
     sha256sum "${sources[@]}" worker/resident.h "$expected" | tee runtime/inputs
 elif [[ $unit == session || $unit == duplex || $unit == record ]]; then
@@ -164,7 +171,11 @@ fi
 run_detector() {
     local name=$1 input=$2 attempt max_starts=48
     for ((attempt=1; attempt<=max_starts; ++attempt)); do
-        capture "$name" "runtime/$name" < "$input"
+        if [[ $unit == preview && $input == "$events" ]]; then
+            capture "$name" "runtime/$name" < "$input" 3<preview/context
+        else
+            capture "$name" "runtime/$name" < "$input"
+        fi
         if [[ $tool != thread || $rc == 0 ]] ||
            ! grep -Eq '^ThreadSanitizer: CHECK failed: tsan_platform_linux.cpp:[0-9]+ .*personality.*ADDR_NO_RANDOMIZE' "runtime/$name.err" ||
            test -s "runtime/$name.out" ||
@@ -199,7 +210,7 @@ for tool in address undefined leak thread; do
     if [[ $tool == thread ]]; then flags+=(-pthread); fi
     build "$tool" "${flags[@]}" "${sources[@]}"
     nm "runtime/$tool" | grep -F "$symbol" > "runtime/$tool.symbols" || fail "$tool runtime missing"
-    if [[ ( $unit == session || $unit == duplex || $unit == record || $unit == resident ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
+    if [[ ( $unit == session || $unit == duplex || $unit == record || $unit == resident || $unit == preview ) && $tool == thread ]]; then fixture=verification/race/control.c; fi
     build "$tool.control" "${flags[@]}" "-DBAD_${tool^^}" "$fixture"
     run_detector "$tool" "$events"
     check_trace "$tool"
