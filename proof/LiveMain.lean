@@ -43,3 +43,5 @@ def main : IO Unit := do
     let (next,code) := FormalMeter.step state 1 18000000 e 30000 r l 1024
     IO.println s!"{code} {next.last} {next.ctrl} {next.data}"
     state := next
+  for mode in List.range 9 do
+    IO.println s!"{SwapCalibration.workload mode} {SwapCalibration.alarmSeconds mode}"

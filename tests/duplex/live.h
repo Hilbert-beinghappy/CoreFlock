@@ -88,4 +88,13 @@ static inline int reconciled(uint32_t count, uint64_t data, uint64_t ack)
 {
     return count <= 32 && data == count*2103296u && ack == count*16u;
 }
+static inline unsigned alarm_seconds(unsigned mode)
+{
+    return mode == 8 ? 720u : (mode >= 3 ? 360u : 45u);
+}
+
+static inline unsigned trial_workload(unsigned mode)
+{
+    return mode == 8 ? 6u : mode;
+}
 #endif

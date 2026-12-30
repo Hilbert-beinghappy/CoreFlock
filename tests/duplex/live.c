@@ -65,5 +65,7 @@ int main(void)
                                               i == 4,channels[i],1024);
         if (printf("%u %u %u %u\n",result,fm.last,fm.ctrl,fm.data) < 0) return 1;
     }
+    for (unsigned mode=0; mode<=8; ++mode)
+        if (printf("%u %u\n",trial_workload(mode),alarm_seconds(mode)) < 0) return 1;
     return fflush(stdout) != 0;
 }

@@ -139,7 +139,15 @@ void check_duplex(void)
     const uint32_t again = formal_charge(&fm,1,18000000,n,1,0,lane,bytes);
     __CPROVER_assert(decision != 2 || again == 2, "duplex.formal_closed");
     __CPROVER_assert(!allowed || !again, "duplex.formal_retry");
+    const unsigned seconds = alarm_seconds(n);
+    __CPROVER_assert(seconds && seconds <= 720, "duplex.alarm_bound");
+    __CPROVER_assert(n == 8 || (trial_workload(n) == n &&
+        seconds == (n < 3 ? 45u : 360u)), "duplex.original");
+    __CPROVER_assert(n != 8 || (seconds == 720 && trial_workload(n) == 6),
+                     "duplex.calibration");
 #ifdef WITNESSES
+    __CPROVER_cover(seconds == 720 && trial_workload(n) == 6);
+    __CPROVER_cover(seconds == 360 && trial_workload(n) == 6);
     __CPROVER_cover(allowed && n > 7200000 && !lane);
     __CPROVER_cover(allowed && lane && bytes == 16384);
     __CPROVER_cover(active && !decision && lane == 1 && bytes == 1 && old.data > n);

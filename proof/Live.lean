@@ -311,3 +311,24 @@ theorem commit (s : State) (k t e c r l b : Nat)
   simp only [step, a, ↓reduceIte, x.1, bound, Nat.succ_ne_zero]
   by_cases z : l = 0 <;> simp [z,m]
 end FormalMeter
+
+namespace SwapCalibration
+def alarmSeconds (mode : Nat) : Nat :=
+  if mode = 8 then 720 else if mode ≥ 3 then 360 else 45
+
+def workload (mode : Nat) : Nat := if mode = 8 then 6 else mode
+
+theorem bounded (mode : Nat) : alarmSeconds mode > 0 ∧ alarmSeconds mode + 180 ≤ 7200 := by
+  unfold alarmSeconds
+  split <;> try split
+  all_goals omega
+
+theorem preserved (mode : Nat) (h : mode < 8) :
+    workload mode = mode ∧ alarmSeconds mode = (if mode ≥ 3 then 360 else 45) := by
+  simp [workload,alarmSeconds,show mode ≠ 8 by omega]
+
+theorem onlySwap (mode : Nat) : alarmSeconds mode > 360 ↔ mode = 8 ∧ workload mode = 6 := by
+  unfold alarmSeconds workload
+  split <;> try split
+  all_goals simp_all <;> omega
+end SwapCalibration
