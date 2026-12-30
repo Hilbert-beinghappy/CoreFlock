@@ -1,5 +1,7 @@
 Mesh.exactPorts
 Mesh.restricted
+Mesh.selfExcluded
+Mesh.onlyThree
 Mesh.macExcluded
 Mesh.othersExcluded
 Mesh.nonTCP
