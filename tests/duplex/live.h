@@ -97,4 +97,12 @@ static inline unsigned trial_workload(unsigned mode)
 {
     return mode == 8 ? 6u : mode;
 }
+
+/* The owner maps missing or unauthorized samples to zero. */
+static inline unsigned observe_path(unsigned previous, unsigned current)
+{
+    if ((current == 1 || current == 2) && (!previous || previous == current))
+        return current;
+    return 3;
+}
 #endif

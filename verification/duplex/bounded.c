@@ -145,7 +145,14 @@ void check_duplex(void)
         seconds == (n < 3 ? 45u : 360u)), "duplex.original");
     __CPROVER_assert(n != 8 || (seconds == 720 && trial_workload(n) == 6),
                      "duplex.calibration");
+    const unsigned path = observe_path(n,g);
+    __CPROVER_assert((path == 1) == (n <= 1 && g == 1), "duplex.direct");
+    __CPROVER_assert((path == 2) == ((!n || n == 2) && g == 2), "duplex.relay");
+    __CPROVER_assert(path >= 1 && path <= 3, "duplex.path_range");
+    __CPROVER_assert(path != 3 || observe_path(path,s) == 3, "duplex.path_sticky");
 #ifdef WITNESSES
+    __CPROVER_cover(n == 1 && g == 2 && observe_path(path,1) == 3);
+    __CPROVER_cover(n == 2 && g == 2 && path == 2);
     __CPROVER_cover(seconds == 720 && trial_workload(n) == 6);
     __CPROVER_cover(seconds == 360 && trial_workload(n) == 6);
     __CPROVER_cover(allowed && n > 7200000 && !lane);

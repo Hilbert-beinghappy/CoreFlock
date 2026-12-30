@@ -67,5 +67,11 @@ int main(void)
     }
     for (unsigned mode=0; mode<=8; ++mode)
         if (printf("%u %u\n",trial_workload(mode),alarm_seconds(mode)) < 0) return 1;
+    const unsigned paths[][3] = {{1,2,1},{2,2,2},{1,0,1},{1,1,1}};
+    for (unsigned i=0; i<4; ++i) {
+        unsigned path = 0;
+        for (unsigned j=0; j<3; ++j) path = observe_path(path,paths[i][j]);
+        if (printf("%u\n",path) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }
