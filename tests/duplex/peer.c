@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "../record/input.h"
 #include "ping.h"
 #include "live.h"
@@ -320,6 +320,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         !old_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report == 13)) return 1;
     if ((report >= 14 && report <= 21) &&
         !interrupted_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report)) return 1;
+    if (report == 25 && !locked_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0])) return 1;
     if (report == 24 && !sparse_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
@@ -329,7 +330,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 24) return 2;
+    if (report < 0 || report > 25) return 2;
     alarm(alarm_seconds((unsigned)report));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -408,7 +409,7 @@ int main(int argc, char **argv)
     const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement","promise-eof","publish-eof"};
     int mode = 1;
     if (argc == 4) {
-        mode = !strcmp(argv[3],"sparse") ? 24 : 0;
+        mode = !strcmp(argv[3],"sparse") ? 24 : !strcmp(argv[3],"locked") ? 25 : 0;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }

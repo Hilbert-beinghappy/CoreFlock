@@ -239,7 +239,13 @@ void check_duplex(void)
     __CPROVER_assert(!sparse || (s == 1 && sparse == n+1 && n >= 1 && n <= 5), "duplex.sparse");
     __CPROVER_assert((sparse == 6) == (n == 5 && g == 769 && s == 1), "duplex.sparse_end");
     __CPROVER_assert(sparse || !sparse_step(sparse,g,1), "duplex.sparse_stop");
+    const unsigned physical = locked_slot(g,n);
+    __CPROVER_assert((physical < 392) == (g && g <= 2 && n < 3), "duplex.lock_range");
+    __CPROVER_assert(physical >= 392 || physical != locked_slot(g,s) || n == s, "duplex.lock_unique");
+    __CPROVER_assert(physical >= 392 || physical*2097152u+2097151u < 822083584u, "duplex.lock_fit");
 #ifdef WITNESSES
+    __CPROVER_cover(physical == 383);
+    __CPROVER_cover(physical == 384);
     __CPROVER_cover(sparse == 6);
     __CPROVER_cover(n == 5 && g == 388 && s == 1 && !sparse);
     __CPROVER_cover(wire_id == 1 && pool_next == 16384);

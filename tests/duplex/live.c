@@ -156,5 +156,8 @@ int main(void)
     };
     for (unsigned i=0; i<8; ++i)
         if (printf("%u\n",sparse_step(sparse[i][0],sparse[i][1],sparse[i][2])) < 0) return 1;
+    for (unsigned r=1; r<=3; ++r)
+        for (unsigned i=0; i<4; ++i)
+            if (printf("%u\n",locked_slot(r,i)) < 0) return 1;
     return fflush(stdout) != 0;
 }

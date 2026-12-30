@@ -65,6 +65,14 @@ static inline unsigned renew(uint64_t last, uint64_t now, unsigned seq, unsigned
            full == 1 && live == 1 && !revoked ? seq : 0;
 }
 
+static inline unsigned locked_slot(unsigned role, unsigned index)
+{
+    if (!role || role > 2 || index >= 3) return 392;
+    if (index == 2) return 384;
+    if (role == 1) return index ? 230u : 3u;
+    return index ? 383u : 16u;
+}
+
 static inline unsigned full_ticket(unsigned operation, unsigned event)
 {
     if (!operation || operation > 1152 || event < 2 || event > 5) return 0;

@@ -13,7 +13,7 @@ mkdir "$out"
 common=(docs/m2-guest.md tests/guest/expected.txt)
 spec=(proof/{lean-toolchain,lakefile.toml,Visit.lean,Preflight.lean,Touch.lean,Mapping.lean,Trial.lean,Guest.lean,GuestMain.lean}
       verification/guest/{lean.sh,theorems.txt})
-kernel=(worker/cf_{trial,touch,mapping,visit}.{h,c} tests/guest/{linux.c,episode.c,episode.h}
+kernel=(worker/cf_{trial,touch,mapping,visit}.{h,c} tests/guest/{linux.c,episode.c,episode.h,mapping_probe.h}
         verification/guest/{c.sh,build.sh,bounded.c})
 shasum -a 256 "$COREFLOCK_GUEST_TRANSPORT" tools/verification/{guest-ci,batch,guest-run} \
     "${common[@]}" "${spec[@]}" "${kernel[@]}" > "$out/inputs"
