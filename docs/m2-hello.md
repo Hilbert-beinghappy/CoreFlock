@@ -1,0 +1,9 @@
+# D06 session handshake
+
+After mutual TLS with the expected peer on each lane, the dialer sends HELLO and waits for ACK. The listener verifies HELLO before sending ACK. Consume a single record in each phase. Close on a short read, unexpected kind, failed check or expired authorization. Never negotiate a fallback. Never grant resources on handshake success alone. The caller advances the phase only once and must invalidate both lanes on reconnect or policy change.
+
+Each record is twelve unsigned 32-bit words in big-endian order (48 bytes). In order these are version 1, features 7, kind (1 HELLO, 2 ACK), lane (1 control, 2 data), sender, receiver, job, attempt, sender boot, receiver boot, binding generation and policy generation. Version 1 requires all three capabilities in bit order: separate lanes, cancellation and digest verification. Reject unknown bits. Roles 1 and 2 identify the two capacity workers. The six nonzero references after the roles must be provisioned identically on both workers for this session. Never derive them by truncation or accept peer-chosen authority. Retire the binding on either lane loss. Refuse wraparound or reuse while any old message could survive.
+
+Fixture rows prefix the decoded record with ten local words in this order: expected kind, lane, local role, peer role, job, attempt, local boot, peer boot, binding and policy. Return 1 for an exact match after reversing the endpoint orientation, else 0. The local 88-byte snapshot has no wire ABI. A successful check contributes identity evidence to the [pair decision](m2-pair.md).
+
+V02, V03, V05 and V08 require authorized peers and current generations. V10 bounds the fixed record. This pure check allocates no resources and changes no ownership. V01, V04, V06, V07 and V09 remain obligations of the caller and downstream operations. The model assumes correct decoding, authenticated transport, a current local authority and phase, and a trusted contract printer.
