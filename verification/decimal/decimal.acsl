@@ -1,0 +1,10 @@
+/*@ assigns \nothing;
+    behavior accept:
+      assumes ((d.state == 0 && d.value == 0) || (d.state == 1 && d.value > 0)) && c >= 48 && c <= 57 && 10 * d.value + (c - 48) <= 18446744073709551615;
+      ensures \result.value == 10 * d.value + (c - 48) && \result.state == 1;
+    behavior reject:
+      assumes !(((d.state == 0 && d.value == 0) || (d.state == 1 && d.value > 0)) && c >= 48 && c <= 57 && 10 * d.value + (c - 48) <= 18446744073709551615);
+      ensures \result.value == 0 && \result.state == 2;
+    complete behaviors;
+    disjoint behaviors;
+*/
