@@ -47,3 +47,6 @@ def main : IO Unit := do
     IO.println s!"{SwapCalibration.workload mode} {SwapCalibration.alarmSeconds mode}"
   for sample in [[1,2,1],[2,2,2],[1,0,1],[1,1,1]] do
     IO.println (sample.foldl CalibrationPath.observe 0)
+  for (p,o,b,m) in [(1,514,0,1),(2,514,0,1),(2,514,1048576,1),(2,513,2097152,1),
+                     (2,514,2097152,0),(2,514,2097152,1),(3,514,2097152,1),(0,514,2097152,1)] do
+    IO.println (Withhold.step p o b m)

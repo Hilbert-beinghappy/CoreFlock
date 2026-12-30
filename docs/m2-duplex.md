@@ -282,3 +282,9 @@ Both resident peers completed [96 settled pairs](m2-swap-54.csv) and matched [19
 | 2 | 135361 | 137888 | 11760 | 11717 |
 
 Each endpoint wrote 9,392 control bytes and 201,919,664 data bytes, including warmup. The slowest 32-pair interval was 149,676 ms. The exchange component alone projects to 3,592,224 ms for 768 pairs, or 10,776,672 ms with the threefold margin. This excludes initial fill, setup and cleanup. The fixture uses repeatable payloads. It does not establish high-entropy pool throughput or account for TLS and transport retries.
+
+### Withheld content diagnostic
+
+Mode `withhold` uses one volatile 2 MiB object and a fresh session. A generates the payload, keeps its expected SHA-256 and sends the object to B under operation 513. After B verifies it, A wipes its slot and reads an independent local control. Under operation 514 B initially returns only metadata. No payload bytes may arrive before release. A then releases that same operation, reads all 128 spans and checks the digest. The receiving resident can advance to preparation only after this check. A duplicate completion must not commit again. Both peers wipe their slots. This is a one-object transport diagnostic without a pool placement or physical residency claim.
+
+Run 56 used the GCC release from Linux AMD64 batch `duplex-ci-32`. Both endpoints confirmed zero target bytes during the metadata-only response and exactly one accepted 2,097,152-byte return after release. Both reached idle, completed the final control exchange and exited successfully. Each endpoint wrote 3,376 control and 2,106,544 data bytes including warmup. The one paired observation was direct. The test exercises one predetermined object before modification. It does not demonstrate random selection from a sealed pool or post-modification withholding.

@@ -22,6 +22,7 @@ static inline unsigned swap_source(unsigned commits, unsigned role)
 }
 static inline unsigned object_id(struct trial_key k)
 {
+    if (k.op == 514) return 513;
     if (k.op < 321 || k.op > 512) return k.op;
     return swap_source((k.op-321)/2,1+(k.op-321)%2);
 }
@@ -82,4 +83,16 @@ static inline unsigned swap_op(unsigned pair_id, unsigned sender)
     return 320u + 2u*(pair_id-1u) + sender;
 }
 
+
+static inline unsigned withheld_step(unsigned phase, unsigned op, unsigned bytes, unsigned matched)
+{
+    if (op != 514 || matched != 1) return 0;
+    if (phase == 1 && !bytes) return 2;
+    return phase == 2 && bytes == 2097152 ? 3u : 0u;
+}
+
+static inline int held_balance(uint64_t tx, uint64_t rx, uint64_t ctrl, uint64_t reply)
+{
+    return tx == 2103296 && rx == 2103296 && ctrl == 128 && reply == 128;
+}
 #endif

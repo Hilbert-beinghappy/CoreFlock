@@ -150,7 +150,22 @@ void check_duplex(void)
     __CPROVER_assert((path == 2) == ((!n || n == 2) && g == 2), "duplex.relay");
     __CPROVER_assert(path >= 1 && path <= 3, "duplex.path_range");
     __CPROVER_assert(path != 3 || observe_path(path,s) == 3, "duplex.path_sticky");
+    const unsigned held = withheld_step(n,s,bytes,digest);
+    __CPROVER_assert((held == 2) == (n == 1 && s == 514 && !bytes && digest == 1),
+                     "duplex.metadata");
+    __CPROVER_assert((held == 3) == (n == 2 && s == 514 && bytes == 2097152 && digest == 1),
+                     "duplex.delivery");
+    __CPROVER_assert(held != 3 || !withheld_step(held,g,lane,observed), "duplex.once");
+    __CPROVER_assert(object_id((struct trial_key){g,514,2097152}) ==
+                     object_id((struct trial_key){g,513,2097152}), "duplex.same_object");
+    const int settled = held_balance(start,now,cap,swap);
+    __CPROVER_assert(settled == (start == 2097152+128*48 && now == start &&
+        cap == 64+4*16 && swap == cap), "duplex.held_balance");
 #ifdef WITNESSES
+    __CPROVER_cover(settled);
+    __CPROVER_cover(held == 2);
+    __CPROVER_cover(held == 3);
+    __CPROVER_cover(!held && n == 2 && s == 514 && bytes == 1048576 && digest == 1);
     __CPROVER_cover(n == 1 && g == 2 && observe_path(path,1) == 3);
     __CPROVER_cover(n == 2 && g == 2 && path == 2);
     __CPROVER_cover(seconds == 720 && trial_workload(n) == 6);
