@@ -14,3 +14,5 @@ Build with `gcc-13 -std=c17 -Iworker cli/job.c build-c17/libcoreflock.a -o build
 Pass one native 168-byte `struct job_context` per line on trusted descriptor 3. Never expose this descriptor to clients. The 4096-byte charge describes the private mapping only. The process, buffers and kernel overhead require separate budgeting. The test fixture simulates a new authenticated session for each command. It does not exercise network authentication or reconnection.
 
 Lean and CBMC cover the decision and completion conditions. The Linux adapter, mapping calls and replies are checked by integration tests.
+
+The reconnect test keeps the worker and its trusted pipes alive across separate local Linux socket connections. A submitter closes its connection without receiving the acceptance reply. The supervisor drains that reply before forwarding the next command. A different principal receives a denial, then the original principal queries and retries from fresh sessions. This tests loss of the client channel while the worker stays up. The owner still supplies test identities.

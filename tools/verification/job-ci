@@ -11,12 +11,12 @@ mkdir "$out"
 spec=(verification/job/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Decimal.lean,Admission.lean,Preview.lean,Job.lean,JobMain.lean} docs/m2-job.md)
 kernel=(verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
         verification/job/{build.sh,c.sh,bounded.c} worker/cf_{decimal,admission,touch}.{c,h}
-        cli/preview.h cli/frame.h cli/job.{c,h} tests/job/owner.c)
+        cli/preview.h cli/frame.h cli/job.{c,h} tests/job/{owner,reconnect}.c)
 trace=tests/job/expected.txt
 shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tests/job/events.txt tools/verification/{job-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" tests/job/events.txt 2>&1 | tee "$out/lean.log"
-grep -Fx 'AUDITED 27 declarations' "$out/lean.log"
+grep -Fx 'AUDITED 29 declarations' "$out/lean.log"
 grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
 shasum -a 256 -c "$out/inputs" > "$out/before"
 bash tools/verification/batch c "$1-a" "${kernel[@]}" "$trace" tests/job/events.txt 2>&1 | tee "$out/c.log"
