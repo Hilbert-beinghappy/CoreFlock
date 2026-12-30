@@ -21,7 +21,7 @@ verify() { shasum -a 256 -c "$out/inputs" > "$out/$1.checked"; }
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/b.log"
 expected=$(shasum -a 256 tests/guest/expected.txt | cut -d ' ' -f1)
 grep -Fx "$expected  trace" "$out/b.log"
-grep -Fx 'AUDITED 74 declarations' "$out/b.log"
+grep -Fx 'AUDITED 80 declarations' "$out/b.log"
 verify proof
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/a.log"
 grep -Fx 'COMPLETE C guest' "$out/a.log"
@@ -32,7 +32,7 @@ blob=$(printf '%s\n' "cd $id-a" 'sha256sum --strict -c SHA256SUMS >/dev/null' \
        'base64 -w0 guest/gcc-13-release' | timeout -k 10s 120s bash "$remote" c sh)
 [[ $blob =~ ^[a-zA-Z0-9+/]+=*$ ]]
 test "$(printf '%s' "$blob" | base64 -D | shasum -a 256 | cut -d ' ' -f1)" = "$digest"
-head -10 tests/guest/expected.txt > "$out/small"
+head -12 tests/guest/expected.txt > "$out/small"
 tail -2 tests/guest/expected.txt > "$out/full"
 for mode in small full; do
     for role in c lean; do

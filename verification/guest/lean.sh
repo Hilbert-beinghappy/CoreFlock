@@ -46,5 +46,5 @@ echo "AUDITED $(wc -l < found) declarations"
 sha256sum Guest.lean
 lake env lean -DwarningAsError=true --run GuestMain.lean > trace
 diff -u ../tests/guest/expected.txt trace
-test "$(wc -l < trace)" = 12
+test "$(wc -l < trace)" = 14
 sha256sum GuestMain.lean trace

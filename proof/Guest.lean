@@ -44,3 +44,26 @@ theorem kinds : Mapping.verdict (Mapping.sample 0 16777216) = 1 ∧
     Mapping.verdict (Mapping.sample 1 Preflight.pinned) = 2 :=
   ⟨Mapping.diagnostic, Mapping.production⟩
 end Guest
+
+namespace Single
+def fits (stable scratch need : Nat) : Bool :=
+  decide (stable = 805306368 ∧ scratch = 16777216 ∧ 0 < need ∧ need ≤ stable)
+theorem bounded (s t b : Nat) (h : fits s t b = true) :
+    b + t ≤ 822083584 ∧ b ≤ 805306368 := by
+  simp [fits] at h
+  omega
+theorem neverFull (s t : Nat) : fits s t 1610612736 = false := by
+  simp [fits]
+  omega
+theorem small : fits 805306368 16777216 16777216 = true := by decide
+theorem noScratch : fits 805306368 16777216 805306369 = false := by decide
+end Single
+
+namespace Single
+def marker (i : Nat) := i % 256
+theorem inversion (i : Nat) : marker i ≤ 255 ∧ 255 - marker i ≤ 255 ∧
+    255 - (255 - marker i) = marker i ∧ marker i ≠ 255 - marker i := by
+  unfold marker
+  omega
+theorem index (i : Nat) (h : i < 16777216) : i+1 ≤ 16777216 := by omega
+end Single
