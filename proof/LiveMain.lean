@@ -60,3 +60,6 @@ def main : IO Unit := do
   for (n,h,a,b) in [(2097152,1,1,0),(2097152,1,0,1),(2097152,1,1,1),
                      (2097152,0,1,0),(2097151,1,1,0),(2097152,1,0,0)] do
     IO.println (if OldContent.reject 516 n h a b then 1 else 0)
+  for (s,p,w,e) in [(0,1048576,1051648,1),(1,1048575,1051647,1),(0,1048576,1051648,0),
+                     (0,1048575,1051647,1),(1,1048575,1051648,1),(2,0,3072,1)] do
+    IO.println (if Interrupted.observed s p w e then 1 else 0)

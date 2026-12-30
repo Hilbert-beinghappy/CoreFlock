@@ -97,5 +97,13 @@ int main(void)
         const unsigned *v = contents[i];
         if (printf("%d\n",old_content(516,v[0],v[1],v[2],v[3])) < 0) return 1;
     }
+    const unsigned cuts[][4] = {
+        {0,1048576,1051648,1},{1,1048575,1051647,1},{0,1048576,1051648,0},
+        {0,1048575,1051647,1},{1,1048575,1051648,1},{2,0,3072,1}
+    };
+    for (unsigned i=0; i<6; ++i) {
+        const unsigned *v = cuts[i];
+        if (printf("%d\n",cut_observed(v[0],v[1],v[2],v[3])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

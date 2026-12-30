@@ -185,7 +185,19 @@ void check_duplex(void)
     __CPROVER_assert(!replayed || !finish_span(current,2080768,2097152,16384,digest),
                      "duplex.no_receipt");
     __CPROVER_assert(!old_content(g,n,s,guard,guard), "duplex.ambiguous");
+    const int cut = cut_observed(g,n,prior,s);
+    __CPROVER_assert(cut == (s == 1 && ((!g && n == 1048576 && prior == 1051648) ||
+        (g == 1 && n == 1048575 && prior == 1051647))), "duplex.cut_offset");
+    __CPROVER_assert(!cut || (!withheld_step(2,514,n,1) &&
+        !cf_consume(CF_RECEIVING,3,(struct cf_completion){cf_encode32(3),
+        cf_encode32(CF_VERIFIED),cf_encode32(0)},1)), "duplex.cut_reject");
+    __CPROVER_assert(!cut || finish_span(current,1032192,1048576,n-1032192,0) ==
+        (g ? 0u : 1u), "duplex.cut_progress");
+    __CPROVER_assert(cut_marker(n,1) >= 128 && cut_marker(n,2) >= 128, "duplex.cut_high");
+    __CPROVER_assert(cut_marker(n,1) != cut_marker(n,2), "duplex.cut_distinct");
 #ifdef WITNESSES
+    __CPROVER_cover(cut && g == 0);
+    __CPROVER_cover(cut && g == 1);
     __CPROVER_cover(replayed);
     __CPROVER_cover(fresh == 16384 && g == 6);
     __CPROVER_cover(g == 511 && page == 2093056);

@@ -522,3 +522,52 @@ theorem ambiguous (o n h a : Nat) : reject o n h a a = false := by
 theorem restored (v : Nat) (bound : v < 256) :
     255 - (255 - v) = v ∧ 255 - v ≠ v := by omega
 end OldContent
+
+namespace Interrupted
+def cutoff (short : Nat) : Nat :=
+  if short = 0 then 1048576 else if short = 1 then 1048575 else 0
+
+def observed (short payload wire eof : Nat) : Bool :=
+  decide (short ≤ 1 ∧ payload = cutoff short ∧ wire = payload + 64*48 ∧ eof = 1)
+
+theorem extent (short payload wire eof : Nat) (ok : observed short payload wire eof = true) :
+    63*16384 < payload ∧ payload ≤ 64*16384 ∧ wire ≤ 1051648 ∧ eof = 1 := by
+  have h : short ≤ 1 ∧ payload = cutoff short ∧ wire = payload + 64*48 ∧ eof = 1 := of_decide_eq_true ok
+  have cases : short = 0 ∨ short = 1 := by omega
+  rcases cases with rfl | rfl <;> simp [cutoff] at h <;> omega
+
+theorem noPublication (short payload wire eof ticket : Nat)
+    (ok : observed short payload wire eof = true) :
+    Withhold.step 2 514 payload 1 = 0 ∧ Resident.consume 3 ticket ticket 3 0 true = 0 := by
+  have a := extent _ _ _ _ ok
+  have b : payload ≠ 2097152 := by omega
+  simp [Withhold.step,b,Resident.consume,Service.step]
+
+theorem incomplete (v : Receipt.View) (h : v.finish < v.total) :
+    Receipt.decideRead v ≠ 2 := by
+  intro ok
+  have e := (Receipt.ready v).mp ok
+  omega
+
+theorem shortRead (v : Receipt.View) (h : v.cursor + v.count < v.finish) :
+    Receipt.decideRead v = 0 := by
+  apply Classical.byContradiction
+  intro a
+  have b := Receipt.success v a
+  unfold Receipt.exactRead at b
+  omega
+
+theorem noTimeout (s p w : Nat) : observed s p w 0 = false := by simp [observed]
+end Interrupted
+
+namespace Interrupted
+def marker (i side : Nat) := 128 + (i+side-1)%127
+
+theorem high (i side : Nat) : 128 ≤ marker i side ∧ marker i side < 255 := by
+  unfold marker
+  omega
+
+theorem distinct (i : Nat) : marker i 1 ≠ marker i 2 := by
+  unfold marker
+  omega
+end Interrupted
