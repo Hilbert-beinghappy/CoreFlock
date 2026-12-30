@@ -107,6 +107,11 @@ static inline unsigned alarm_seconds(unsigned mode)
     return mode == 8 ? 720u : (mode >= 3 ? 360u : 45u);
 }
 
+static inline unsigned session_alarm(unsigned mode)
+{
+    return mode == 27 ? 1800u : alarm_seconds(mode);
+}
+
 static inline unsigned trial_workload(unsigned mode)
 {
     return mode == 8 ? 6u : mode;

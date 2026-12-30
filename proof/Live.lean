@@ -835,3 +835,61 @@ theorem groups (i : Nat) (h : i < 96) : i / 32 < 3 ∧ (i / 32)*32 + i%32 = i :=
 theorem reject (i : Nat) (h : 384 ≤ i) : fill i = 0 ∧ swap i = 0 := by
   simp [fill,swap,Nat.not_lt.mpr h]
 end MatchedRoute
+
+namespace LockedCalibration
+def step (n c op verified : Nat) :=
+  if (n = 8 ∨ n = 96) ∧ 1 ≤ c ∧ c ≤ 2*n ∧ verified = 1 ∧
+      op = (if c ≤ n then MatchedRoute.fill (c-1) else MatchedRoute.swap (c-1-n))
+  then c+1 else 0
+
+theorem advance (n c o v : Nat) (h : step n c o v ≠ 0) :
+    (n = 8 ∨ n = 96) ∧ 1 ≤ c ∧ c ≤ 2*n ∧ v = 1 ∧ step n c o v = c+1 := by
+  unfold step at *
+  repeat' split at h
+  all_goals repeat' split
+  all_goals omega
+
+theorem terminal (n c o v : Nat) (h : n = 8 ∨ n = 96) :
+    step n c o v = 2*n+1 ↔ c = 2*n ∧ o = 384+n ∧ v = 1 := by
+  unfold step MatchedRoute.swap
+  repeat' split
+  all_goals omega
+
+theorem stop (n o v : Nat) : step n 0 o v = 0 := by simp [step]
+
+theorem ticket (n c o v : Nat) (h : step n c o v ≠ 0) :
+    FullSequence.ticket c 5 = 4*c+1 := by
+  have a := advance n c o v h
+  unfold FullSequence.ticket
+  split <;> omega
+
+theorem scratch (i : Nat) (h : i < 96) :
+    i*2097152 + 2097152 ≤ 805306368 ∧
+    (MatchedRoute.fill i - 1)*2097152 + 2097152 ≤ 805306368 := by
+  have a := MatchedRoute.bounds i (by omega)
+  omega
+
+theorem traffic : 96*2*2103296 = 403832832 ∧ 96*2103296 = 201916416 := by decide
+end LockedCalibration
+
+namespace LockedCalibration
+def alarmSeconds (mode : Nat) := if mode = 27 then 1800 else SwapCalibration.alarmSeconds mode
+
+theorem capped (m : Nat) : 0 < alarmSeconds m ∧ alarmSeconds m + 300 ≤ 7200 := by
+  unfold alarmSeconds SwapCalibration.alarmSeconds
+  repeat' split
+  all_goals omega
+
+theorem unchanged (m : Nat) (h : m ≠ 27) :
+    alarmSeconds m = SwapCalibration.alarmSeconds m := by simp [alarmSeconds,h]
+
+theorem control (n : Nat) :
+    3248 + 4*16 + n*2*128 + 2*n*2*16 = 3312 + 320*n ∧
+    3248 + 4*16 + 2*n*2*16 = 3312 + 64*n := by omega
+end LockedCalibration
+
+namespace LockedCalibration
+def budget (remaining : Nat) := min remaining 75000
+theorem deadline (left : Nat) : budget left ≤ left ∧ budget left ≤ 75000 ∧
+    (budget left = 0 ↔ left = 0) := by unfold budget; omega
+end LockedCalibration

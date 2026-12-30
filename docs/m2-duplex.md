@@ -371,3 +371,19 @@ With Linux AMD64 build `duplex-ci-56`, both workers simultaneously held 822,083,
 For a 96-pair calibration, fill precisely the B slots needed by the first 96 exchanges. At index i issue fill number 1 + ((5i + 1) mod 384) and pair number 385 + i. Keep the two phases separate. Time three groups of 32 operations in each phase. Each B slot is filled once before its matching exchange. This route also supports an eight-pair diagnostic and the full first pass. Neither the diagnostic nor the calibration counts as a complete M2 trial.
 
 Linux AMD64 batch `duplex-ci-58` checked the fill and exchange block identities, versions and unique destinations for all 384 indices. The offline route check provides no timing estimate.
+
+### Locked calibration progress
+
+Use either eight diagnostic pairs or 96 calibration pairs. First generate local blocks on A and record their digest pairs. Fill the selected B slots with independent originals. Verify and transform the local blocks on A before the swaps. Each exchange must complete both directions, settle the resident cycle and clear the old slot. A then checks and transforms the incoming original. B only verifies storage. Compare final contents on both peers. Record elapsed time for each operation and group, with separate totals for data and control. A progress record cannot advance after a failed verification or a replay.
+
+Linux AMD64 build `duplex-ci-60` passed the eight-pair rehearsal and [96-pair calibration](m2-locked-75.csv). The application logged 192 operations per endpoint. The first 96 rows per endpoint are fills and the next 96 are exchanges. Group clocks restart every 32 operations. Poll and pacing times are thread-local and may overlap. Both mappings remained fully locked at both samples with zero mapping swap. All 24 paired path observations were direct.
+
+| Group | A fill ms | B fill ms | A swap ms | B swap ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 89,329 | 89,299 | 133,833 | 133,869 |
+| 2 | 104,121 | 104,112 | 216,996 | 217,004 |
+| 3 | 139,719 | 139,669 | 141,025 | 141,114 |
+
+A sent 403,836,080 data and 34,032 control bytes. B sent 201,919,664 data and 9,456 control bytes. Totals include warmup and application framing. Cgroup peaks reached 844,816,384 bytes on A and 835,276,800 on B. Both endpoints verified the wipe and mapping removal.
+
+The longest individual fill took 15,730 ms and the longest swap took 27,475 ms. Applying the threefold budget to the worst groups gives 36 × 139,719 + 72 × 217,004 = 20,654,172 ms before additional local work. This exceeds the 18,000,000 ms ceiling. The full run remains inadmissible on this calibration.

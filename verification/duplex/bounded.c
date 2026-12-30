@@ -250,7 +250,17 @@ void check_duplex(void)
     __CPROVER_assert(n >= 384 || (pool_block(fill_op,1) == pool_block(swap_id,2) &&
         pool_block(swap_id,1) == n), "duplex.matched_block");
     __CPROVER_assert(!fill_op || matched_fill(g) != fill_op || n == g, "duplex.matched_unique");
+    const unsigned calibration = calibration_step(n,g,s,lane);
+    __CPROVER_assert(!calibration || ((n == 8 || n == 96) && g && g <= 2*n && lane == 1 &&
+        calibration == g+1 && full_ticket(g,5) == 4*g+1), "duplex.cal_progress");
+    __CPROVER_assert((calibration == 193) == (n == 96 && g == 192 && s == 480 && lane == 1),
+                     "duplex.cal_terminal");
+    __CPROVER_assert(calibration || !calibration_step(n,calibration,s,1), "duplex.cal_stop");
+    __CPROVER_assert(session_alarm(n) == (n == 27 ? 1800u : seconds) &&
+        session_alarm(n)+300 <= 7200, "duplex.cal_alarm");
 #ifdef WITNESSES
+    __CPROVER_cover(calibration == 193);
+    __CPROVER_cover(n == 8 && calibration == 17);
     __CPROVER_cover(n == 95 && fill_op == 93 && swap_id == 480);
     __CPROVER_cover(n == 383 && swap_id == 768);
     __CPROVER_cover(physical == 383);

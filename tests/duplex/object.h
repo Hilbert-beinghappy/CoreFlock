@@ -26,6 +26,13 @@ static inline unsigned matched_swap(unsigned i)
     return i < 384 ? 385u+i : 0;
 }
 
+static inline unsigned calibration_step(unsigned count, unsigned cursor, unsigned op, unsigned ready)
+{
+    if ((count != 8 && count != 96) || !cursor || cursor > 2*count || ready != 1) return 0;
+    const unsigned expected = cursor <= count ? matched_fill(cursor-1) : matched_swap(cursor-1-count);
+    return op == expected ? cursor+1 : 0;
+}
+
 static inline unsigned sparse_step(unsigned cursor, unsigned op, unsigned ready)
 {
     const unsigned ops[] = {17,384,388,615,769};

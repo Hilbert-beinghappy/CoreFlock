@@ -268,15 +268,20 @@ struct swap_trial {
     int command,reply;
 };
 
-static int confirm_step(struct swap_trial *t, struct deadline limit,
-                        unsigned pair_id, unsigned event, unsigned expected)
+static int confirm_ticket(struct swap_trial *t, struct deadline limit,
+                          unsigned ticket, unsigned event, unsigned expected)
 {
-    const unsigned ticket = supervisor_ticket(pair_id,event);
     struct cf_completion record = {cf_encode32(ticket),cf_encode32(event),cf_encode32(1)};
     unsigned char phase;
     return ticket && channels_open(t->f) &&
            io(limit,NULL,0,t->command,&record,sizeof record,1) &&
            io(limit,NULL,0,t->reply,&phase,1,0) && phase == expected && channels_open(t->f);
+}
+
+static int confirm_step(struct swap_trial *t, struct deadline limit,
+                        unsigned pair_id, unsigned event, unsigned expected)
+{
+    return confirm_ticket(t,limit,supervisor_ticket(pair_id,event),event,expected);
 }
 
 static int signal_move(struct swap_trial *t, unsigned pair_id, unsigned event,
@@ -910,6 +915,106 @@ static int sparse_trial(struct streams f, struct meter *m, unsigned role, unsign
     return ok && puts("sparse 5 400 3 230 767") >= 0;
 }
 
+struct pool_transfer {
+    struct swap_trial *trial;
+    struct deadline limit;
+    unsigned char *address;
+    struct pool_key key;
+    const char *digest;
+    int ok;
+    uint64_t blocked;
+};
+
+static void *receive_pool(void *arg)
+{
+    struct pool_transfer *rx = arg;
+    waits = (struct poll_times){0};
+    rx->ok = pool_move(rx->trial,rx->limit,rx->address,rx->key,rx->digest);
+    rx->blocked = waits.lane[1];
+    return NULL;
+}
+
+static int exchange_pool(struct swap_trial *t, struct deadline limit, unsigned op,
+                         unsigned char *old, unsigned char *scratch, const char *out,
+                         const char *in, uint64_t *blocked)
+{
+    const struct pool_key key = {t->generation,11,3,7,1,op,t->role};
+    struct pool_transfer rx = {t,limit,scratch,key,in,0,0};
+    rx.key.sender = 3u-t->role;
+    pthread_t thread;
+    if (pthread_create(&thread,NULL,receive_pool,&rx)) return 0;
+    const int sent = pool_move(t,limit,old,key,out);
+    if (pthread_join(thread,NULL)) _exit(3);
+    *blocked = rx.blocked;
+    return sent && rx.ok;
+}
+
+static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n,
+                           struct deadline limit)
+{
+    if (n != 8 && n != 96) return 0;
+    struct sparse_digest u[96], v[96];
+    unsigned char *stable[96], *scratch = base+805306368;
+    const int owner = t->role == 1;
+    for (unsigned i=0; i<n; ++i) {
+        const unsigned slot = owner ? i : matched_fill(i)-1;
+        if (slot >= 384) return 0;
+        stable[i] = base+slot*2097152u;
+        if (!sparse_generate(t,limit,stable[i],&u[i])) return 0;
+    }
+    unsigned cursor = 1;
+    for (unsigned pass=0; pass<2; ++pass) {
+        if (pass && owner)
+            for (unsigned i=0; i<n; ++i)
+                if (!sparse_update(limit,stable[i],&u[i])) return 0;
+        if (!hold_signal(t,limit,pass+1,1,9) || !hold_signal(t,limit,pass+1,2,9)) return 0;
+        uint64_t group = 0;
+        for (unsigned i=0; i<n; ++i) {
+            const unsigned op = pass ? matched_swap(i) : matched_fill(i);
+            uint64_t started,finished,blocked = 0;
+            if (!sample_ms(&started)) return 0;
+            const uint32_t left = remaining(limit.start,started,limit.budget);
+            if (!left) return 0;
+            const struct deadline operation = {started,left < 75000 ? left : 75000};
+            if (!(i%32)) group = started;
+            waits = (struct poll_times){0};
+            if (!confirm_ticket(t,operation,full_ticket(cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
+            if (!pass) {
+                const struct pool_key key = {t->generation,11,3,7,1,op,1};
+                if (!sparse_generate(t,operation,scratch,&v[i]) ||
+                    !pool_move(t,operation,owner ? scratch : stable[i],key,v[i].original)) return 0;
+            } else if (!exchange_pool(t,operation,op,stable[i],scratch,
+                                       owner ? u[i].updated : v[i].original,
+                                       owner ? v[i].original : u[i].updated,&blocked)) return 0;
+            if (!confirm_ticket(t,operation,full_ticket(cursor,3),CF_VERIFIED,CF_PREPARED) ||
+                !hold_signal(t,operation,op,1,CF_PROMISE) || !hold_signal(t,operation,op,2,CF_PROMISED) ||
+                !confirm_ticket(t,operation,full_ticket(cursor,4),CF_COMMITTED,CF_SETTLING)) return 0;
+            unsigned char *old = stable[i];
+            if (pass && owner) { stable[i] = scratch; scratch = old; }
+            if (!hold_signal(t,operation,op,1,CF_PUBLISH)) return 0;
+            if (pass && !owner) { stable[i] = scratch; scratch = old; }
+            if (!wipe_slot(scratch) || !hold_signal(t,operation,op,2,CF_PAIR_SETTLED) ||
+                !confirm_ticket(t,operation,full_ticket(cursor,5),CF_SETTLED,CF_IDLE)) return 0;
+            if (pass && owner && !sparse_update(operation,stable[i],&v[i])) return 0;
+            cursor = calibration_step(n,cursor,op,1);
+            if (!cursor || !sample_ms(&finished) || finished < started || started < group || !wait_ms(operation) ||
+                printf("cal %u %u %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+                       pass,i,op,finished-started,finished-group,waits.lane[1],blocked,waits.sleep) < 0)
+                return 0;
+        }
+        for (unsigned i=0; i<n; ++i) {
+            const char *expected = pass ? (owner ? v[i].updated : u[i].updated) :
+                                          (owner ? u[i].original : v[i].original);
+            if (!sparse_check(limit,stable[i],expected)) return 0;
+        }
+    }
+    const struct meter *m = t->meter;
+    return cursor == 2*n+1 && m->bytes[1] == 3248u+(owner ? 2u : 1u)*n*2103296u &&
+           m->received[1] == 3248u+(owner ? 1u : 2u)*n*2103296u &&
+           m->bytes[0] == 3296u+(owner ? 320u : 64u)*n &&
+           m->received[0] == 3296u+(owner ? 64u : 320u)*n;
+}
+
 static int pool_snapshot(uintptr_t base, unsigned generation, int removed)
 {
     struct cf_mapping m = {.mode=1,.pid=(uint64_t)getpid(),.epoch=generation,
@@ -922,7 +1027,7 @@ static int pool_snapshot(uintptr_t base, unsigned generation, int removed)
 }
 
 static int locked_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
-                        int command, int reply)
+                        int command, int reply, unsigned n)
 {
     const size_t len = 822083584;
     struct rlimit lim;
@@ -933,11 +1038,11 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
     const uintptr_t base = (uintptr_t)p;
     const int pinned = !madvise(p,len,MADV_DONTDUMP) && !madvise(p,len,MADV_NOHUGEPAGE) &&
         !madvise(p,len,MADV_DONTFORK) && cf_touch(p,200704,90) == 200704 && !mlock(p,len);
-    struct deadline limit = {0,240000};
+    struct deadline limit = {0,n == 96 ? 1740000u : 240000u};
     struct swap_trial t = {f,m,generation,role,0,0,{NULL,NULL},command,reply};
     unsigned char *scratch = NULL;
     int ok = pinned && sample_ms(&limit.start) && pool_snapshot(base,generation,0);
-    for (unsigned i=0; ok && i<3; ++i) {
+    for (unsigned i=0; ok && !n && i<3; ++i) {
         const unsigned slot = locked_slot(role,i);
         if (slot >= 392) { ok = 0; break; }
         unsigned char *const address = p+slot*2097152u;
@@ -945,7 +1050,8 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         sparse_run(&t,&scratch,16) && pool_snapshot(base,generation,0) &&
+         (n ? calibration_run(&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
+         pool_snapshot(base,generation,0) &&
          hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8);
     if (pinned) {
         explicit_bzero(p,len);
@@ -953,6 +1059,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(base,generation,1)) return 0;
-    return ok && puts("locked 5 822083584 0") >= 0;
+    return ok && printf("locked %u 822083584 0\n",n ? 2*n : 5u) > 0;
 }
 #endif

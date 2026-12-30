@@ -171,5 +171,13 @@ int main(void)
         if (pool_block(fill,1) != pool_block(pair,2) || pool_block(pair,1) != i ||
             pool_version(fill,1) != pool_version(pair,2) || pool_version(pair,1) != 2) return 1;
     }
+    const unsigned cal[][4] = {
+        {8,1,2,1},{8,8,37,1},{8,9,385,1},{8,16,392,1},{96,96,93,1},
+        {96,97,385,1},{96,192,480,1},{96,192,480,0},{96,192,479,1},{96,0,2,1}
+    };
+    for (unsigned i=0; i<10; ++i) {
+        const unsigned *v = cal[i];
+        if (printf("%u\n",calibration_step(v[0],v[1],v[2],v[3])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }
