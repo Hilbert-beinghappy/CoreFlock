@@ -1,3 +1,14 @@
+Visit.firstUnique
+Visit.secondUnique
+Visit.localUnique
+Visit.halves
+Visit.reject
+Progress.exact
+Progress.advance
+Progress.replay
+Progress.stopped
+Progress.terminal
+Progress.prefixCount
 Touch.order
 Touch.fit
 Touch.unique
@@ -311,3 +322,8 @@ BinaryManifest.unique
 BinaryManifest.identity
 BinaryManifest.table
 BinaryManifest.control
+FullRoute.bounds
+FullRoute.first
+FullRoute.second
+FullRoute.distinct
+FullRoute.reads

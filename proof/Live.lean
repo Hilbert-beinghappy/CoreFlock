@@ -1,3 +1,4 @@
+import Progress
 import Touch
 import Mapping
 import Decision
@@ -954,3 +955,46 @@ theorem control (n : Nat) :
     3248 + 4*16 + n*2*(32+64) + 2*n*2*16 = 3312 + 256*n ∧
     3248 + 4*(32+64) + 5*2*16 + 16 = 3808 := by omega
 end BinaryManifest
+
+namespace FullRoute
+def slot (role phase i : Nat) :=
+  if 1 ≤ role ∧ role ≤ 2 ∧ phase ≤ 2 ∧ i < 384 then
+    if phase = 0 then i
+    else if phase = 1 then
+      if role = 1 then i else (5*i+1)%384
+    else if role = 1 then (77*(766-i))%384 else (5*((7*i+3)%384)+1)%384
+  else 384
+
+theorem bounds (r p i : Nat) :
+    slot r p i < 384 ↔ 1 ≤ r ∧ r ≤ 2 ∧ p ≤ 2 ∧ i < 384 := by
+  unfold slot
+  repeat' split
+  all_goals omega
+
+theorem first (i : Nat) (h : i < 384) :
+    slot 1 1 i = Visit.block 384 1 0 i ∧
+    384 + slot 2 1 i = Visit.block 384 1 1 i := by
+  simp [slot,Visit.block,Visit.supported,h]
+
+theorem second (i : Nat) (h : i < 384) :
+    PoolFrame.block (385 + slot 1 2 i) 2 = Visit.block 384 2 0 i ∧
+    slot 2 2 i = slot 2 1 (Visit.block 384 2 1 i) := by
+  have a : slot 1 2 i < 384 := (bounds _ _ _).mpr (by omega)
+  simp only [PoolFrame.block, ite_eq_right (show ¬385 + slot 1 2 i ≤ 384 by omega),
+    ite_eq_left (show 385 + slot 1 2 i ≤ 768 by omega)]
+  simp [slot,Visit.block,Visit.supported,h]
+  all_goals omega
+
+theorem distinct (r p i j : Nat) (a : slot r p i < 384) (e : slot r p i = slot r p j) :
+    i = j := by
+  have x := (bounds _ _ _).mp a
+  have y := (bounds r p j).mp (by omega)
+  simp only [slot,ite_eq_left x,ite_eq_left y] at e
+  repeat' split at e
+  all_goals omega
+
+theorem reads (a : Nat) (es : List Progress.Record)
+    (h : es.foldl (Progress.step 384 a) 1 = 1537) : es.length = 1536 := by
+  have t := Progress.prefixCount 384 a es (by omega)
+  omega
+end FullRoute
