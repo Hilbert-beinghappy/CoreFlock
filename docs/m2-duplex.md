@@ -262,3 +262,7 @@ See [run 46](m2-peak-46.csv) for the preceding bidirectional container high-wate
 ### Formal M2 reservation state
 
 The [serialized meter](../tests/duplex/live.h) keeps the last observed elapsed millisecond and two independent ready times. Initialize all three to zero once per authorized direction. A wait advances the observation without spending either lane. Revocation, a regressing clock, stale calibration or loss of cleanup time permanently closes both lanes. The owner must keep this state across reconnections and serialize updates. The [replay](../tests/duplex/live.c) exercises the formal profile without granting it to a network peer. Existing diagnostic sends retain the two-hour profile.
+
+### Recalibrating the swap workload
+
+The original swap diagnostic retains its 360-second alarm. Attempts 51 and 52 ended before the third round completed and remain excluded. A separate `swap-cal` mode budgets 720 seconds for the same three rounds of 32 pairs. This allows three 200-second rounds and 120 seconds for binding and variation. Keep all individual progress deadlines, receipt and cleanup checks. Report a timeout as a failed attempt. Never combine partial runs or use the alarm value as a measured duration. Recompute the formal budget from complete observations.

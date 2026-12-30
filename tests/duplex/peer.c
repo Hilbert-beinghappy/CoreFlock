@@ -299,7 +299,9 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    alarm(report >= 3 ? 360u : 45u);
+    if (report < 0 || report > 8) return 2;
+    alarm(alarm_seconds((unsigned)report));
+    report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
     pthread_t thread;
     unsigned count = 0;
@@ -358,11 +360,11 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--samples")) report_samples = 1;
     if (argc == 1 || report_samples) return stalled() || check(0) || check(1);
     if (argc != 3 && argc != 4) return 2;
-    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure"};
+    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal"};
     int mode = 1;
     if (argc == 4) {
         mode = 0;
-        for (int i=0; i<6; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
+        for (int i=0; i<7; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
         if (!mode) return 2;
     }
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;

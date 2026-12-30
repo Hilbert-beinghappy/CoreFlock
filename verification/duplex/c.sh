@@ -15,12 +15,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
 tail -5 "$out/check"
-grep -E '^\*\* 0 of 270 failed' "$out/check"
-for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus formal_send formal_close formal_commit formal_latch formal_closed formal_retry; do
+grep -E '^\*\* 0 of 273 failed' "$out/check"
+for name in exact replay swap idle range budget deadline elapsed charged retry latched width adjacent span key verified progress flow_range flow_unique both stream_window phase owner renew withdraw tickets supervisor wait_valid wait_exact wait_latched peak_growth peak_held peak_closed balance total surplus formal_send formal_close formal_commit formal_latch formal_closed formal_retry alarm_bound original calibration; do
     grep -F " duplex.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 30 of 30 covered ' "$out/cover"
+grep -E '^\*\* 32 of 32 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/duplex/build.sh
 bash verification/runtime.sh duplex 2>&1 | tee duplex/runtime.log

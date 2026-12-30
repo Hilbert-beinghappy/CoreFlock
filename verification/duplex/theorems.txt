@@ -177,3 +177,6 @@ FormalMeter.latched
 FormalMeter.regression
 FormalMeter.cancel
 FormalMeter.commit
+SwapCalibration.bounded
+SwapCalibration.preserved
+SwapCalibration.onlySwap
