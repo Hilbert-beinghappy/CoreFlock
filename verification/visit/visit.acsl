@@ -1,0 +1,19 @@
+/*@ assigns \nothing;
+    behavior firstLocal:
+      assumes (n == 384 || n == 1536) && i < n && pass == 1 && side == 0;
+      ensures \result == i;
+    behavior firstRemote:
+      assumes (n == 384 || n == 1536) && i < n && pass == 1 && side == 1;
+      ensures \result == n + (5*i + 1) % n;
+    behavior secondLocal:
+      assumes (n == 384 || n == 1536) && i < n && pass == 2 && side == 0;
+      ensures \result == 2*n - 1 - i;
+    behavior secondRemote:
+      assumes (n == 384 || n == 1536) && i < n && pass == 2 && side == 1;
+      ensures \result == (7*i + 3) % n;
+    behavior reject:
+      assumes !((n == 384 || n == 1536) && i < n && (pass == 1 || pass == 2) && side <= 1);
+      ensures \result == 4294967295;
+    complete behaviors;
+    disjoint behaviors;
+*/
