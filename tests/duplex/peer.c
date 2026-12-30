@@ -50,6 +50,34 @@ static uint32_t reserve(struct meter *meter, struct deadline limit, unsigned lan
     return permit;
 }
 
+struct poll_times { uint64_t lane[2], sleep; };
+static _Thread_local struct poll_times waits;
+static int report_samples;
+
+static int sample_ns(uint64_t *ns)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t) || t.tv_sec < 0 ||
+        (uint64_t)t.tv_sec > (UINT64_MAX-999999999)/1000000000) return 0;
+    *ns = (uint64_t)t.tv_sec*1000000000 + (uint64_t)t.tv_nsec;
+    return 1;
+}
+
+static int timed_poll(struct pollfd *event, int timeout, uint64_t *total)
+{
+    if (!total) return poll(event,event ? 1u : 0u,timeout);
+    uint64_t first,last;
+    if (!sample_ns(&first)) { errno = EIO; return -1; }
+    int rc = poll(event,event ? 1u : 0u,timeout);
+    int saved = errno;
+    if (!sample_ns(&last) || (*total = wait_add(*total,first,last)) == UINT64_MAX) {
+        errno = EIO;
+        return -1;
+    }
+    errno = saved;
+    return rc;
+}
+
 /* All calls for one paired exchange share a single monotonic start. */
 static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd, void *buf, size_t size, int send_bytes)
 {
@@ -60,7 +88,8 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
     while (size) {
         const int left = wait_ms(limit);
         if (!left) return 0;
-        const int ready = poll(&event,1,left);
+        if (lane > 1) return 0;
+        const int ready = timed_poll(&event,left,meter ? &waits.lane[lane] : NULL);
         if (ready < 0 && errno == EINTR) continue;
         if (ready != 1 || !(event.revents & event.events) ||
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
@@ -68,7 +97,7 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
             const uint32_t permit = reserve(meter,limit,lane,size);
             if (permit == 2) return 0;
             if (!permit) {
-                if (poll(NULL,0,1) < 0 && errno != EINTR) return 0;
+                if (timed_poll(NULL,1,&waits.sleep) < 0 && errno != EINTR) return 0;
                 continue;
             }
         }
@@ -252,7 +281,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (poll(&reply,1,0) != 0) return 1;
     }
     if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
-    if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report,report ? 16u : 1u)) return 1;
+    if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report || (report_samples && role == 1),report ? 16u : 1u)) return 1;
     if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
     if (report >= 3 && report <= 5 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
     if ((report == 0 || report == 6) &&
@@ -321,7 +350,8 @@ int main(int argc, char **argv);
 int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
-    if (argc == 1) return stalled() || check(0) || check(1);
+    if (argc == 2 && !strcmp(argv[1],"--samples")) report_samples = 1;
+    if (argc == 1 || report_samples) return stalled() || check(0) || check(1);
     if (argc != 3 && argc != 4) return 2;
     const char *modes[] = {"objects","a2b","b2a","both","swap","pressure"};
     int mode = 1;

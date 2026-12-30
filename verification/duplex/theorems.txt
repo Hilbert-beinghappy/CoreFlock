@@ -151,3 +151,7 @@ Supervisor.bounded
 Supervisor.unique
 Supervisor.guarded
 Supervisor.cycle
+PollWait.accepted
+PollWait.exact
+PollWait.latched
+PollWait.splitInterval

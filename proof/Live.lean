@@ -183,3 +183,27 @@ theorem cycle (i : Nat) (a : 1 ≤ i) (b : i ≤ 96) :
   simp [consume,Resident.consume,Service.step,pos 2 (by decide) (by decide),
     pos 3 (by decide) (by decide),pos 4 (by decide) (by decide),pos 5 (by decide) (by decide)]
 end Supervisor
+
+namespace PollWait
+def stop : Nat := 18446744073709551615
+def add (total first last : Nat) : Nat :=
+  if first ≤ last ∧ total + (last-first) < stop then total + (last-first) else stop
+
+theorem accepted (t a b : Nat) : add t a b < stop ↔ a ≤ b ∧ t + (b-a) < stop := by
+  unfold add
+  split <;> omega
+
+theorem exact (t a b : Nat) (h : add t a b < stop) : add t a b + a = t + b := by
+  have := (accepted t a b).mp h
+  unfold add
+  split <;> omega
+
+theorem latched (a b : Nat) : add stop a b = stop := by
+  unfold add
+  split <;> omega
+
+theorem splitInterval (t a b c : Nat) (h : a ≤ b) (k : b ≤ c) :
+    add (add t a b) b c = add t a c := by
+  unfold add
+  split <;> split <;> split <;> omega
+end PollWait

@@ -244,3 +244,7 @@ Run 43 passed on both workers. All sampled paths were direct. Both processes com
 | 2 | 101683 | 101682 | 4749 | 4748 | 4811 | 4811 |
 
 Using the slower endpoint of the slowest round gives 4.06496875 seconds per pair. The projected time for 768 pairs alone is 3,121.896 seconds before initial fill and other work. Three times that estimate exceeds a two-hour authorization. Recalibrate before scheduling the larger experiment.
+
+### Per-object I/O wait
+
+A separate `wait` record carries operation ID, transmit flag, data readiness, control readiness and rate-limit sleep, in that order. Durations use monotonic nanoseconds. Each transfer thread counts only its own poll intervals, including interrupted calls. The measurement includes scheduling and syscall overhead. It excludes hashing pipes, mutex contention, TLS relay queues and kernel retransmissions. Never add parallel thread times to derive wall time. Reversed samples or a cumulative duration reaching the reserved unsigned maximum invalidate the exchange.
