@@ -15,3 +15,12 @@ The same process now performs a single-site capacity control immediately after t
 After verifying the second 16 MiB mapping, use eight consecutive 2 MiB blocks for independent local tests on A and B. Fill directly with Linux getrandom, rejecting shortfall or zero progress. Before readback, record SHA-256 for each original and its bytewise complement. Restore the original in place. The table holds 512 bytes. Use a separate calculation for the application transform. Verify every original before updating it, then verify every updated block. A one-bit data change and stale version must fail. Clear the range and table before unlocking, including on a failed check.
 
 The proof covers fill offsets, range separation, restoration and acceptance decisions. The kernel entropy source, OpenSSL digest, mapping and cleanup are runtime dependencies. This offline exercise has no remote ownership or capacity claim.
+
+The first full acquisition also exercises 384 stable blocks per endpoint. Keep the last eight blocks out of the payload and check their pre-touch markers. The digest table occupies 24,576 bytes. Clear the entire 822,083,584-byte mapping before releasing the lock. The second full acquisition checks that the original reservation is available again. These are independent offline measurements of two 768 MiB payloads.
+
+In Linux AMD64 batch `guest-ci-07`, the full runs recorded these cgroup peaks and mapping samples. The peak includes container overhead. The last column covers executable setup, both acquisitions and release on the guest clock. It excludes network transfers and cannot establish the formal trial budget.
+
+| Worker | Peak bytes | Locked bytes per acquisition | Mapping swap bytes | Elapsed seconds |
+| --- | ---: | ---: | ---: | ---: |
+| A | 827604992 | 822083584 | 0 | 3.72 |
+| B | 827600896 | 822083584 | 0 | 3.59 |

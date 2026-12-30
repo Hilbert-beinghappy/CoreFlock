@@ -50,11 +50,19 @@ void check_guest(void)
     __CPROVER_assert(!cursor || (cursor > d && cursor == d+g), "guest.exact");
     __CPROVER_assert(d >= LOCAL_BLOCKS || (d*BLOCK_BYTES+BLOCK_BYTES <= 16777216 &&
         d*64+63 < 512), "guest.extent");
-    const uint32_t phase = read_step(d,g);
+    const uint32_t phase = read_step(LOCAL_BLOCKS,d,g);
     __CPROVER_assert((phase == 17) == (d == 16 && g == 1), "guest.finish");
-    __CPROVER_assert(g == 1 || !read_step(phase,1), "guest.sticky");
+    __CPROVER_assert(g == 1 || !read_step(LOCAL_BLOCKS,phase,1), "guest.sticky");
     __CPROVER_assert(invert((uint8_t)(d%256u)) == ((d%256u)^255u), "guest.complement");
+    const uint32_t full = read_step(STABLE_BLOCKS,d,g);
+    __CPROVER_assert((full == 769) == (d == 768 && g == 1), "guest.full_finish");
+    __CPROVER_assert(g == 1 || !read_step(STABLE_BLOCKS,full,1), "guest.full_stop");
+    __CPROVER_assert(d >= STABLE_BLOCKS || (d*BLOCK_BYTES+BLOCK_BYTES <= 805306368 &&
+        d*64+63 < 24576), "guest.full_extent");
+    __CPROVER_assert(!read_step(d,1,1) || d == 8 || d == 384, "guest.count");
 #ifdef WITNESSES
+    __CPROVER_cover(full == 769);
+    __CPROVER_cover(d == 768 && !g && !full);
     __CPROVER_cover(cursor == BLOCK_BYTES && g == 1);
     __CPROVER_cover(phase == 17);
     __CPROVER_cover(d == 16 && !g && !phase);
