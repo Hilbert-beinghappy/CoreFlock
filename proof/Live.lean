@@ -1,3 +1,4 @@
+import Pace
 import Duplex
 import Resident
 namespace Live
@@ -45,3 +46,35 @@ theorem boundary (s b : Nat) : remaining s (s+b) b = 0 := by
 theorem reversal (s n b : Nat) (h : n < s) : remaining s n b = 0 := by
   simp [remaining,Nat.not_le.mpr h]
 end Deadline
+
+namespace Meter
+def permit (s : Pace.State) (start prev now lane bytes : Nat) :=
+  if now < prev ∨ now < start ∨ now - start ≥ 7200000 then (2,Pace.closed)
+  else Pace.step s ⟨now-start,lane,bytes,0⟩
+
+theorem ordered (s : Pace.State) (a p n l b : Nat) (h : (permit s a p n l b).1 = 1) :
+    a ≤ n ∧ p ≤ n ∧ n - a < 7200000 ∧ 0 < b ∧
+    ((l = 0 ∧ b ≤ 1024) ∨ (l = 1 ∧ b ≤ 16384)) := by
+  unfold permit at h
+  split at h
+  · contradiction
+  · have t := Pace.admitted _ _ h
+    simp only at t
+    omega
+
+theorem closed (a p n l b : Nat) :
+    permit Pace.closed a p n l b = (2,Pace.closed) := by
+  unfold permit
+  split
+  · rfl
+  · apply Pace.latched
+
+theorem regression (s : Pace.State) (a p n l b : Nat) (h : n < p) :
+    permit s a p n l b = (2,Pace.closed) := by simp [permit,h]
+
+def exampleRun := [(5,0,48),(5,1,48),(5,1,16),(6,1,16),(5,0,16),(7,1,16)].foldl
+  (fun (v : Pace.State × Nat × List Nat) (n,l,b) =>
+    let r := permit v.1 5 v.2.1 n l b
+    (r.2,n,v.2.2 ++ [r.1])) (⟨0,0⟩,5,[])
+theorem sample : exampleRun.2.2 = [1,1,0,1,2,2] := by decide
+end Meter

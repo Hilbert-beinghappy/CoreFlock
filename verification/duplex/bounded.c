@@ -36,7 +36,21 @@ void check_duplex(void)
     __CPROVER_assert(left <= budget, "duplex.budget");
     __CPROVER_assert((left > 0) == (now >= start && now-start < budget), "duplex.deadline");
     __CPROVER_assert(!left || (now-start == budget-left), "duplex.elapsed");
+    struct meter m;
+    uint32_t lane,bytes;
+    __CPROVER_havoc_object(&m);
+    __CPROVER_havoc_object(&lane);
+    __CPROVER_havoc_object(&bytes);
+    const uint64_t prev = m.previous;
+    const uint32_t permit = charge(&m,now,lane,bytes);
+    __CPROVER_assert(permit != 1 || (now >= prev && now >= m.start &&
+        now-m.start < 7200000 && bytes && ((!lane && bytes <= 1024) ||
+        (lane == 1 && bytes <= 16384))), "duplex.charged");
+    __CPROVER_assert(permit != 1 || charge(&m,now,lane,bytes) == 0, "duplex.retry");
+    __CPROVER_assert(permit != 2 || charge(&m,m.start,1,1) == 2, "duplex.latched");
 #ifdef WITNESSES
+    __CPROVER_cover(permit == 1 && bytes == 16384);
+    __CPROVER_cover(permit == 1 && bytes == 1024 && !lane);
     __CPROVER_cover(left == 1 && now == UINT64_MAX);
     __CPROVER_cover(!left && now > start && now-start == budget);
     __CPROVER_cover(idle == CF_IDLE);

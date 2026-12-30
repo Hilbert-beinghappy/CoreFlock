@@ -3,7 +3,7 @@ set -euo pipefail
 export LC_ALL=C
 test "$(gcc-13 -dumpfullversion)" = 13.3.0
 test "$(clang-18 -dumpversion)" = 18.1.3
-sources=(worker/cf_{pair,hello,octets,service}.c worker/resident.c tests/duplex/peer.c)
+sources=(worker/cf_{pair,hello,octets,service,pace}.c worker/resident.c tests/duplex/peer.c)
 common=(-std=c17 -pthread -DCF_RESIDENT_TEST -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iworker -Itests/duplex)
 mkdir -p duplex
@@ -26,10 +26,10 @@ for cc in gcc-13 clang-18; do
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"
         "$dest"
-        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service}.c tests/duplex/live.c -o "$dest-live"
+        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace}.c tests/duplex/live.c -o "$dest-live"
         "$dest-live" > "$dest.binding"
         cmp tests/duplex/live.txt "$dest.binding"
-        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{pair,hello,octets,service}.c worker/resident.c tests/duplex/replay.c -o "$dest-replay"
+        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{pair,hello,octets,service,pace}.c worker/resident.c tests/duplex/replay.c -o "$dest-replay"
         "$dest-replay" > "$dest.trace" 2> "$dest.err"
         test ! -s "$dest.err"
         cmp tests/duplex/expected.txt "$dest.trace"

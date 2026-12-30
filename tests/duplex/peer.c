@@ -35,7 +35,7 @@ static int wait_ms(struct deadline limit)
 }
 
 /* All calls for one paired exchange share a single monotonic start. */
-static int io(struct deadline limit, int fd, void *buf, size_t size, int send_bytes)
+static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd, void *buf, size_t size, int send_bytes)
 {
     unsigned char *p = buf;
     const int flags = fcntl(fd,F_GETFL);
@@ -48,9 +48,21 @@ static int io(struct deadline limit, int fd, void *buf, size_t size, int send_by
         if (ready < 0 && errno == EINTR) continue;
         if (ready != 1 || !(event.revents & event.events) ||
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
+        if (meter && send_bytes) {
+            uint64_t now;
+            if (!sample_ms(&now) || !remaining(limit.start,now,limit.budget) ||
+                lane > 1 || size > (lane ? 16384u : 1024u)) return 0;
+            const uint32_t permit = charge(meter,now,lane,(uint32_t)size);
+            if (permit == 2) return 0;
+            if (!permit) {
+                if (poll(NULL,0,1) < 0 && errno != EINTR) return 0;
+                continue;
+            }
+        }
         const ssize_t got = send_bytes ? write(fd,p,size) : read(fd,p,size);
         if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
         if (got <= 0 || (size_t)got > size) return 0;
+        if (meter && send_bytes) meter->bytes[lane] += (uint64_t)got;
         p += (size_t)got;
         size -= (size_t)got;
     }
@@ -59,9 +71,9 @@ static int io(struct deadline limit, int fd, void *buf, size_t size, int send_by
 
 struct streams { int cr,cw,dr,dw; };
 
-static int both(struct deadline limit, struct streams f, void *c, void *d, size_t size, int tx)
+static int both(struct deadline limit, struct meter *meter, struct streams f, void *c, void *d, size_t size, int tx)
 {
-    return io(limit,tx ? f.cw : f.cr,c,size,tx) && io(limit,tx ? f.dw : f.dr,d,size,tx);
+    return io(limit,meter,0,tx ? f.cw : f.cr,c,size,tx) && io(limit,meter,1,tx ? f.dw : f.dr,d,size,tx);
 }
 
 struct local_loop {
@@ -85,11 +97,12 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (clock_gettime(CLOCK_MONOTONIC,&start)) return 1;
     struct deadline limit = {0,role == 1 ? 3000u : 30000u};
     if (!sample_ms(&limit.start)) return 1;
+    struct meter mtr = {.start=limit.start,.previous=limit.start};
     const uint32_t other = 3u-role;
     const struct cf_pair key = authority(role,g);
     struct record c = emit_record(key,7,role,1), d = emit_record(key,7,role,2);
-    if (role == 1 && !both(limit,f,&c,&d,sizeof c,1)) return 1;
-    if (!both(limit,f,&c,&d,sizeof c,0)) return 1;
+    if (role == 1 && !both(limit,&mtr,f,&c,&d,sizeof c,1)) return 1;
+    if (!both(limit,&mtr,f,&c,&d,sizeof c,0)) return 1;
     const int hello = inspect_record(c,sizeof c,1,other,1,g) &&
         inspect_record(d,sizeof d,1,other,2,g);
     if (!hello) return 1;
@@ -98,7 +111,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (role == 2) {
         c = emit_record(key,7,role,1);
         d = emit_record(key,7,role,2);
-        if (!both(limit,f,&c,&d,sizeof c,1)) return 1;
+        if (!both(limit,&mtr,f,&c,&d,sizeof c,1)) return 1;
     }
     if (clock_gettime(CLOCK_MONOTONIC,&bound)) return 1;
     if (report) {
@@ -111,14 +124,14 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         const int first = (n%2 == 1) == (role == 1);
         struct ping x = packet(g,n,role,1), y = packet(g,n,role,2);
         struct timespec begin,end;
-        if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(limit,f,&x,&y,sizeof x,1))) return 1;
-        if (!both(limit,f,&x,&y,sizeof x,0)) return 1;
+        if (first && (clock_gettime(CLOCK_MONOTONIC,&begin) || !both(limit,&mtr,f,&x,&y,sizeof x,1))) return 1;
+        if (!both(limit,&mtr,f,&x,&y,sizeof x,0)) return 1;
         const int exchanged = match_pair(g,n,other,x,y);
         if (!exchanged) return 1;
         if (!first) {
             x = packet(g,n,role,1);
             y = packet(g,n,role,2);
-            if (!both(limit,f,&x,&y,sizeof x,1)) return 1;
+            if (!both(limit,&mtr,f,&x,&y,sizeof x,1)) return 1;
         } else if (report) {
             if (clock_gettime(CLOCK_MONOTONIC,&end)) return 1;
             const long long ns = (end.tv_sec-begin.tv_sec)*1000000000LL + end.tv_nsec-begin.tv_nsec;
@@ -127,13 +140,16 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (n == 1) {
             struct cf_completion m = binding_ticket(hello != 0,exchanged != 0);
             unsigned char phase;
-            if (!io(limit,loop->fd[0][1],&m,sizeof m,1) || !io(limit,loop->fd[1][0],&phase,1,0) ||
+            if (!io(limit,NULL,0,loop->fd[0][1],&m,sizeof m,1) || !io(limit,NULL,0,loop->fd[1][0],&phase,1,0) ||
                 phase != CF_IDLE) return 1;
             if (report && puts("IDLE") < 0) return 1;
         }
         struct pollfd reply = {loop->fd[1][0],POLLIN,0};
         if (poll(&reply,1,0) != 0) return 1;
     }
+    if (mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
+    if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
+                         (unsigned long long)mtr.bytes[1]) < 0) return 1;
     return fflush(stdout) != 0;
 }
 
@@ -187,7 +203,7 @@ static int stalled(void)
     unsigned char buf[2] = {0};
     if (pipe(p)) return 1;
     const int failed = write(p[1],"x",1) != 1 || !sample_ms(&limit.start) ||
-        io(limit,p[0],buf,sizeof buf,0) || buf[0] != 'x' || wait_ms(limit) != 0;
+        io(limit,NULL,0,p[0],buf,sizeof buf,0) || buf[0] != 'x' || wait_ms(limit) != 0;
     return close(p[0]) || close(p[1]) || failed;
 }
 

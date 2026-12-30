@@ -66,3 +66,16 @@ Run 20 replaced both endpoints and used binding 60020. Both peers reported idle,
 | --- | ---: | ---: | ---: |
 | A | 5553589 | 7436397 | 50342114 |
 | B | 5704441 | 7246382 | 48398156 |
+
+## Per-write budget
+
+A single writer shares [one budget](m2-pace.md) across all outbound application records for the lifetime of the diagnostic. The budget starts before the local handshake. Each nonblocking write, including retries, must have its own permit after polling. Local supervisor messages are outside the network budget. A failed or regressing clock closes the session. The separate host deadline covers deployment and cleanup. Byte counts here exclude TLS framing and overlay traffic.
+
+In [run 21](m2-duplex-21.csv), both C peers reported 3,248 bytes sent per lane and entered idle. All four stream digests matched both the peer and the expected bytes for binding 60021. The peer status sample on B reported a direct path. The release digest was `642b4a1b34e935b0b565b9317721e561dc52ef1cd19ac203737a1e855a9547b1`. The duplex-ci-04 and duplex-arm-04 batches covered 97 Lean declarations, 132 CBMC checks, 12 witnesses and 425 trace rows. All detector controls passed after seven TSan pre-main conflicts.
+
+| Initiator | p50 ns | p95 ns | Maximum ns |
+| --- | ---: | ---: | ---: |
+| A | 50877673 | 54082156 | 55559290 |
+| B | 51070449 | 53399941 | 95129513 |
+
+The median rose from about 6 ms in run 20 to about 51 ms in run 21. The responder now needs a separate write permit for its next request immediately following its reply. These observations alone do not identify the cause of the extra delay.
