@@ -7,7 +7,7 @@ umask 077
 suite=${2-m1}
 case "$suite" in
     m1) count=44 ;;
-    pace|mapping|touch|trial|guest|pair|hello|chunk|octets|session|record) count=4 ;;
+    pace|mapping|touch|trial|guest|pair|hello|chunk|receipt|octets|session|record) count=4 ;;
     *) exit 64 ;;
 esac
 cd "$(dirname "$0")/../.."
