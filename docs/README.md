@@ -161,3 +161,13 @@ Run `bash tools/verification/scenario-ci views BATCH_ID`. The [segmented access 
 AMD64 Docker batch `views-ci-01` checked 13 new Lean theorems and 53 dependencies. The four compiler builds and four sanitizer runs matched all 2,464 fields. TSan retried one trace and nine control startup conflicts. Three mutations detected stale directory acceptance, incorrect candidate publication and duplicate release. The byte kernel passed 299 WP goals and 96 CBMC properties.
 
 CBMC checked 634 properties on one serialized fixture step with arbitrary event fields, disjoint slots per side, binary availability and the window assumptions in [bounded.c](../verification/views/bounded.c). Loop limits were 7 and 141 for the general and comparison loops respectively. This check covers a single transition, with the complete fixed sequence tested separately. The input manifest SHA-256 was `6c56447c7baf47bb204b6653245d6b0e19b2843dbff790ad1e816fe142c65c70`.
+
+## M2 offline preflight
+
+The [budget model](m1-preflight.md) passed 21 declaration checks in Lean batch `preflight-04`. The negative control rejected dispatch with missing peer evidence. The proof source SHA-256 was `7bd898c693f72d78c4ac0b6d570c0ac854307ef7e5dda3c915b027a678973f30`.
+
+The [worker limit check](../tools/verification/worker-limits) runs inside the site-specific engine adapter under its per-worker lock, with arguments `c limits` or `lean limits`. It requires the adapter's role, pinned image, job directory, free-space watchdog and cleanup functions. Use an approved adapter on each host. Keep site identities and private paths outside version control.
+
+Batch `limits-02` used native Linux AMD64 Docker engines 29.10.2 and 29.1.3. Both temporary containers rejected 822,079,488 B and accepted 822,083,584 B as the minimum process lock limit. Both read back 1,073,741,824 B for the memory cap and Docker combined limit, zero cgroup swap allowance and zero current swap. Both kernels explicitly disabled zswap at build time. The containers had only loopback, no published ports, no host mounts and no effective capabilities. The samples cover startup only.
+
+This checks limits before allocating any pages. The physical mapping, retention and authenticated two-host channel remain unverified. No worker can dispatch based on this result alone.

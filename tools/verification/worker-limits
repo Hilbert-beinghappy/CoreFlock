@@ -1,0 +1,91 @@
+#!/bin/bash
+# Source inside the approved engine adapter, with the per-host lock held.
+set -euo pipefail
+umask 077
+test "$#" = 2 && test "$2" = limits
+test "$role" = "$1"
+case "$role" in c|lean) ;; *) exit 64 ;; esac
+image=$(cat "$base/image.id")
+[[ $image =~ ^sha256:[a-f0-9]{64}$ ]]
+test "$(docker image inspect -f '{{index .Config.Labels "org.coreflock.role"}}' "$image")" = "$role"
+docker version --format '{{.Server.Os}} {{.Server.Arch}} {{.Server.Version}}'
+echo "$role $image"
+test "$(getconf PAGESIZE)" = 4096
+job=$(mktemp -d "$state/job.XXXXXXXX")
+watch_space 9>&- &
+monitor=$!
+limit=1073741824
+pinned=822083584
+for mode in short exact; do
+    amount=$pinned
+    if [[ $mode = short ]]; then amount=$((pinned-4096)); fi
+    docker run --rm --pull=never --detach --read-only --network=none \
+      --log-driver=none --cidfile="$job/id" --shm-size=8m \
+      --user 1000:1000 --cap-drop=ALL --security-opt=no-new-privileges \
+      --cpus=1 --memory="$limit" --memory-swap="$limit" --pids-limit=32 \
+      --ulimit "memlock=$amount:$amount" --entrypoint /bin/sleep "$image" 60 </dev/null >/dev/null
+    cid=$(cat "$job/id")
+    [[ $cid =~ ^[a-f0-9]{64}$ ]]
+    inspect() { docker inspect --type container -f "$1" "$cid"; }
+    verify_limits() {
+        test "$(inspect '{{.HostConfig.NetworkMode}} {{len .HostConfig.PortBindings}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.Privileged}} {{len .Mounts}}')" = 'none 0 true false 0'
+        test "$(inspect '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}')" = "$limit $limit"
+        pid=$(inspect '{{.State.Pid}}')
+        [[ $pid =~ ^[1-9][0-9]*$ ]]
+        rel=$(sed -n 's/^0:://p' "/proc/$pid/cgroup")
+        [[ $rel == /*"$cid"* && $rel != *..* ]]
+        group=/sys/fs/cgroup$rel
+        test "$(cat "$group/cgroup.procs")" = "$pid"
+        test "$(cat "$group/memory.max")" = "$limit"
+        test "$(cat "$group/memory.swap.max")" = 0
+        parent=${group%/*}
+        while [[ $parent != /sys/fs/cgroup ]]; do
+            ceiling=$(cat "$parent/memory.max")
+            echo "ancestor limit=$ceiling"
+            if [[ $ceiling != max ]]; then test "$ceiling" -ge "$limit"; fi
+            parent=${parent%/*}
+        done
+        for key in memory.current memory.peak memory.swap.current memory.events; do
+            value=$(cat "$group/$key")
+            echo "$key $value"
+        done
+        test "$(cat "$group/memory.swap.current")" = 0
+        if test -r "$group/memory.zswap.current"; then
+            test "$(cat "$group/memory.zswap.current")" = 0
+            echo memory.zswap.current=0
+        else
+            zgrep -Fx '# CONFIG_ZSWAP is not set' /proc/config.gz
+        fi
+        awk '$1=="oom" || $1=="oom_kill" || $1=="max" {n++; if ($2!=0) exit 1} END {if (n!=3) exit 1}' "$group/memory.events"
+        docker exec "$cid" /bin/bash -euc '
+            test "$(id -u)" = 1000
+            test "$(ls /sys/class/net)" = lo
+            grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+            grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status
+            test "$(cat /sys/fs/cgroup/memory.max)" = 1073741824
+            test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
+            test "$(awk "/Max locked memory/ {print \$4,\$5}" /proc/1/limits)" = "$1 $1"
+            test "$(awk "/Max locked memory/ {print \$4,\$5}" /proc/self/limits)" = "$1 $1"
+            echo "memlock=$1 hard=1073741824 swap=0 isolated"
+            if (( $1 < 822083584 )); then echo REJECTED-short; exit 42; fi
+            echo LIMITS-ONLY
+        ' -- "$amount" </dev/null
+    }
+    rc=0
+    (set -e; verify_limits) > "$job/observed" 2>&1 &
+    check=$!
+    wait "$check" || rc=$?
+    cat "$job/observed"
+    result=$(tail -1 "$job/observed")
+    unlink "$job/observed"
+    docker stop --timeout 3 "$cid" >/dev/null
+    if [[ $mode = short ]]; then
+        test "$rc" = 42
+        test "$result" = REJECTED-short
+    else
+        test "$rc" = 0
+        test "$result" = LIMITS-ONLY
+    fi
+    unlink "$job/id"
+done
+echo "PASS offline limits $role"
