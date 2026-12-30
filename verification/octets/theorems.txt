@@ -1,0 +1,8 @@
+Octets.byteRange
+Octets.wordRange
+Octets.roundTrip
+Octets.canonical
+Octets.injective
+Octets.recordRoundTrip
+Octets.recordSize
+Octets.order
