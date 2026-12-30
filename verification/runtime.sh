@@ -9,7 +9,7 @@ fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     slot) unit=slot; suite=ledger; overflow=4294967296 ;;
     range) unit=range; suite=range; overflow=18446744073709551616 ;;
-    swap) unit=bytes; suite=swap; overflow=4294967296 ;;
+    swap|views) unit=bytes; suite=$1; overflow=4294967296 ;;
     fragment) unit=range; suite=fragment; overflow=4294967296 ;;
     capacity) unit=range; suite=capacity; overflow=18446744073709551616 ;;
     use) unit=use; suite=use; overflow=4294967296 ;;
@@ -82,6 +82,7 @@ done
 
 case_no=0
 prefix="0 0 1 0"
+if [[ $suite == views ]]; then prefix="0 0 1 0 0 0 0"; fi
 if [[ $suite == swap ]]; then prefix="0 0 1"; fi
 if [[ $suite == fragment ]]; then prefix="8388608 0 0"; fi
 if [[ $suite == capacity ]]; then prefix="0 0 1"; fi

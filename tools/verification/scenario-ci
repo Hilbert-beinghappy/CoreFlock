@@ -8,6 +8,14 @@ unit=$1
 id=$2
 cd "$(dirname "$0")/../.."
 case "$unit" in
+    views)
+        trace=VIEWS-TRACE
+        docs=(docs/m1-bytes.md)
+        modules=(proof/{Ledger,Bytes,Views,ViewsMain}.lean)
+        cfiles=(include/cf_{slot,bytes}.h src/cf_{slot,bytes}.c tools/verification/wp/env.sh
+                verification/bytes/{bounded.c,bounded.sh,wp.sh,wp-goals.txt,bytes.acsl}
+                verification/views/bounded.c)
+        ;;
     swap)
         trace=SWAP-TRACE
         docs=(docs/m1-bytes.md)
