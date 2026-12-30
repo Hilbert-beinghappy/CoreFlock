@@ -34,4 +34,11 @@ static inline unsigned reply_bytes(unsigned n)
 {
     return n >= 2 && n < 200 ? 32u : 16u;
 }
+
+static inline unsigned renew(uint64_t last, uint64_t now, unsigned seq, unsigned observed,
+                             unsigned full, unsigned live, unsigned revoked)
+{
+    return remaining(last,now,30000) && seq && seq <= 24 && observed == seq &&
+           full == 1 && live == 1 && !revoked ? seq : 0;
+}
 #endif

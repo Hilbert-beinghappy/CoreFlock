@@ -88,7 +88,12 @@ void check_duplex(void)
         __CPROVER_assert(move >= 321 && move <= 512 && object_id(trial) == swap_source(n-1,s)
             && object_id(trial) == swap_source(n,3-s), "duplex.owner");
     }
+    const unsigned beat = renew(start,now,n,s,g,lane,bytes);
+    __CPROVER_assert(!beat || (now >= start && now-start < 30000 && beat == n && n <= 24 &&
+        s == n && g == 1 && lane == 1 && !bytes), "duplex.renew");
+    __CPROVER_assert(!renew(start,now,n,s,1,1,1), "duplex.withdraw");
 #ifdef WITNESSES
+    __CPROVER_cover(beat == 24);
     __CPROVER_cover(phase == 7);
     __CPROVER_cover(phase == 5);
     __CPROVER_cover(op == 129);

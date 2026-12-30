@@ -189,3 +189,17 @@ Run 34 completed all 96 pairs on both endpoints with zero exit status. All path 
 | 2 | 45802 | 45782 | 1452 | 1451 | 1615 | 1616 | 1692 | 1690 |
 
 The slowest round averaged 2.917625 seconds per pair. At that rate 768 pairs would take 2,240.736 seconds before initial fill, application work and cleanup. Measure initial fill again on the current path before sizing a larger experiment.
+
+## Blocked data and local withdrawal
+
+The `pressure` diagnostic stops consuming data after the warmup, keeps attempting metered writes of synthetic zero padding and uses the independent control stream for lease evidence. Each side expects the next peer sequence and the current binding. A local observation gap of 30 seconds expires the test lease. Both endpoints must see the data writer blocked at each scheduled control exchange. Count kernel poll observations separately from bytes accepted by the write descriptor. Padding has no application value.
+
+[Run 35](m2-pressure-35.csv) used 13 renewals spaced five seconds apart. A continued making progress until about 20 seconds into the run. Both workers reported local withdrawal within a single millisecond tick, but A recorded only around 45 seconds of unchanged writes. Retain the measurements as calibration only. The initial release digest was `d4ad83c4be020202c12a8c6968fd645bcd2536c90a119a0444b9826030ebaeb2`.
+
+The revised test requires 24 valid renewals, a blocked descriptor at withdrawal and at least 65 seconds since the last successful data write. Each supervisor closes the metering state, confirms a second permit cannot be issued, signals the resident through its owner pipe and requires a hangup on the reply descriptor within one second. A stalled reader can block the TLS adapter without stopping the control peer. The offline test uses one short cycle and synchronizes teardown on a private socket.
+
+The measured withdrawal interval covers local notification and the close of the resident response pipe. A zero value means the observations fell within one millisecond tick. The peer process and TLS wrapper may still hold buffered bytes. Neither host resource reclamation nor end-to-end physical memory return is measured here. This exercise uses test leases and synthetic padding with no live allocations.
+
+Linux AMD64 batch `duplex-ci-16` audited 149 declarations, compared 497 trace rows and passed 172 bounded properties with 19 witnesses. GCC and Clang passed debug and release builds. All four sanitizer controls passed with 10 TSan startup conflicts recorded. The GCC release SHA-256 was `3e1d1532c3472f5cc8fd49ad573dbecbeb8d71e959eb22d53a8201cc7a286bb7`.
+
+[Run 36](m2-pressure-36.csv) passed with 24 matched renewals per peer and zero exit codes. The last successful padding writes preceded withdrawal by 117,000 ms on A and 119,921 ms on B. The longest local control waits were 15 and 12 ms respectively. Both response pipes closed in the same tick as the withdrawal request. Each peer wrote 3,632 control bytes including warmup. Data writes including warmup totaled 12,094,640 bytes on A and 216,240 bytes on B. These are application writes into the transport. No payload credit is granted.
