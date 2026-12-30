@@ -8,6 +8,7 @@ mkdir runtime
 fixture=tests/ledger/detectors.c
 case "${1:-slot}" in
     mapping) unit=mapping; suite=mapping; overflow=18446744073709551616; fixture=tests/mapping/detectors.c ;;
+    octets) unit=octets; suite=octets; overflow=256; fixture=tests/octets/detectors.c ;;
     hello) unit=hello; suite=hello; overflow=4294967296; fixture=tests/hello/detectors.c ;;
     pair) unit=pair; suite=pair; overflow=4294967296; fixture=tests/pair/detectors.c ;;
     trial) unit=trial; suite=trial; overflow=4294967296; fixture=tests/trial/detectors.c ;;
@@ -34,7 +35,7 @@ if [[ $unit == bytes || $unit == use ]]; then sources+=(src/cf_slot.c); fi
 common=(-std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow
         -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -fno-common -Iinclude)
 header="include/cf_$unit.h"
-if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello ]]; then
+if [[ $unit == pace || $unit == mapping || $unit == touch || $unit == trial || $unit == pair || $unit == hello || $unit == octets ]]; then
     sources=("worker/cf_$unit.c" "tests/$unit/replay.c")
     header="worker/cf_$unit.h"
     common+=(-Iworker)
