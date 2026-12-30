@@ -1,0 +1,26 @@
+#!/bin/bash
+# Rebuild the composed Lean trace before exercising the C integration fixture.
+set -euo pipefail
+umask 077
+export LC_ALL=C COREFLOCK_UNIT=resident
+test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,50}$ ]] || exit 64
+cd "$(dirname "$0")/../.."
+out=.local/verification/$1
+mkdir -p .local/verification
+mkdir "$out"
+spec=(verification/resident/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Service.lean,Resident.lean,ResidentMain.lean} docs/m2-resident.md)
+kernel=(verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
+        verification/resident/{build.sh,c.sh,mutations.sh,bounded.c} worker/cf_{service,octets}.{c,h}
+        worker/resident.{c,h} tests/resident/{process,replay}.c)
+trace=tests/resident/expected.txt
+shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tools/verification/{resident-ci,batch} > "$out/inputs"
+shasum -a 256 "$out/inputs"
+bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" 2>&1 | tee "$out/lean.log"
+grep -Fx 'AUDITED 14 declarations' "$out/lean.log"
+grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
+shasum -a 256 -c "$out/inputs" > "$out/before"
+bash tools/verification/batch c "$1-a" "${kernel[@]}" "$trace" 2>&1 | tee "$out/c.log"
+test "$(grep -c '^PASS AMD64 .* resident$' "$out/c.log")" = 4
+test "$(grep -Fxc 'COMPLETE C resident' "$out/c.log")" = 1
+shasum -a 256 -c "$out/inputs" > "$out/after"
+echo "PASS resident Linux AMD64 $1"

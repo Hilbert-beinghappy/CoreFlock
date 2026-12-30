@@ -2,7 +2,7 @@
 
 ## C17 source and static library
 
-Start with the [memory core](../src/), its [public headers](../include/) and the [worker code](../worker/). Follow a reservation through [cf_step](../src/cf_slot.c) and the [ledger replay](../tests/ledger/replay.c). For the two-channel protocol see [pair validation](../worker/cf_pair.c), [HELLO checks](../worker/cf_hello.c) and the [record test driver](../tests/record/replay.c).
+Start with the [memory core](../src/), its [public headers](../include/) and the [worker code](../worker/). Follow a reservation through [cf_step](../src/cf_slot.c) and the [ledger replay](../tests/ledger/replay.c). See the [resident C process](../worker/resident.c). For the two-channel protocol see [pair validation](../worker/cf_pair.c), [HELLO checks](../worker/cf_hello.c) and the [record test driver](../tests/record/replay.c).
 
 From the checkout root on Linux with Bash, GCC 13 and GNU binutils, choose a fresh output directory and run the [build script](../verification/library/build.sh).
 
@@ -283,3 +283,11 @@ Run `bash tools/verification/worker-ci receipt NEW_BATCH` and `bash tools/verifi
 The [service decision](../worker/cf_service.c) checks a [32-byte snapshot](m2-service.md) on each transition. Only a settled request can return to idle after receiving data. Cancellation, lost authority and invalid order stop the session. The caller supplies the local evidence and handles I/O and recovery.
 
 Run `bash tools/verification/worker-ci service NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH service`. The service-ci-03 and service-arm-03 batches checked seven Lean declarations, 20 trace rows, 48 WP obligations, eight CBMC properties with six witnesses, five mutations and the separate sanitizer controls. The static library includes this decision.
+
+## Resident C process
+
+Build the [Linux event loop](../worker/resident.c) against the archive above with `gcc-13 -std=c17 -Ibuild-c17/include worker/resident.c build-c17/libcoreflock.a -o build-c17/coreflock-worker`. It needs a [local supervisor and private pipes](m2-resident.md). The [process test](../tests/resident/process.c) shows how to launch and interrupt it.
+
+Run `bash tools/verification/resident-ci NEW_BATCH` and `bash tools/verification/arm64 NEW_ARM_BATCH resident`. In resident-ci-02 and resident-arm-01 each compiler and mode ran four child processes. Each child processed 100 simulated request cycles and then lost one input or guard during a partial record. The test required output closure within one second. These are local pipe timings.
+
+Lean audited 14 declarations. CBMC checked 17 properties and six witnesses for the completion decoder and transition. Four mutants bypassing a ticket or guard were rejected. The POSIX adapter was tested dynamically with separate address, undefined behavior, leak and thread checks. The adapter relies on OS pipe and clock semantics. These runs do not establish cross-host transfer.

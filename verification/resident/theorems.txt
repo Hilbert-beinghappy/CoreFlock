@@ -1,0 +1,14 @@
+Service.safe
+Service.stopped
+Service.order
+Service.cycle
+Service.revoked
+Service.disconnected
+Service.stale
+Resident.authorized
+Resident.singleUse
+Resident.withdrawn
+Resident.boundedTicket
+Resident.twice
+Resident.noRestart
+Resident.last
