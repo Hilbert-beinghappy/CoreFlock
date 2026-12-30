@@ -5,6 +5,10 @@ export LC_ALL=C COPYFILE_DISABLE=1
 umask 077
 test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,37}$ ]] || exit 64
 cd "$(dirname "$0")/../.."
+check_space() {
+    df -k /private/tmp | awk 'NR==2 {ok=($4 >= 33554432)} END{exit !ok}'
+}
+check_space
 test "$(uname -sm)" = 'Darwin arm64'
 test "$(docker context show)" = desktop-linux
 test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = linux/arm64
@@ -28,18 +32,20 @@ while read -r hash file; do
 done < verification/arm64/packages.sha256
 test "${#packages[@]}" = 52
 files=(src/cf_{slot,range,lease,bytes,cell,use}.c include/cf_{slot,range,lease,bytes,cell,use}.h
-       tests/{ledger,range,lease,bytes,cell,use,fragment,lifetime,capacity}/replay.c
-       tests/{ledger,range,lease,bytes,use,fragment,lifetime,capacity}/{events,expected}.txt
-       tests/ledger/detectors.c verification/link/c.sh verification/arm64/{sdk.sh,check.sh,packages.sha256})
+       tests/{ledger,range,lease,bytes,cell,use,fragment,lifetime,capacity,swap,views}/replay.c
+       tests/{ledger,range,lease,bytes,use,fragment,lifetime,capacity,swap,views}/{events,expected}.txt
+       verification/swap/matrix.txt tests/ledger/detectors.c verification/link/c.sh verification/arm64/{sdk.sh,check.sh,packages.sha256})
 for file in "${files[@]}"; do test -f "$file" && test ! -L "$file" || exit 1; done
 shasum -a 256 "${files[@]}" > "$batch/inputs"
+check_space
 tar --format=ustar --uid 0 --gid 0 --uname root --gname root -cf - "${files[@]}" -C "$batch" inputs -C "$PWD/$cache" "${packages[@]}" |
   timeout -k 10s 300s docker run -i --rm --platform linux/arm64 --pull never --read-only --network none --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 3500m --memory-swap 3500m --cpus 5 --user 1000:1000 --tmpfs /work:rw,nosuid,nodev,exec,size=2400m,uid=1000,gid=1000,mode=700 --tmpfs /tmp:rw,nosuid,nodev,exec,size=512m,mode=1777 --log-driver none -w /work "$id" /bin/bash -euc '
     tar -xf -
     sha256sum --strict -c inputs
     bash verification/arm64/check.sh
   ' 2>&1 | tee "$batch/arm.log"
-test "$(grep -c '^PASS ARM64 ' "$batch/arm.log")" = 36
+check_space
+test "$(grep -c '^PASS ARM64 ' "$batch/arm.log")" = 44
 test "$(tail -1 "$batch/arm.log")" = 'COMPLETE native ARM64'
 shasum -a 256 -c "$batch/inputs" > "$batch/after"
 shasum -a 256 "$batch"/{inputs,platform,arm.log}
