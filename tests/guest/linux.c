@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include "episode.h"
 #include "cf_mapping.h"
+#include "cf_visit.h"
 #include "cf_touch.h"
 #include "cf_trial.h"
 #include <dlfcn.h>
@@ -290,6 +291,31 @@ static int once(enum scenario test, size_t need)
     return 0;
 }
 
+/* Replay directory entries only. The two endpoint payloads never coexist here. */
+static int route_trial(void)
+{
+    uint32_t a[STABLE_BLOCKS], b[STABLE_BLOCKS];
+    for (uint32_t i=0; i<STABLE_BLOCKS; ++i) {
+        a[i] = i;
+        b[i] = STABLE_BLOCKS+i;
+    }
+    for (uint32_t pass=1; pass<=2; ++pass) {
+        for (uint32_t i=0; i<STABLE_BLOCKS; ++i) {
+            const uint32_t local = cf_visit(STABLE_BLOCKS,pass,0,i);
+            const uint32_t remote = cf_visit(STABLE_BLOCKS,pass,1,i);
+            const uint32_t x = pass == 1 ? i : second_slot(0,i);
+            const uint32_t y = pass == 1 ? remote-STABLE_BLOCKS : second_slot(1,i);
+            if (x >= STABLE_BLOCKS || y >= STABLE_BLOCKS || a[x] != local || b[y] != remote)
+                return 0;
+            a[x] = remote;
+            b[y] = local;
+        }
+        for (uint32_t i=0; i<STABLE_BLOCKS; ++i)
+            if (a[i]/STABLE_BLOCKS != pass%2 || b[i]/STABLE_BLOCKS != (pass-1)%2) return 0;
+    }
+    return fprintf(stderr,"directory passes=2 exchanges=768 slots=384 scratch=0\n") > 0;
+}
+
 int main(int argc, char **argv)
 {
     struct rlimit lim;
@@ -302,6 +328,7 @@ int main(int argc, char **argv)
         }
         if (once(SECOND,805306369) || once(SECOND,1610612736)) return 23;
     } else if (!strcmp(argv[1],"full")) {
+        if (!route_trial()) return 25;
         if (once(FULL,822083584) || run.verdict != 2) return 21;
         prior_completion = run.m.observed;
         if (once(AGAIN,822083584) || run.verdict != 2 || run.checked != run.len) return 21;

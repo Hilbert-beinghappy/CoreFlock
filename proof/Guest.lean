@@ -1,3 +1,4 @@
+import Visit
 import Preflight
 import Trial
 import Touch
@@ -171,3 +172,36 @@ theorem range (i : Nat) (h : i < Preflight.pinned) :
   rw [size] at h
   omega
 end FreshTenant
+
+namespace SlotRoute
+def localSlot (i : Nat) := (77 * (766 - i)) % 384
+def remoteSlot (i : Nat) := (5 * ((7*i + 3) % 384) + 1) % 384
+
+theorem localInverse (i : Nat) (hi : i < 384) :
+    Visit.block 384 1 1 (localSlot i) = Visit.block 384 2 0 i := by
+  have bound : localSlot i < 384 := Nat.mod_lt _ (by decide)
+  simp [Visit.block,Visit.supported,bound,hi]
+  unfold localSlot
+  omega
+
+theorem remoteForward (i : Nat) (hi : i < 384) :
+    Visit.block 384 1 1 (Visit.block 384 2 1 i) = 384 + remoteSlot i := by
+  have bound : (7*i+3)%384 < 384 := Nat.mod_lt _ (by decide)
+  simp [Visit.block,Visit.supported,bound,hi,remoteSlot]
+
+theorem localUnique (i j : Nat) (a : i < 384) (b : j < 384)
+    (h : localSlot i = localSlot j) : i = j := by
+  apply Visit.localUnique 384 i j (Or.inl rfl) a b
+  rw [← localInverse i a,← localInverse j b,h]
+
+theorem remoteUnique (i j : Nat) (a : i < 384) (b : j < 384)
+    (h : remoteSlot i = remoteSlot j) : i = j := by
+  have ok : Visit.supported 384 := Or.inl rfl
+  apply Visit.secondUnique 384 i j ok a b
+  apply Visit.firstUnique 384 _ _ ok (Visit.halves 384 i ok a).2.2.2.2.2
+    (Visit.halves 384 j ok b).2.2.2.2.2
+  rw [remoteForward i a,remoteForward j b,h]
+
+theorem bounds (i : Nat) : localSlot i < 384 ∧ remoteSlot i < 384 :=
+  ⟨Nat.mod_lt _ (by decide),Nat.mod_lt _ (by decide)⟩
+end SlotRoute

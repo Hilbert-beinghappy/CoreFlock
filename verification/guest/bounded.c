@@ -68,7 +68,14 @@ void check_guest(void)
     __CPROVER_assert(!accepted || (stable && scratch > stable && scratch == need), "guest.epoch");
     __CPROVER_assert(!stable || scratch <= stable ||
         fresh_tenant(stable,scratch,scratch,822083584), "guest.fresh");
+    const uint32_t x = second_slot(0,d), y = second_slot(1,d);
+    __CPROVER_assert(d >= 384 || (x < 384 && y < 384), "guest.route_bounds");
+    __CPROVER_assert(d >= 384 || (5*x+1)%384 == 383-d, "guest.route_local");
+    __CPROVER_assert(d >= 384 || y == (35*d+16)%384, "guest.route_remote");
+    __CPROVER_assert((g <= 1 && d < 384) || second_slot(g,d) == UINT32_MAX, "guest.route_invalid");
 #ifdef WITNESSES
+    __CPROVER_cover(d == 383 && x < 384 && y < 384);
+    __CPROVER_cover(d == 384 && x == UINT32_MAX);
     __CPROVER_cover(accepted);
     __CPROVER_cover(stable == 11 && scratch == 12 && need == 11 && checked == 822083584 && !accepted);
     __CPROVER_cover(full == 769);
