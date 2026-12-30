@@ -10,7 +10,8 @@ out=".local/verification/$id"
 mkdir -p .local/verification
 mkdir "$out"
 common=(docs/m1-slot.md tests/ledger/events.txt tests/ledger/expected.txt)
-spec=(proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean proof/Main.lean
+spec=(docs/m1-range.md proof/Range.lean proof/RangeMain.lean tests/range/events.txt tests/range/expected.txt
+      proof/lean-toolchain proof/lakefile.toml proof/Ledger.lean proof/Main.lean
       proof/Bridge.lean verification/lean.sh verification/theorems.txt)
 kernel=(include/cf_slot.h src/cf_slot.c tests/ledger/replay.c tests/ledger/detectors.c
         verification/c.sh verification/runtime.sh verification/bounded.sh verification/bounded.c

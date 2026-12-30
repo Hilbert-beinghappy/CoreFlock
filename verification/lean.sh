@@ -5,24 +5,26 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' Ledger.lean Bridge.lean Main.lean; then
+sources=(Ledger.lean Bridge.lean Main.lean Range.lean RangeMain.lean)
+if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
 else
   test "$?" = 1 || exit 1
 fi
-sed -nE 's/^[[:space:]]*theorem ([[:alnum:]_]+).*/\1/p' Ledger.lean Bridge.lean > found
+awk '$1=="namespace"{ns=$2} $1=="theorem"{print ns "." $2}' "${sources[@]}" > found
 test -s found
 test "$(sort -u found | wc -l)" -eq "$(wc -l < found)"
-test "$(grep -Ewc 'theorem|lemma' Ledger.lean Bridge.lean Main.lean -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
+test "$(grep -Ewc 'theorem|lemma' "${sources[@]}" -h | awk '{n+=$1}END{print n}')" -eq "$(wc -l < found)"
 diff -u ../verification/theorems.txt found
 lake build
 test -s .lake/build/lib/lean/Ledger.olean
-{ echo 'import Bridge'; sed 's/^/#print axioms Ledger./' found; } > Audit.lean
+test -s .lake/build/lib/lean/Range.olean
+{ echo 'import Bridge'; echo 'import Range'; sed 's/^/#print axioms /' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
-  NR==FNR {need["\047Ledger." $0 "\047"]=1; next}
+  NR==FNR {need["\047" $0 "\047"]=1; next}
   !($1 in need) {exit 1}
   {delete need[$1]}
   / does not depend on any axioms$/ {next}
@@ -47,4 +49,11 @@ echo TRACE-END
 echo RULES-BEGIN
 .lake/build/bin/ledger --acsl
 echo RULES-END
-sha256sum Ledger.lean Bridge.lean Main.lean ../tests/ledger/events.txt observed
+sha256sum "${sources[@]}" ../tests/ledger/events.txt observed
+printf 'import Range\nopen Range\ntheorem badSum : checkedAdd max64 1 = some 0 := by rfl\n' > Overflow.lean
+if lake env lean -DwarningAsError=true Overflow.lean > overflow.log 2>&1; then exit 1; fi
+grep -E 'rfl.*failed|not definitionally equal' overflow.log
+lake env lean -DwarningAsError=true --run RangeMain.lean ../tests/range/events.txt > range.out
+test "$(wc -l < range.out)" -eq 72
+diff -u ../tests/range/expected.txt range.out
+sha256sum Range.lean RangeMain.lean ../tests/range/events.txt range.out
