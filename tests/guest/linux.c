@@ -4,6 +4,8 @@
 #include "cf_mapping.h"
 #include "cf_touch.h"
 #include "cf_trial.h"
+#include <dlfcn.h>
+#include <sys/random.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,6 +131,68 @@ static int round_trip(volatile uint8_t *p, size_t size)
     return 1;
 }
 
+typedef unsigned char *(*sha256_fn)(const unsigned char *, size_t, unsigned char *);
+struct versions { uint8_t original[32], updated[32]; };
+_Static_assert(sizeof(struct versions) * LOCAL_BLOCKS == 512, "digest table");
+
+static int prepare_block(uint8_t *p, struct versions *v, sha256_fn digest)
+{
+    uint32_t done = 0;
+    while (done < BLOCK_BYTES) {
+        const ssize_t got = getrandom(p+done,BLOCK_BYTES-done,0);
+        if (got <= 0 || got > BLOCK_BYTES) return 0;
+        done = fill_cursor(done,(uint32_t)got);
+        if (!done) return 0;
+    }
+    if (!digest(p,BLOCK_BYTES,v->original)) return 0;
+    for (uint32_t j=0; j<BLOCK_BYTES; ++j) p[j] ^= 255u;
+    if (!digest(p,BLOCK_BYTES,v->updated)) return 0;
+    for (uint32_t j=0; j<BLOCK_BYTES; ++j) p[j] ^= 255u;
+    return memcmp(v->original,v->updated,32) != 0;
+}
+
+static int read_blocks(uint8_t *p, struct versions *v, sha256_fn digest)
+{
+    uint8_t actual[32];
+    for (unsigned i=0; i<LOCAL_BLOCKS; ++i)
+        if (!prepare_block(p+i*BLOCK_BYTES,&v[i],digest)) return 0;
+    p[BLOCK_BYTES-1] ^= 1u;
+    if (!digest(p,BLOCK_BYTES,actual) || read_step(1,memcmp(actual,v[0].original,32) == 0)) return 0;
+    p[BLOCK_BYTES-1] ^= 1u;
+    uint32_t phase = 1;
+    for (unsigned pass=0; pass<2; ++pass) {
+        for (unsigned i=0; i<LOCAL_BLOCKS; ++i) {
+            uint8_t *const block = p+i*BLOCK_BYTES;
+            const uint8_t *expected = pass ? v[i].updated : v[i].original;
+            if (!digest(block,BLOCK_BYTES,actual)) return 0;
+            phase = read_step(phase,memcmp(actual,expected,32) == 0);
+            if (!phase) return 0;
+            if (!pass) {
+                for (uint32_t j=0; j<BLOCK_BYTES; ++j) block[j] = invert(block[j]);
+            } else if (read_step(phase-1,memcmp(actual,v[i].original,32) == 0)) return 0;
+        }
+    }
+    explicit_bzero(actual,sizeof actual);
+    return phase == 17;
+}
+
+static int volatile_trial(uint8_t *p, size_t len)
+{
+    if (len != LOCAL_BLOCKS*BLOCK_BYTES) return 0;
+    struct versions table[LOCAL_BLOCKS] = {0};
+    void *lib = dlopen("libcrypto.so.3",RTLD_NOW|RTLD_LOCAL);
+    void *symbol = lib ? dlsym(lib,"SHA256") : NULL;
+    sha256_fn digest = NULL;
+    _Static_assert(sizeof digest == sizeof symbol, "Linux function pointer ABI");
+    memcpy(&digest,&symbol,sizeof digest);
+    int ok = digest && read_blocks(p,table,digest);
+    explicit_bzero(table,sizeof table);
+    explicit_bzero(p,len);
+    for (size_t j=0; j<len; ++j) if (((volatile uint8_t *)p)[j]) ok = 0;
+    if (lib && dlclose(lib)) ok = 0;
+    return ok && fprintf(stderr,"entropy blocks=8 phases=16 table=512 wiped=16777216\n") > 0;
+}
+
 uint32_t perform(uint32_t a)
 {
     struct cf_mapping *const m = &run.m;
@@ -161,6 +225,7 @@ uint32_t perform(uint32_t a)
         }
         if (run.test == SECOND && !round_trip(run.p,run.len)) return 1;
         run.verdict = cf_check_mapping(m);
+        if (run.test == SECOND && (run.verdict != 1 || !volatile_trial(run.p,run.len))) return 1;
         run.measured = 1;
         return run.verdict != m->mode+1u;
     }

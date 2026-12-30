@@ -15,12 +15,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
 tail -5 "$out/check"
-grep -E '^\*\* 0 of 31 failed' "$out/check"
-for name in once errors first cancel unmap unlock sample order budget refuse excess small invert index; do
+grep -E '^\*\* 0 of 47 failed' "$out/check"
+for name in once errors first cancel unmap unlock sample order budget refuse excess small invert index fill exact extent finish sticky complement; do
     grep -F " guest.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 8 of 8 covered ' "$out/cover"
+grep -E '^\*\* 11 of 11 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/guest/build.sh
 echo 'COMPLETE C guest'

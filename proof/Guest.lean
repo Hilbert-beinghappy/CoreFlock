@@ -67,3 +67,50 @@ theorem inversion (i : Nat) : marker i ≤ 255 ∧ 255 - marker i ≤ 255 ∧
   omega
 theorem index (i : Nat) (h : i < 16777216) : i+1 ≤ 16777216 := by omega
 end Single
+
+namespace Entropy
+def block := 2097152
+def cursor (done got : Nat) : Nat :=
+  if 0 < got ∧ done + got ≤ block then done + got else 0
+
+theorem progress (d g : Nat) : cursor d g ≠ 0 ↔ 0 < g ∧ d + g ≤ block := by
+  unfold cursor
+  split <;> omega
+
+theorem exact (d g : Nat) (ok : cursor d g ≠ 0) :
+    d < cursor d g ∧ cursor d g = d+g ∧ cursor d g ≤ block := by
+  unfold cursor at *
+  split at ok <;> simp_all <;> omega
+
+theorem extent (i j : Nat) (a : i < 8) (b : j < block) :
+    i * block + j < 16777216 ∧ i * 64 + 63 < 512 := by
+  unfold block at *
+  omega
+
+theorem disjoint (i j : Nat) (h : i < j) :
+    i*block + block ≤ j*block ∧ i*64 + 64 ≤ j*64 := by
+  unfold block
+  omega
+
+theorem restore (xs : List Nat) (h : ∀ x ∈ xs, x ≤ 255) :
+    (xs.map (fun x => 255-x)).map (fun x => 255-x) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.mem_cons, forall_eq_or_imp] at h
+    simp only [List.map_cons, ih h.2, Nat.sub_sub_self h.1]
+
+def advance (phase matched : Nat) : Nat :=
+  if 0 < phase ∧ phase ≤ 16 ∧ matched = 1 then phase + 1 else 0
+
+theorem finish (p m : Nat) : advance p m = 17 ↔ p = 16 ∧ m = 1 := by
+  unfold advance
+  split <;> omega
+
+theorem failed (p m n : Nat) (bad : m ≠ 1) :
+    advance (advance p m) n = 0 := by simp [advance,bad]
+
+theorem manifest (n : Nat) (h : n = 384 ∨ n = 1536) :
+    2*n*64 = (if n = 384 then 49152 else 196608) := by
+  rcases h with rfl | rfl <;> decide
+end Entropy

@@ -78,3 +78,11 @@ Single.small
 Single.noScratch
 Single.inversion
 Single.index
+Entropy.progress
+Entropy.exact
+Entropy.extent
+Entropy.disjoint
+Entropy.restore
+Entropy.finish
+Entropy.failed
+Entropy.manifest
