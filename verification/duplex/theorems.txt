@@ -195,3 +195,7 @@ SlotCheck.commit
 SlotCheck.fault
 SlotCheck.noDelivery
 SlotCheck.missing
+PageFault.fits
+PageFault.disjoint
+PageFault.replacement
+PageFault.isolated

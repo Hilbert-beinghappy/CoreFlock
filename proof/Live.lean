@@ -455,3 +455,23 @@ theorem noDelivery (h m t : Nat) (bad : action h m = 2) :
 
 theorem missing (m : Nat) : action 0 m = 0 := by simp [action]
 end SlotCheck
+
+namespace PageFault
+def range (page : Nat) : Nat := if page < 512 then 4096 * page else 2097152
+
+theorem fits (p : Nat) : range p + 4096 ≤ 2097152 ↔ p < 512 := by
+  unfold range
+  split <;> omega
+
+theorem disjoint (p q : Nat) (h : p < q) (k : q < 512) :
+    range p + 4096 ≤ range q := by
+  unfold range
+  split <;> omega
+
+theorem replacement : range 0 = 0 ∧ range 511 = 2093056 ∧
+    range 511 + 4096 = 2097152 := by decide
+
+theorem isolated (t : Nat) : Withhold.step 2 514 2097152 0 = 0 ∧
+    Resident.consume 3 t t 3 0 true = 0 :=
+  SlotCheck.noDelivery 1 0 t (by decide)
+end PageFault

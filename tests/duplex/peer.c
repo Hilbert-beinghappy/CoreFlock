@@ -291,7 +291,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (report >= 3 && report <= 5 && !sustain(f,&mtr,role,g,(unsigned)report-2u,32)) return 1;
     if ((report == 0 || report == 6) &&
         !swap_trial(f,&mtr,role,g,report,loop->fd[0][1],loop->fd[1][0])) return 1;
-    if ((report == 0 || report == 9 || report == 10) &&
+    if ((report == 0 || (report >= 9 && report <= 11)) &&
         !withheld_trial(f,&mtr,role,g,report,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
@@ -301,7 +301,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 10) return 2;
+    if (report < 0 || report > 11) return 2;
     alarm(alarm_seconds((unsigned)report));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -360,14 +360,15 @@ int main(int argc, char **argv)
 {
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
     if (argc == 2 && !strcmp(argv[1],"--samples")) report_samples = 1;
+    if (argc == 2 && !strcmp(argv[1],"--wrong-page-test")) return check(0,11);
     if (argc == 2 && !strcmp(argv[1],"--corrupt-test")) return check(0,10);
     if (argc == 1 || report_samples) return stalled() || check(0,0) || check(1,0);
     if (argc != 3 && argc != 4) return 2;
-    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt"};
+    const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page"};
     int mode = 1;
     if (argc == 4) {
         mode = 0;
-        for (int i=0; i<9; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
+        for (int i=0; i<10; ++i) if (!strcmp(argv[3],modes[i])) mode = i+2;
         if (!mode) return 2;
     }
     const unsigned role = !strcmp(argv[1],"A") ? 1u : !strcmp(argv[1],"B") ? 2u : 0u;

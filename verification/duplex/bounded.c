@@ -168,7 +168,12 @@ void check_duplex(void)
                                           cf_encode32(digest)};
     __CPROVER_assert(action != 2 || (!withheld_step(2,514,2097152,digest) &&
         !cf_consume(CF_RECEIVING,s,checked,1)), "duplex.slot_reject");
+    const unsigned page = page_offset(g);
+    __CPROVER_assert((page+4096 <= 2097152) == (g < 512), "duplex.page_range");
+    __CPROVER_assert(g >= s || s >= 512 || page+4096 <= page_offset(s), "duplex.page_split");
 #ifdef WITNESSES
+    __CPROVER_cover(g == 511 && page == 2093056);
+    __CPROVER_cover(g == UINT32_MAX && page == 2097152);
     __CPROVER_cover(action == 2 && s == 3);
     __CPROVER_cover(action == 1 && s == 3);
     __CPROVER_cover(!action && !g && !digest);

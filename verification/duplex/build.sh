@@ -41,6 +41,9 @@ for cc in gcc-13 clang-18; do
           END {if (NR != 17 || !data || !control) exit 1}
         ' "$dest.samples"
         sha256sum "$dest.samples"
+        "$dest" --wrong-page-test > "$dest.page"
+        test "$(grep -Fxc 'wrong-page 514 511 2097152 0 0' "$dest.page")" = 2
+        test "$(grep -Fxc 'bytes=3376,2106544' "$dest.page")" = 2
         "$dest" --corrupt-test > "$dest.corrupt"
         test "$(grep -Fxc 'corrupt 514 1 0 0' "$dest.corrupt")" = 2
         test "$(grep -Fxc 'bytes=3376,2106544' "$dest.corrupt")" = 2

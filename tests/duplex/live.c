@@ -84,5 +84,8 @@ int main(void)
     for (unsigned h=0; h<=2; ++h)
         for (unsigned same=0; same<=2; ++same)
             if (printf("%u\n",slot_action(h,same)) < 0) return 1;
+    const unsigned pages[] = {0,1,511,512,UINT32_MAX};
+    for (unsigned i=0; i<5; ++i)
+        if (printf("%u\n",page_offset(pages[i])) < 0) return 1;
     return fflush(stdout) != 0;
 }
