@@ -122,5 +122,10 @@ int main(void)
             if (printf("%u\n",phase) < 0) return 1;
         }
     }
+    const unsigned disconnected[][3] = {{1,2,1},{3,3,1},{1,2,0},{3,3,0},{2,3,1},{3,4,1}};
+    for (unsigned i=0; i<6; ++i) {
+        const unsigned *v = disconnected[i];
+        if (printf("%u\n",retained_pair(v[0],v[1],v[2])) < 0) return 1;
+    }
     return fflush(stdout) != 0;
 }

@@ -231,3 +231,8 @@ LostReply.settle
 LostReply.lookup
 LostReply.noSecondRelease
 LostReply.accounting
+DecisionEOF.boundary
+DecisionEOF.noRelease
+DecisionEOF.promised
+DecisionEOF.published
+DecisionEOF.closed

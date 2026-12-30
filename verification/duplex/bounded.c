@@ -208,7 +208,13 @@ void check_duplex(void)
     __CPROVER_assert(!g || decision_settled == CF_PAIR_SETTLED, "duplex.release");
     __CPROVER_assert(cf_decision(g,1,g,1,decision_settled,CF_SETTLE) == decision_settled, "duplex.no_repeat");
     __CPROVER_assert(g == n || !cf_decision(g,1,n,1,s,CF_QUERY), "duplex.stale");
+    const unsigned quarantine = retained_pair(g,n,s);
+    __CPROVER_assert((quarantine == 1) == (g == 1 && n == 2 && s == 1), "duplex.promise_cut");
+    __CPROVER_assert((quarantine == 2) == (g == 3 && n == 3 && s == 1), "duplex.publish_cut");
+    __CPROVER_assert(!quarantine || (g < 4 && n < 4), "duplex.no_release");
 #ifdef WITNESSES
+    __CPROVER_cover(quarantine == 1);
+    __CPROVER_cover(quarantine == 2);
     __CPROVER_cover(promise == CF_PROMISED);
     __CPROVER_cover(decision_settled == CF_PAIR_SETTLED);
     __CPROVER_cover(reason == 1);

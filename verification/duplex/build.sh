@@ -42,6 +42,12 @@ for cc in gcc-13 clang-18; do
         ' "$dest.samples"
         sha256sum "$dest.samples"
         "$dest" --before-test > "$dest.before"
+        "$dest" --promise-eof-test > "$dest.promise-eof"
+        "$dest" --publish-eof-test > "$dest.publish-eof"
+        test "$(grep -Fxc 'quarantine 1 2 0 0' "$dest.promise-eof")" = 2
+        test "$(grep -Fxc 'quarantine 3 3 1 0' "$dest.publish-eof")" = 2
+        test "$(grep -Fxc 'bytes=3376,2106544' "$dest.promise-eof")" = 2
+        test "$(grep -Fxc 'bytes=3392,2106544' "$dest.publish-eof")" = 2
         for fault in lost-promise lost-settlement; do
             "$dest" "--$fault-test" > "$dest.$fault"
             test "$(grep -Fxc "recovery $fault 1 1 4" "$dest.$fault")" = 2

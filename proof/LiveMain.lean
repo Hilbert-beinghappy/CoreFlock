@@ -69,3 +69,5 @@ def main : IO Unit := do
   for events in [[1,4,2,3],[1,2,3,3]] do
     for phase in LostReply.trace 1 events do
       IO.println phase
+  for (a,b,e) in [(1,2,1),(3,3,1),(1,2,0),(3,3,0),(2,3,1),(3,4,1)] do
+    IO.println (DecisionEOF.retained a b e)
