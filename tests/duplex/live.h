@@ -2,6 +2,7 @@
 #ifndef CF_TEST_LIVE_H
 #define CF_TEST_LIVE_H
 #include "resident.h"
+#include <stddef.h>
 
 static inline struct cf_completion binding_ticket(_Bool hello, _Bool exchanged)
 {
@@ -56,6 +57,11 @@ static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint
     if (m->spaced && permit == 1 && lane == 1)
         m->state.data = tick < 7199996u ? tick+4u : 7200000u;
     return permit;
+}
+
+static inline size_t burst(unsigned spaced, unsigned lane, size_t pending)
+{
+    return spaced && lane == 1 && pending > 4096 ? 4096 : pending;
 }
 
 static inline unsigned reply_bytes(unsigned n)

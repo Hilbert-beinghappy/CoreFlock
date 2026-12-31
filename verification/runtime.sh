@@ -59,7 +59,7 @@ if [[ $unit == session || $unit == duplex || $unit == record ]]; then
     common+=(-Iworker)
 fi
 if [[ $unit == duplex ]]; then
-    sources+=(worker/cf_decimal.c worker/cf_service.c worker/cf_pace.c worker/cf_lane.c worker/cf_visit.c worker/cf_progress.c worker/cf_mapping.c worker/cf_touch.c worker/cf_decision.c worker/cf_chunk.c worker/cf_receipt.c worker/resident.c)
+    sources+=(worker/cf_decimal.c worker/cf_service.c worker/cf_pace.c worker/cf_lane.c worker/cf_window.c worker/cf_authority.c worker/cf_visit.c worker/cf_progress.c worker/cf_mapping.c worker/cf_touch.c worker/cf_decision.c worker/cf_chunk.c worker/cf_receipt.c worker/resident.c)
     common+=(-pthread -DCF_RESIDENT_TEST)
 fi
 if [[ $unit == resident ]]; then

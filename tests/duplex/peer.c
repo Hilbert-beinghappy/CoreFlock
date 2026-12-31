@@ -95,17 +95,18 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
         if (ready < 0 && errno == EINTR) continue;
         if (ready != 1 || !(event.revents & event.events) ||
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
+        const size_t request = meter && send_bytes ? burst(meter->spaced,lane,size) : size;
         if (meter && send_bytes) {
-            const uint32_t permit = reserve(meter,limit,lane,size);
+            const uint32_t permit = reserve(meter,limit,lane,request);
             if (permit == 2) return 0;
             if (!permit) {
                 if (timed_poll(NULL,1,&waits.sleep) < 0 && errno != EINTR) return 0;
                 continue;
             }
         }
-        const ssize_t got = send_bytes ? write(fd,p,size) : read(fd,p,size);
+        const ssize_t got = send_bytes ? write(fd,p,request) : read(fd,p,request);
         if (got < 0 && (errno == EINTR || errno == EAGAIN)) continue;
-        if (got <= 0 || (size_t)got > size) return 0;
+        if (got <= 0 || (size_t)got > request) return 0;
         if (meter) {
             /* Each lane has one reader and one writer with separate counters. */
             uint64_t *sum = send_bytes ? &meter->bytes[lane] : &meter->received[lane];
@@ -323,7 +324,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if ((report >= 14 && report <= 21) &&
         !interrupted_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report)) return 1;
     if (report >= 25 && !locked_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],
-                                      report == 27 ? 96u : report == 26 ? 8u : 0u)) return 1;
+                                      report == 28 ? 384u : report == 27 ? 96u : report == 26 ? 8u : 0u)) return 1;
     if (report == 24 && !sparse_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
@@ -333,8 +334,10 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 27) return 2;
-    alarm(session_alarm((unsigned)report));
+    if (report < 0 || report > 28) return 2;
+    if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
+    /* The existing resident may close earlier than the formal ceiling. */
+    alarm(report == 28 ? plan.work/1000u+30u : session_alarm((unsigned)report));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
     pthread_t thread;
@@ -439,10 +442,24 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--wrong-page-test")) return check(0,11);
     if (argc == 2 && !strcmp(argv[1],"--corrupt-test")) return check(0,10);
     if (argc == 1 || report_samples) return stalled() || check(0,0) || check(1,0);
-    if (argc != 3 && argc != 4) return 2;
+    if (argc != 3 && argc != 4 && argc != 10) return 2;
     const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement","promise-eof","publish-eof"};
     int mode = 1;
-    if (argc == 4) {
+    if (argc == 10) {
+        if (strcmp(argv[3],"formal") || route_check()) return 2;
+        unsigned args[6];
+        for (unsigned i=0; i<6; ++i) {
+            struct cf_decimal d = {0,0};
+            for (const char *p=argv[i+4]; *p; ++p) d = cf_digit(d,(unsigned char)*p);
+            if (d.state != 1 || !d.value || d.value > UINT32_MAX) return 2;
+            args[i] = (unsigned)d.value;
+        }
+        plan.work = trial_work(args[0],args[1],args[2],args[3]);
+        plan.fill = trial_stall(args[4]);
+        plan.swap = trial_stall(args[5]);
+        if (!plan.work || !plan.fill || !plan.swap) return 2;
+        mode = 28;
+    } else if (argc == 4) {
         mode = !strcmp(argv[3],"sparse") ? 24 : !strcmp(argv[3],"locked") ? 25 : 0;
         if (!strcmp(argv[3],"matched8")) mode = 26;
         if (!strcmp(argv[3],"matched96")) mode = 27;

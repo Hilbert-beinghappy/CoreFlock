@@ -2,6 +2,28 @@
 #ifndef CF_TEST_OBJECT_H
 #define CF_TEST_OBJECT_H
 #include "cf_decision.h"
+#include "cf_authority.h"
+#include "cf_window.h"
+
+static inline unsigned trial_work(unsigned f, unsigned x, unsigned local, unsigned setup)
+{
+    if (setup >= 21600000) return 0;
+    const unsigned end = cf_window(384,f,x,local,21600000u-setup);
+    return cf_authority(1,1,end,0,30000,0);
+}
+
+static inline unsigned trial_failure(unsigned op, unsigned stage)
+{
+    if (!op || op > 1152 || !stage || stage > 8) return 0;
+    return 8u*(op-1u)+stage;
+}
+
+static inline unsigned trial_stall(unsigned sample)
+{
+    if (!sample || sample > 75000) return 0;
+    return sample < 7500 ? 30000u : 4u*sample;
+}
+
 #include "cf_chunk.h"
 #include "cf_octets.h"
 #include "cf_receipt.h"

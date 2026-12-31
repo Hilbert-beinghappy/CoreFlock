@@ -1042,6 +1042,115 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
            m->received[0] == 3296u+(owner ? 64u : 256u)*n;
 }
 
+struct full_plan { uint32_t work, fill, swap; };
+static struct full_plan plan;
+
+static int full_barrier(struct swap_trial *t, struct deadline limit, unsigned step)
+{
+    return hold_signal(t,limit,step,1,10) && hold_signal(t,limit,step,2,10);
+}
+
+static int full_read(unsigned *cursor, unsigned phase, unsigned i, unsigned remote,
+                     unsigned id, unsigned evict)
+{
+    if (id != cf_visit(384,phase,remote,i)) return 0;
+    const struct cf_progress_record e = {3,*cursor,id,phase,2,evict,2*remote,1};
+    *cursor = cf_progress(384,3,*cursor,e);
+    return *cursor != 0;
+}
+
+static int trial_abort(const struct meter *m, struct deadline d, unsigned op, unsigned stage)
+{
+    uint64_t now;
+    const uint64_t elapsed = sample_ms(&now) && now >= d.start ? now-d.start : UINT64_MAX;
+    fprintf(stderr,"abort %u %u %u %" PRIu64 " %u %" PRIu64 " %" PRIu64 "\n",
+            trial_failure(op,stage),op,stage,elapsed,d.budget,m->bytes[1],m->received[1]);
+    return 0;
+}
+
+static int full_run(struct swap_trial *t, unsigned char *base, struct deadline limit)
+{
+    const int owner = t->role == 1;
+    struct sparse_digest table[768];
+    unsigned char *stable[384], *scratch = base+805306368;
+    unsigned directory[384], cursor = 1;
+    t->meter->spaced = 1;
+    for (unsigned i=0; i<384; ++i) {
+        stable[i] = base+i*2097152u;
+        directory[i] = owner ? i : UINT32_MAX;
+        if (!sparse_generate(t,limit,stable[i],&table[i],i)) return 0;
+    }
+    for (unsigned phase=0; phase<=2; ++phase) {
+        if (phase && owner) {
+            for (unsigned i=0; i<384; ++i) {
+                const unsigned x = full_slot(1,phase,i);
+                if (x >= 384 || directory[x] >= 768) return 0;
+                const unsigned id = directory[x];
+                if (!(phase == 1 ? sparse_update(limit,stable[x],&table[id]) :
+                      sparse_check(limit,stable[x],table[id].updated)) ||
+                    !full_read(&cursor,phase,i,0,id,UINT32_MAX)) return 0;
+            }
+        }
+        if (!full_barrier(t,limit,2*phase+1)) return 0;
+        for (unsigned i=0; i<384; ++i) {
+            const unsigned op = 384*phase+i+1, x = full_slot(t->role,phase,i);
+            const unsigned a = pool_block(op,1), b = phase ? pool_block(op,2) : 0;
+            uint64_t start,blocked = 0;
+            if (x >= 384 || a >= 768 || b >= 768 || !sample_ms(&start)) return 0;
+            const uint32_t left = remaining(limit.start,start,limit.budget);
+            const uint32_t stall = phase ? plan.swap : plan.fill;
+            const struct deadline d = {start,left < stall ? left : stall};
+            if (!d.budget || !confirm_ticket(t,d,full_ticket(op,2),CF_REQUEST_RESERVED,CF_RECEIVING))
+                return trial_abort(t->meter,d,op,1);
+            if (!phase) {
+                const struct pool_key key = {t->generation,11,3,7,1,op,1};
+                if (!sparse_generate(t,d,scratch,&table[a],a)) return trial_abort(t->meter,d,op,2);
+                if (!pool_move(t,d,owner ? scratch : stable[x],key,table[a].original)) return trial_abort(t->meter,d,op,3);
+            } else {
+                const unsigned char *va = table[a].updated;
+                const unsigned char *vb = phase == 1 ? table[b].original : table[b].updated;
+                if (directory[x] != (owner ? a : b) ||
+                    !exchange_pool(t,d,op,stable[x],scratch,owner ? va : vb,owner ? vb : va,&blocked))
+                    return trial_abort(t->meter,d,op,3);
+            }
+            if (!confirm_ticket(t,d,full_ticket(op,3),CF_VERIFIED,CF_PREPARED) ||
+                !hold_signal(t,d,op,1,CF_PROMISE) || !hold_signal(t,d,op,2,CF_PROMISED) ||
+                !confirm_ticket(t,d,full_ticket(op,4),CF_COMMITTED,CF_SETTLING)) return trial_abort(t->meter,d,op,4);
+            if (!owner && !hold_signal(t,d,op,1,CF_PUBLISH)) return trial_abort(t->meter,d,op,5);
+            if (phase) {
+                unsigned char *old = stable[x];
+                stable[x] = scratch;
+                scratch = old;
+                directory[x] = owner ? b : a;
+            } else if (!owner) directory[x] = a;
+            if (owner && !hold_signal(t,d,op,1,CF_PUBLISH)) return trial_abort(t->meter,d,op,5);
+            if (!wipe_slot(scratch) || !hold_signal(t,d,op,2,CF_PAIR_SETTLED) ||
+                !confirm_ticket(t,d,full_ticket(op,5),CF_SETTLED,CF_IDLE)) return trial_abort(t->meter,d,op,6);
+            if (phase && owner &&
+                (!(phase == 1 ? sparse_update(d,stable[x],&table[b]) :
+                   sparse_check(d,stable[x],table[b].updated)) ||
+                 !full_read(&cursor,phase,i,1,directory[x],a))) return trial_abort(t->meter,d,op,7);
+            if (!wait_ms(d)) return trial_abort(t->meter,d,op,8);
+            if (!(op%32) && (printf("group %u %u\n",op,cursor) < 0 || fflush(stdout))) return 0;
+        }
+        for (unsigned i=0; i<384; ++i) {
+            const unsigned x = full_slot(t->role,phase,i), op = phase*384+i+1;
+            const unsigned id = !phase && owner ? i : pool_block(op,owner ? 2u : 1u);
+            if (x >= 384 || id >= 768 || directory[x] != id ||
+                !sparse_check(limit,stable[x],phase ? table[id].updated : table[id].original))
+                return 0;
+        }
+        if (!full_barrier(t,limit,2*phase+2)) return 0;
+    }
+    explicit_bzero(table,sizeof table);
+    const struct meter *m = t->meter;
+    return cursor == (owner ? 1537u : 1u) &&
+        m->bytes[0]+16 == (owner ? 113968u : 40240u) &&
+        m->received[0]+16 == (owner ? 40240u : 113968u) &&
+        m->bytes[1] == (owner ? 2423000240u : 1615334576u) &&
+        m->received[1] == (owner ? 1615334576u : 2423000240u);
+}
+
 static int pool_snapshot(uintptr_t base, unsigned generation, int removed)
 {
     struct cf_mapping m = {.mode=1,.pid=(uint64_t)getpid(),.epoch=generation,
@@ -1069,6 +1178,7 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
     struct swap_trial t = {f,m,generation,role,0,0,{NULL,NULL},command,reply};
     unsigned char *scratch = NULL;
     int ok = pinned && sample_ms(&limit.start) && pool_snapshot(base,generation,0);
+    if (n == 384) limit = (struct deadline){m->start,plan.work};
     for (unsigned i=0; ok && !n && i<3; ++i) {
         const unsigned slot = locked_slot(role,i);
         if (slot >= 392) { ok = 0; break; }
@@ -1077,7 +1187,7 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         (n ? calibration_run(&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
+         (n == 384 ? full_run(&t,p,limit) : n ? calibration_run(&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(base,generation,0) &&
          hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8);
     if (pinned) {
@@ -1086,6 +1196,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(base,generation,1)) return 0;
-    return ok && printf("locked %u 822083584 0\n",n ? 2*n : 5u) > 0;
+    return ok && printf("locked %u 822083584 0\n",n == 384 ? 1152u : n ? 2*n : 5u) > 0;
 }
 #endif

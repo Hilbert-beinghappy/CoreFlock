@@ -1,3 +1,4 @@
+import Window
 import Progress
 import Touch
 import Mapping
@@ -926,6 +927,21 @@ theorem gap (s : Pace.State) (e f : Pace.Event) (h : e.lane = 1) (k : f.lane = 1
   rw [samePermit] at b
   have p := Pace.admitted _ _ b
   rcases p.2.2.2 with q | q <;> omega
+
+def burst (spaced lane pending : Nat) :=
+  if spaced ≠ 0 ∧ lane = 1 then min pending 4096 else pending
+
+theorem burstBound (s l n : Nat) : burst s l n ≤ n ∧
+    (s ≠ 0 → l = 1 → burst s l n ≤ 4096) ∧ (l = 0 → burst s l n = n) := by
+  unfold burst
+  split <;> omega
+
+theorem burstProgress (s l n got : Nat) (h : 0 < got) (k : got ≤ burst s l n) :
+    n - got < n ∧ got + (n - got) = n := by
+  have v := (burstBound s l n).1
+  omega
+
+theorem frameExact : 4 * burst 1 1 16384 = 16384 ∧ burst 1 1 48 = 48 := by decide
 end SpacedData
 
 namespace BinaryManifest
@@ -998,3 +1014,57 @@ theorem reads (a : Nat) (es : List Progress.Record)
   have t := Progress.prefixCount 384 a es (by omega)
   omega
 end FullRoute
+
+namespace FullTrial
+def work (f x l setup : Nat) :=
+  Authority.remaining 1 1 (Window.deadline 384 f x l (21600000 - setup)) 0 30000 0
+
+theorem admitWork (f x l setup : Nat) :
+    work f x l setup > 0 ↔
+    f > 0 ∧ x > 0 ∧ l > 0 ∧ 30000 < 36*f + 72*x + 3*l ∧
+    setup + 36*f + 72*x + 3*l ≤ 21600000 := by
+  unfold work
+  rw [Authority.fit]
+  simp [Window.deadline, Window.allowed, Window.required, Authority.valid]
+  split <;> omega
+
+theorem wall (f x l setup : Nat) (h : work f x l setup > 0) :
+    setup + work f x l setup + 30000 ≤ 21600000 := by
+  have a := Window.within 384 f x l (21600000 - setup)
+  have b := (admitWork _ _ _ _).mp h
+  have c := Authority.reserve 1 1 (Window.deadline 384 f x l (21600000 - setup)) 0 30000 0 h
+  unfold work at *
+  omega
+
+def stall (sample : Nat) := if 0 < sample ∧ sample ≤ 75000 then max 30000 (4*sample) else 0
+theorem stallBound (s : Nat) :
+    stall s ≤ 300000 ∧ (stall s ≠ 0 ↔ 0 < s ∧ s ≤ 75000) := by
+  unfold stall
+  split <;> omega
+
+theorem accounting :
+    3248 + 16*2 + 16*6 + 768*96 + 1152*32 = 113968 ∧
+    3248 + 16*2 + 16*6 + 1152*32 = 40240 ∧
+    3248 + 1152*2103296 = 2423000240 ∧
+    3248 + 768*2103296 = 1615334576 := by decide
+end FullTrial
+
+namespace FullTrial
+def failure (op stage : Nat) :=
+  if 1 ≤ op ∧ op ≤ 1152 ∧ 1 ≤ stage ∧ stage ≤ 8 then 8*(op-1)+stage else 0
+
+theorem faultRange (o s : Nat) :
+    (failure o s ≠ 0 ↔ 1 ≤ o ∧ o ≤ 1152 ∧ 1 ≤ s ∧ s ≤ 8) ∧ failure o s ≤ 9216 := by
+  unfold failure
+  split <;> omega
+
+theorem faultUnique (o s p t : Nat) (h : failure o s ≠ 0) (e : failure o s = failure p t) :
+    o = p ∧ s = t := by
+  have a := (faultRange o s).1.mp h
+  have b := (faultRange p t).1.mp (by omega)
+  simp only [failure,ite_eq_left a,ite_eq_left b] at e
+  omega
+
+theorem progressGroup (o : Nat) (h : 1 ≤ o ∧ o ≤ 1152) (k : o%32 = 0) :
+    1 ≤ o/32 ∧ o/32 ≤ 36 ∧ 32*(o/32) = o := by omega
+end FullTrial
