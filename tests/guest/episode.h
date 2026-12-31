@@ -70,4 +70,11 @@ static inline unsigned reclaim_ok(struct reclaim_time t, uint64_t bytes)
         t.unlocked <= t.removed && t.removed <= t.written && t.written <= t.checked &&
         bytes == 16777216;
 }
+
+static inline unsigned reloan_ok(unsigned reason, uint64_t prior, uint64_t current,
+    uint64_t observed, unsigned refs, uint64_t locked, uint64_t scanned)
+{
+    return reason < 3 && prior && current > prior && observed == current &&
+        !refs && !locked && scanned == 16777216;
+}
 #endif

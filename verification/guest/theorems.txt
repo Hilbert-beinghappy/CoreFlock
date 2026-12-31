@@ -124,3 +124,6 @@ DirectoryReplay.phases
 Reclaim.release
 Reclaim.short
 Reclaim.elapsed
+Reloan.stale
+Reloan.drained
+Reloan.live

@@ -21,7 +21,7 @@ verify() { shasum -a 256 -c "$out/inputs" > "$out/$1.checked"; }
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/b.log"
 expected=$(shasum -a 256 tests/guest/expected.txt | cut -d ' ' -f1)
 grep -Fx "$expected  trace" "$out/b.log"
-grep -Fx 'AUDITED 126 declarations' "$out/b.log"
+grep -Fx 'AUDITED 129 declarations' "$out/b.log"
 verify proof
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/a.log"
 grep -Fx 'COMPLETE C guest' "$out/a.log"
@@ -45,6 +45,9 @@ for mode in small full; do
         test "$(grep -Fxc "PASS guest $role $mode $digest" "$prefix.log")" = 1
         test "$(tail -1 "$prefix.log")" = "REMOVED $role $mode"
         if [[ $mode == small ]]; then
+            for reason in 0 1 2; do
+                test "$(grep -Fxc "reloan $reason 16777216 0 stale-rejected" "$prefix.log")" = 1
+            done
             test "$(grep -Ec '^reclaim 16777216( [0-9]+){6}$' "$prefix.log")" = 1
             test "$(grep -Fxc 'entropy blocks=8 phases=16 table=512 wiped=16777216' "$prefix.log")" = 1
         else
