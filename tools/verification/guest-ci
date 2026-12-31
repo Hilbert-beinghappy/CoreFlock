@@ -21,7 +21,7 @@ verify() { shasum -a 256 -c "$out/inputs" > "$out/$1.checked"; }
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/b.log"
 expected=$(shasum -a 256 tests/guest/expected.txt | cut -d ' ' -f1)
 grep -Fx "$expected  trace" "$out/b.log"
-grep -Fx 'AUDITED 129 declarations' "$out/b.log"
+grep -Fx 'AUDITED 133 declarations' "$out/b.log"
 verify proof
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/a.log"
 grep -Fx 'COMPLETE C guest' "$out/a.log"

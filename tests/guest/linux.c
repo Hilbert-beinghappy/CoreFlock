@@ -405,8 +405,35 @@ static int reloan(unsigned reason)
     return fprintf(stderr,"reloan %u %zu %u stale-rejected\n",reason,scanned,refs) > 0;
 }
 
+static int budget_examples(uint32_t k)
+{
+    const uint64_t cap = k*1073741824ULL, pinned = k*822083584ULL;
+    struct pool_limits l = {cap,cap,cap,0,pinned,pinned,0,0,
+                            k*33554432ULL,k*33554432ULL,k*50331648ULL,1};
+    if (!pool_fits(k,l)) return 0;
+    l.soft -= 4096;
+    if (pool_fits(k,l)) return 0;
+    l.soft = pinned;
+    ++l.process;
+    if (pool_fits(k,l)) return 0;
+    --l.process;
+    l.swap = 1;
+    if (pool_fits(k,l)) return 0;
+    l.swap = 0;
+    --l.ancestor;
+    if (pool_fits(k,l)) return 0;
+    ++l.ancestor;
+    l.extra = 4096;
+    l.prior = 4096;
+    l.soft = l.hard = pinned+8192;
+    if (!pool_fits(k,l)) return 0;
+    l.prior = UINT64_MAX;
+    return !pool_fits(k,l);
+}
+
 int main(int argc, char **argv)
 {
+    if (!budget_examples(1) || !budget_examples(4)) return 28;
     struct rlimit lim;
     if (argc != 2 || sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim) ||
         lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;

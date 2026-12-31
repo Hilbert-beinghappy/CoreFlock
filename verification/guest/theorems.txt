@@ -127,3 +127,7 @@ Reclaim.elapsed
 Reloan.stale
 Reloan.drained
 Reloan.live
+PoolBudget.reserve
+PoolBudget.lock
+PoolBudget.small
+PoolBudget.large

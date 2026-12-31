@@ -309,3 +309,36 @@ theorem live (r p c : Nat) (hr : r < 3) (hp : 0 < p) (hc : p < c) :
   unfold accept
   omega
 end Reloan
+
+namespace PoolBudget
+def pinned (k : Nat) := k * 822083584
+def cap (k : Nat) := k * 1073741824
+def fits (k memory combined ancestor swap soft hard prior extra io control process grouped : Nat) : Prop :=
+  (k = 1 ∨ k = 4) ∧ memory = cap k ∧ combined = memory ∧ ancestor ≥ memory ∧ swap = 0 ∧
+  soft ≤ hard ∧ pinned k + prior + extra ≤ soft ∧ extra ≤ io ∧ io ≤ k*33554432 ∧
+  control ≤ k*33554432 ∧ process ≤ k*50331648 ∧ grouped = 1
+
+theorem reserve (k m c a w s h p x i d r g : Nat) (ok : fits k m c a w s h p x i d r g) :
+    pinned k + i + d + r + k*134217728 ≤ m := by
+  unfold fits cap at ok
+  unfold pinned
+  omega
+
+theorem lock (k m c a w s h p x i d r g : Nat) (ok : fits k m c a w s h p x i d r g) :
+    p ≤ s ∧ x ≤ s-p ∧ pinned k ≤ s-p-x ∧ s ≤ h := by
+  unfold fits at ok
+  omega
+
+theorem small (l : Preflight.Limits) :
+    fits 1 l.memory l.combined l.ancestor l.swap l.soft l.hard l.prior l.extra l.io
+      l.directory l.process l.grouped.toNat ↔ Preflight.localOK l = true := by
+  simp only [Preflight.localOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  cases l.grouped <;>
+    simp [fits, Bool.toNat, pinned, cap, Preflight.cap, Preflight.pinned,
+      Preflight.stable, Preflight.exchange, Preflight.slot, Preflight.transport, Preflight.control,
+      Preflight.other] <;> omega
+
+theorem large :
+    pinned 4 = (1536+32)*2097152 ∧ cap 4 = 4294967296 ∧
+    2*1536*2097152 = 6442450944 ∧ 1536*2097152 < cap 4 := by decide
+end PoolBudget

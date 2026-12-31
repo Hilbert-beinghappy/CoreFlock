@@ -77,4 +77,19 @@ static inline unsigned reloan_ok(unsigned reason, uint64_t prior, uint64_t curre
     return reason < 3 && prior && current > prior && observed == current &&
         !refs && !locked && scanned == 16777216;
 }
+
+struct pool_limits {
+    uint64_t memory, combined, ancestor, swap, soft, hard, prior, extra;
+    uint64_t io, control, process, grouped;
+};
+
+static inline int pool_fits(uint32_t k, struct pool_limits l)
+{
+    if (k != 1 && k != 4) return 0;
+    if (l.memory != k*1073741824ULL || l.combined != l.memory || l.ancestor < l.memory ||
+        l.swap || l.grouped != 1 || l.hard < l.soft || l.prior > l.soft ||
+        l.extra > l.soft-l.prior) return 0;
+    return k*822083584ULL <= l.soft-l.prior-l.extra && l.extra <= l.io &&
+        l.io <= k*33554432ULL && l.control <= k*33554432ULL && l.process <= k*50331648ULL;
+}
 #endif
