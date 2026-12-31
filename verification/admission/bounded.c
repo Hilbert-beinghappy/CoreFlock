@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cf_page_guard.h"
 #include "cf_provider_loss.h"
+#include "cf_replica.h"
 void check_admission(void)
 {
     struct cf_admission v;
@@ -44,7 +45,19 @@ void check_admission(void)
     __CPROVER_assert(confirmed.length == ((k == b && t == e) ? loss.length : 0) &&
         (!confirmed.length || (confirmed.offset == loss.offset && confirmed.version == t)),
         "admission.identity");
+    const uint32_t action = cf_replica(g,h,n,b,k,t,e);
+    __CPROVER_assert((action == CF_DELIVER) == (g == 1 && h == 1 && n == 1 && k),
+                     "admission.deliver");
+    __CPROVER_assert((action == CF_RETRANSMIT) == (g == 1 && h == 1 && !n && b == 1 &&
+                     k && k == t && e == 1), "admission.repair");
+    __CPROVER_assert(action <= 2 && (n || action != CF_DELIVER), "admission.isolate");
+    const unsigned stage = cf_replica_stage(g,h);
+    __CPROVER_assert((stage < 5) == (g < 4 && h == 1), "admission.stage");
+    __CPROVER_assert(stage != 5 || cf_replica_stage(stage,1) == 5, "admission.quarantine");
 #ifdef WITNESSES
+    __CPROVER_cover(action == CF_RETRANSMIT);
+    __CPROVER_cover(action == CF_DELIVER);
+    __CPROVER_cover(!action && g == 1 && h == 1 && !n && b == 1 && k == 2 && t == 1 && e == 1);
     __CPROVER_cover(loss.length && b == 3071);
     __CPROVER_cover(loss.length && b == 767 && n == 768);
     __CPROVER_cover(next && g == 1 && h == 2);

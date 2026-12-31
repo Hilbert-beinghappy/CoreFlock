@@ -19,3 +19,10 @@ ProviderLoss.stale
 ProviderLoss.last
 ProviderLoss.identity
 ProviderLoss.reject
+Replica.deliver
+Replica.retry
+Replica.isolated
+Replica.stop
+Replica.recheck
+Replica.next
+Replica.quarantine
