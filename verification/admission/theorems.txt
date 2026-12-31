@@ -6,3 +6,8 @@ Admission.closed
 Admission.expired
 Admission.inherited
 Admission.boundary
+PageGuard.exact
+PageGuard.restricted
+PageGuard.silent
+PageGuard.noLeak
+PageGuard.controls
