@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <signal.h>
 
 enum scenario { FIRST, SHORT, CANCEL, LOCK_ERROR, FILE_EVIDENCE, SPLIT,
                 ABSENT, HELPER_OVER, SWAP_ON, SECOND, FULL, AGAIN };
@@ -348,6 +349,62 @@ static int reclaim(void)
     return waitpid(child,&status,0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
+/* Only the parent can publish a new loan. The old borrower shares this
+   anonymous range, with no descriptor through which to reopen it. */
+static int reloan(unsigned reason)
+{
+    const size_t size = 16777216;
+    const uint64_t prior = 21u+2u*reason, current = prior+1u;
+    uint8_t *p = mmap(NULL,size,PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED || madvise(p,size,MADV_DONTDUMP) ||
+        mlock(p,size) || locked_bytes() != size) return 0;
+    int action[2], reply[2];
+    if (pipe(action) || pipe(reply)) return 0;
+    const pid_t child = fork();
+    if (child < 0) return 0;
+    if (!child) {
+        close(action[1]);
+        close(reply[0]);
+        memset(p,0x63,size);
+        if (write(reply[1],&prior,sizeof prior) != (ssize_t)sizeof prior) _exit(1);
+        unsigned char command;
+        if (read(action[0],&command,1) != 1 || command > 1) _exit(2);
+        _exit(command ? 3 : 0);
+    }
+    close(action[0]);
+    close(reply[1]);
+    unsigned refs = 1;
+    uint64_t delayed;
+    if (read(reply[0],&delayed,sizeof delayed) != (ssize_t)sizeof delayed || delayed != prior ||
+        reloan_ok(reason,prior,current,current,refs,0,size)) return 0;
+    const unsigned char command = (unsigned char)reason;
+    if (reason == 2 ? kill(child,SIGKILL) != 0 : write(action[1],&command,1) != 1) return 0;
+    int status;
+    if (waitpid(child,&status,0) != child) return 0;
+    if (reason == 2) {
+        if (!WIFSIGNALED(status) || WTERMSIG(status) != SIGKILL) return 0;
+    } else if (!WIFEXITED(status) || WEXITSTATUS(status) != (reason ? 3 : 0)) return 0;
+    --refs;
+    if (close(action[1]) || close(reply[0])) return 0;
+    volatile uint8_t *view = p;
+    for (size_t i=0; i<size; ++i) if (view[i] != 0x63) return 0;
+    explicit_bzero(p,size);
+    size_t scanned = 0;
+    while (scanned < size && !view[scanned]) ++scanned;
+    if (munlock(p,size)) return 0;
+    const uint64_t locked = locked_bytes();
+    if (reloan_ok(reason,prior,current,delayed,refs,locked,scanned) ||
+        reloan_ok(reason,prior,current,current,refs,locked,size-1) ||
+        !reloan_ok(reason,prior,current,current,refs,locked,scanned)) return 0;
+    if (mlock(p,size) || locked_bytes() != size) return 0;
+    for (size_t i=0; i<size; ++i) view[i] = 0x9c;
+    if (reloan_ok(reason,prior,current,delayed,0,0,size)) return 0;
+    for (size_t i=0; i<size; ++i) if (view[i] != 0x9c) return 0;
+    explicit_bzero(p,size);
+    if (munlock(p,size) || munmap(p,size) || locked_bytes()) return 0;
+    return fprintf(stderr,"reloan %u %zu %u stale-rejected\n",reason,scanned,refs) > 0;
+}
+
 int main(int argc, char **argv)
 {
     struct rlimit lim;
@@ -355,6 +412,7 @@ int main(int argc, char **argv)
         lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;
     if (!strcmp(argv[1],"small")) {
         if (!reclaim()) return 26;
+        for (unsigned reason=0; reason<3; ++reason) if (!reloan(reason)) return 27;
         for (unsigned i = FIRST; i <= SECOND; ++i) {
             const int rc = once((enum scenario)i,16777216);
             if (rc) return rc;

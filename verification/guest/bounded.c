@@ -99,7 +99,16 @@ void check_guest(void)
     __CPROVER_assert(!reuse || ((t.last-t.stop)+(t.erased-t.last)+(t.unlocked-t.erased)+
         (t.removed-t.unlocked)+(t.written-t.removed) == t.written-t.stop &&
         t.written-t.stop <= t.checked-t.stop), "guest.elapsed");
+    const unsigned loan = reloan_ok(stop,stable,scratch,need,g,t.removed,checked);
+    __CPROVER_assert(!loan || (!g && !t.removed && checked == 8*2097152 &&
+        scratch > stable && scratch == need && stable && stop < 3), "guest.drained");
+    __CPROVER_assert(!reloan_ok(stop,stable,scratch,stable,0,0,16777216), "guest.stale");
+    __CPROVER_assert(stop >= 3 || !stable || scratch <= stable ||
+        reloan_ok(stop,stable,scratch,scratch,0,0,16777216), "guest.live");
 #ifdef WITNESSES
+    __CPROVER_cover(loan && !stop);
+    __CPROVER_cover(loan && stop == 1);
+    __CPROVER_cover(loan && stop == 2);
     __CPROVER_cover(reuse && t.written > t.removed);
     __CPROVER_cover(!reuse && checked == 16777215 && reclaim_ok(t,16777216));
     __CPROVER_cover(!reuse && checked == 16777216 && t.written < t.removed);

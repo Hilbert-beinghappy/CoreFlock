@@ -288,3 +288,24 @@ theorem elapsed (a b c d e f g n : Nat) (h : accept a b c d e f g n) :
   unfold accept at h
   omega
 end Reclaim
+
+namespace Reloan
+
+def accept (reason prior current observed refs locked scanned : Nat) : Prop :=
+  reason < 3 ∧ 0 < prior ∧ prior < current ∧ observed = current ∧
+  refs = 0 ∧ locked = 0 ∧ scanned = 16777216
+
+theorem stale (r p c a b n : Nat) : ¬ accept r p c p a b n := by
+  unfold accept
+  omega
+
+theorem drained (r p c o a b n : Nat) (h : accept r p c o a b n) :
+    a+b = 0 ∧ n = 8 * 2097152 ∧ c > p ∧ o = c := by
+  unfold accept at h
+  omega
+
+theorem live (r p c : Nat) (hr : r < 3) (hp : 0 < p) (hc : p < c) :
+    accept r p c c 0 0 16777216 := by
+  unfold accept
+  omega
+end Reloan
