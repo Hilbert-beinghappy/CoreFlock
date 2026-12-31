@@ -22,6 +22,11 @@ for cc in gcc-13 clang-18; do
             -Iworker tests/admission/loss.c -o "$loss"
         "./$loss" | grep -Fx "lost 1608515584 2097152 1"
         sha256sum "$loss"
+        replica="replica-$cc-$opt"
+        "$cc" -std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow -O"$opt" \
+            -Iworker tests/admission/replica.c -o "$replica"
+        "./$replica" | grep -Fx "isolated 20 rechecked 20"
+        sha256sum "$replica"
     done
 done
 echo "COMPLETE C admission"
