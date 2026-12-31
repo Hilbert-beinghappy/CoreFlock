@@ -413,3 +413,61 @@ Run 78 completed eight fills and eight exchanges. Each endpoint reported 822,083
 The peer selects a stable directory entry by role, pass and position. The second pass on A inverts the first permutation using 77 × 5 ≡ 1 (mod 384). On B it looks up the first destination of the requested U block. Each directory entry points to its current buffer after scratch rotation. The offline `--route-test` traverses 1,536 reads, checks both sides against the wire identities, and rejects a replay after each step. This checks identifiers only.
 
 Run 79 used the first-pass selector for eight real fills and eight exchanges. The two path samples were direct on both hosts. Control and data counts matched run 78. Each host reported 822,083,584 locked bytes and zero swap at both mapping checks. A peaked at 832,086,016 bytes and B at 832,102,400 bytes. Both temporary environments were removed. Second-pass payloads still require a full trial.
+
+### Full locked trial (experimental build, acceptance pending)
+
+Only the owner can launch this test fixture. Run the same executable and path for matched8, matched96 and the full trial. Supply the six positive decimal millisecond measurements after `formal` in this order. Use the slowest complete 32-fill group, slowest 32-swap group, allowance for remaining work, setup allowance, longest single fill and longest single swap. The supervisor must verify freshness, attempt identity, permission and the path before launch. None of these values come from the peer. The worker checks the threefold estimate against the remaining six-hour window, reserves the final 30 seconds, and caps each movement at the greater of 30 seconds and four times its longest sample. The resident and ordinary pacing stop after two hours even if the planned window is longer.
+
+A generates 384 U blocks in place and 384 V blocks through a scratch slot. Both sides verify the current directory and each payload at the end of the fill and each of two exchange passes. A visits all local blocks before starting each set of swaps. Only A transforms bytes. The provider checks incoming bytes in place. Each side carries a 49,152-byte digest table, a 1,536-byte block directory and 384 pointers. The completion cursor on A must reach 1,537. B keeps its application cursor at 1. The 36 group records cover 384 fills and 768 committed exchanges.
+
+Run 80 completed the eight-pair check. [Run 81](m2-locked-81.csv) then recorded three complete groups in both directions on the same executable. All 21 path samples showed direct connections on both ends.
+
+| Group | A fill (ms) | B fill (ms) | A swap (ms) | B swap (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 35,379 | 35,374 | 174,056 | 174,018 |
+| 2 | 41,666 | 41,644 | 168,989 | 168,998 |
+| 3 | 55,556 | 55,556 | 220,482 | 220,478 |
+
+The ungrouped intervals were 2,703 and 9,123 ms, rounded up. Allow eight times the larger value for four times the blocks and a second pass, plus 120,000 ms for barriers and cleanup. This gives 192,984 ms of local allowance. The longest fill and swap took 4,662 and 22,140 ms, setting progress limits of 30,000 and 88,560 ms. The estimate is 6,151,224 ms. Tripling it and adding 240,000 ms for setup gives 18,693,672 ms. The two-hour resident can end the attempt early.
+
+Run 82 failed during initial fill. Both peers reported group 224 as the last completed group of 32. Neither reported group 256. Both returned status 1. All 21 paired path samples were direct. The two endpoint peaks were 837,324,800 and 832,385,024 bytes. Temporary containers and forwarding were removed. The available logs cannot distinguish timeout, incomplete transfer and failed verification. No readback or capacity credit is claimed.
+
+The next build records failures inside a movement as `abort code operation stage elapsed_ms budget_ms sent_data received_data`. Decode the stage in order as reservation, manifest, transfer, commitment, publication, settlement, application verification or deadline. Code is 8 × (operation − 1) + stage. A failure never counts as a completion.
+
+Run 83 passed the eight-pair test. Run 84 stopped with 96 fills and 71 exchanges recorded. One endpoint reported a relay sample, so the entire calibration was excluded. Subsequent runs request shutdown on the first non-direct path observation.
+
+[Run 85](m2-locked-85.csv) completed all 96 fills and 96 swaps with 22 paired direct samples. Peak charges were 835,792,896 and 832,499,712 bytes. Both workers reported 822,083,584 locked bytes, zero swap, and successful cleanup.
+
+| Group | A fill (ms) | B fill (ms) | A swap (ms) | B swap (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 35,898 | 35,932 | 151,486 | 151,510 |
+| 2 | 108,547 | 108,525 | 139,070 | 139,067 |
+| 3 | 123,741 | 123,714 | 136,460 | 136,435 |
+
+The ungrouped times were 2,639 and 9,725 ms. With the same allowance rule, local work receives 197,800 ms. The estimate is 5,318,932 ms and the threefold window plus setup is 16,196,796 ms. The longest individual movement times of 56,596 and 15,095 ms set progress limits of 226,384 and 60,380 ms.
+
+Run 86 used that calibration. After 14 paired direct samples the observer reported direct on A and relay on B. The supervisor requested shutdown. The last full group on both sides ended at operation 96. At operation 114, A reported code 908 (commitment stage, 15,973 ms) and B reported 907 (transfer stage, 16,032 ms). Both were below the 226,384 ms progress limit. A had written 239,778,992 data-channel bytes including framing and handshake. B had read 237,905,792 bytes, leaving 1,873,200 bytes unconfirmed. Neither endpoint reported success. Both temporary environments and forwards were removed. No timing from the interrupted attempt contributes to admission.
+
+[Run 87](m2-locked-87.csv) completed 96 fills and 96 exchanges with 20 paired direct samples. The slowest groups took 128,352 ms and 112,540 ms. The longest single operations took 17,151 ms and 11,349 ms. Ungrouped intervals were 2,641 and 9,110 ms. Allowing 192,880 ms for local work and 240,000 ms for setup gives a total window of 13,542,192 ms.
+
+Run 88 stopped on the seventeenth sample, when B reported a relay while A reported direct. Both peers reported code 1371 at operation 172 during transfer. Elapsed times of 961 and 957 ms were within the 68,604 ms limit. The sender reported 361,589,408 bytes and the receiver reported 361,540,160 bytes. Both exited unsuccessfully and cleanup completed.
+
+### Multiplexer trials
+
+The Linux worker and its Docker supervisor each run in an isolated tmux session. Keep WSL active through the foreground connection, and keep the Windows forwarding process in a separate foreground connection. A tmux session alone did not keep the WSL instance available. Launches 89 and 90 did not qualify. Run 91 completed the short exchange but required separate teardown of the Windows forward. The two private forwards and temporary images were checked and removed.
+
+Run 92 completed eight fills and eight exchanges with 822,083,584 bytes locked and zero swap per endpoint. A sent 5,360 control bytes and 33,655,984 data bytes. B sent 3,824 and 16,829,616 bytes respectively. Peaks were 831,156,224 and 831,205,376 bytes. The worker, container and forward checks passed. Run 93 was excluded because a path observation could not be collected. Subsequent observers stay attached to each endpoint during the attempt. Only an unchanged, matching path class qualifies.
+
+[Run 94](m2-locked-94.csv) completed all three groups on both endpoints. Each observer recorded 31 direct samples. Peak memory was 847,753,216 bytes on A and 832,233,472 bytes on B. Each endpoint reported 822,083,584 locked bytes and zero swap. Both workers, temporary containers, tmux sessions and forwards exited cleanly.
+
+| Group | A fill (ms) | B fill (ms) | A swap (ms) | B swap (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 37,957 | 37,956 | 131,485 | 131,482 |
+| 2 | 54,582 | 54,582 | 137,592 | 137,591 |
+| 3 | 117,269 | 117,268 | 151,641 | 151,642 |
+
+The ungrouped times of 2,575 and 6,940 ms give 175,520 ms of local allowance. The estimate is 5,222,156 ms. Including setup, the threefold budget reaches 15,906,468 ms. The single-operation maxima of 11,512 and 22,574 ms set progress limits of 46,048 and 90,296 ms.
+
+Run 95 started on the direct path with the run 94 budget. The observers detected a path change. The trial was excluded and both environments were removed. A successful calibration is insufficient to accept the full workload. These records describe the experimental fixture and do not release the full-run entry point on main.
+
+The GCC 13 release executable hashes for runs 80–82 and 83–95 were respectively `b3ec708da813dec3c390964c90876d2c9fb8aa4cf4a21e86a0b936b22935f5a6` and `e5e55ce0468d2978815748a16edc74851c09ca35d17a7b056ce5f408b66a5395`.
