@@ -90,7 +90,19 @@ void check_guest(void)
     struct cf_progress_record wrong = event;
     wrong.evict ^= 1u;
     __CPROVER_assert(!next || !cf_progress(384,1,d,wrong), "guest.read_changed");
+    struct reclaim_time t;
+    __CPROVER_havoc_object(&t);
+    const unsigned reuse = reclaim_ok(t,checked);
+    __CPROVER_assert(!reuse || (t.stop <= t.removed && t.erased <= t.removed &&
+        t.removed <= t.written && t.written <= t.checked), "guest.release");
+    __CPROVER_assert(!reuse || checked == 16777216, "guest.bytes");
+    __CPROVER_assert(!reuse || ((t.last-t.stop)+(t.erased-t.last)+(t.unlocked-t.erased)+
+        (t.removed-t.unlocked)+(t.written-t.removed) == t.written-t.stop &&
+        t.written-t.stop <= t.checked-t.stop), "guest.elapsed");
 #ifdef WITNESSES
+    __CPROVER_cover(reuse && t.written > t.removed);
+    __CPROVER_cover(!reuse && checked == 16777215 && reclaim_ok(t,16777216));
+    __CPROVER_cover(!reuse && checked == 16777216 && t.written < t.removed);
     __CPROVER_cover(next == 1537);
     __CPROVER_cover(next == 386);
     __CPROVER_cover(stage == 768);

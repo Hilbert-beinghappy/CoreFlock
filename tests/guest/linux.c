@@ -15,6 +15,8 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <unistd.h>
+#include <sys/wait.h>
+#include <time.h>
 
 enum scenario { FIRST, SHORT, CANCEL, LOCK_ERROR, FILE_EVIDENCE, SPLIT,
                 ABSENT, HELPER_OVER, SWAP_ON, SECOND, FULL, AGAIN };
@@ -299,12 +301,60 @@ static int route_trial(void)
     return fprintf(stderr,"directory passes=2 exchanges=768 slots=384 scratch=0\n") > 0;
 }
 
+static int stamp(uint64_t *ns)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC,&t) || t.tv_sec < 0 ||
+        (uint64_t)t.tv_sec >= UINT64_MAX/1000000000u) return 0;
+    *ns = (uint64_t)t.tv_sec*1000000000u+(uint64_t)t.tv_nsec;
+    return 1;
+}
+
+static int reclaim(void)
+{
+    const size_t size = 16777216;
+    struct reclaim_time t = {0};
+    uint8_t *p = mmap(NULL,size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED || madvise(p,size,MADV_DONTDUMP) || madvise(p,size,MADV_NOHUGEPAGE) ||
+        mlock(p,size) || locked_bytes() != size) return 0;
+    memset(p,0x35,size);
+    const volatile uint8_t *view = p;
+    if (!stamp(&t.stop) || view[size-1] != 0x35 || !stamp(&t.last)) return 0;
+    explicit_bzero(p,size);
+    for (size_t i=0; i<size; ++i) if (view[i]) return 0;
+    if (!stamp(&t.erased) || munlock(p,size) || locked_bytes() ||
+        !stamp(&t.unlocked) || munmap(p,size) || !stamp(&t.removed)) return 0;
+    const pid_t child = fork();
+    if (child < 0) return 0;
+    if (!child) {
+        uint8_t *q = mmap(NULL,size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+        if (q == MAP_FAILED || madvise(q,size,MADV_DONTDUMP) || madvise(q,size,MADV_NOHUGEPAGE) ||
+            mlock(q,size) || locked_bytes() != size) _exit(1);
+        volatile uint8_t *fresh = q;
+        for (size_t i=0; i<size; ++i) fresh[i] = 0xca;
+        if (!stamp(&t.written)) _exit(2);
+        size_t checked = 0;
+        while (checked < size && fresh[checked] == 0xca) ++checked;
+        if (!stamp(&t.checked) || !reclaim_ok(t,checked)) _exit(3);
+        explicit_bzero(q,size);
+        if (munlock(q,size) || munmap(q,size) || locked_bytes()) _exit(4);
+        if (dprintf(STDERR_FILENO,"reclaim %zu %" PRIu64 " %" PRIu64 " %" PRIu64
+                    " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",checked,t.last-t.stop,
+                    t.erased-t.stop,t.unlocked-t.stop,t.removed-t.stop,t.written-t.stop,
+                    t.checked-t.stop) < 0) _exit(5);
+        _exit(0);
+    }
+    int status;
+    return waitpid(child,&status,0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 int main(int argc, char **argv)
 {
     struct rlimit lim;
     if (argc != 2 || sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim) ||
         lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;
     if (!strcmp(argv[1],"small")) {
+        if (!reclaim()) return 26;
         for (unsigned i = FIRST; i <= SECOND; ++i) {
             const int rc = once((enum scenario)i,16777216);
             if (rc) return rc;

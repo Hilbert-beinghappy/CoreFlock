@@ -59,4 +59,15 @@ static inline uint32_t stream_complete(uint32_t cursor, uint32_t id,
     return cursor >= STABLE_BLOCKS && cursor < 2*STABLE_BLOCKS &&
            id == cursor && verified == 1 && cleared == 1 ? cursor+1 : 0;
 }
+
+struct reclaim_time {
+    uint64_t stop, last, erased, unlocked, removed, written, checked;
+};
+
+static inline unsigned reclaim_ok(struct reclaim_time t, uint64_t bytes)
+{
+    return t.stop <= t.last && t.last <= t.erased && t.erased <= t.unlocked &&
+        t.unlocked <= t.removed && t.removed <= t.written && t.written <= t.checked &&
+        bytes == 16777216;
+}
 #endif

@@ -48,3 +48,16 @@ Linux AMD64 batch `guest-ci-13` completed both acquisitions in 9.99 seconds on A
 For each pass replay all 384 local reads before the first exchange. Supply the independent progress checker with the actual selected directory entry, version, eviction and sequence number. Update versions only after acceptance. A successful replay must reach cursor 1,537 after precisely 1,536 accepted reads. Test stale attempts, old versions, wrong IDs, wrong evictions, missing evidence and duplicate submissions at every cursor. This exercise uses simulated verification evidence for directory metadata only.
 
 Linux AMD64 batch `guest-ci-16` reached cursor 1,537 on each endpoint. Each replay accepted 1,536 reads and rejected all 9,216 negative cases. The mapping and entropy tests also passed independently.
+
+### R06 local release and independent reuse
+
+The small guest diagnostic now also starts with a 16 MiB private locked mapping and a synthetic stop in a single-threaded owner. After the final read the owner clears and scans every byte, unlocks, checks its locked count and unmaps. Only then does it fork a separate local consumer. The consumer locks a new mapping, writes and reads every byte, clears it and releases it. The parent requires a successful child exit. All observations below are cumulative nanoseconds from the stop marker on each local monotonic clock.
+
+| Worker | Last read | Clear verified | Unlocked | Unmapped | Child wrote all | Child verified all |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 87 | 4,741,296 | 5,144,788 | 5,431,780 | 11,285,320 | 15,238,671 |
+| B | 100 | 4,096,834 | 4,414,017 | 4,620,497 | 11,238,667 | 14,692,018 |
+
+Remote Linux batch guest-ci-17 audited 126 Lean declarations, passed 128 CBMC checks and covered 24 witnesses. The proof covers ordered evidence, byte count and elapsed time accounting. Both hosts ran release SHA-256 `7aaf8d1bf42f3c073872aec4c4bd508d3df4e90276a12d3eff63537ef96c0837` and passed the small and 784 MiB regressions. All four containers were removed.
+
+This tests Linux guest reuse in one cgroup with disposable data. The measurements include fork and allocation. They do not identify physical frames, measure Windows reclaim or exercise revocation of a live remote loan.
