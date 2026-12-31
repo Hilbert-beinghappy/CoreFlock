@@ -10,4 +10,13 @@ bash verification/admission/wp.sh 2>&1 | tee wp.log
 check_wp admission
 bash verification/admission/mutations.sh 2>&1 | tee mutations.log
 test "$(grep -c '^REJECTED ' mutations.log)" = 7
+for cc in gcc-13 clang-18; do
+    for opt in 0 2; do
+        dest="page-$cc-$opt"
+        "$cc" -std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow -O"$opt" \
+            -Iworker worker/cf_admission.c tests/admission/page.c -o "$dest"
+        "./$dest" | grep -Fx "denied 2 reads 1 public 4096"
+        sha256sum "$dest"
+    done
+done
 echo "COMPLETE C admission"

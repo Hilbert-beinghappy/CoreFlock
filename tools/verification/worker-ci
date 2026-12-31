@@ -37,10 +37,12 @@ v=verification/$unit
 common=("docs/m2-$unit.md" "tests/$unit"/{events,expected}.txt)
 spec=(proof/{lean-toolchain,lakefile.toml} "proof/$mod.lean" "proof/${mod}Main.lean" "$v"/{lean.sh,theorems.txt})
 if [[ $unit == lane ]]; then spec+=(proof/Authority.lean); fi
+if [[ $unit == admission ]]; then spec+=(proof/PageGuard.lean); fi
 kernel=(worker/cf_"$unit".{c,h} tests/"$unit"/{detectors,replay}.c tests/ledger/detectors.c include/cf_slot.h
         verification/{gates,runtime}.sh tools/verification/wp/env.sh "$v/$unit.acsl"
         "$v"/{c.sh,mutations.sh,bounded.c,bounded.sh,wp.sh,wp-goals.txt})
 if [[ $unit == octets || $unit == chunk || $unit == service || $unit == site || $unit == admission || $unit == progress || $unit == lane || $unit == decision || $unit == authority || $unit == window || $unit == visit || $unit == decimal || $unit == receipt ]]; then kernel+=(verification/race/control.c); fi
+if [[ $unit == admission ]]; then kernel+=(worker/cf_page_guard.h tests/admission/page.c); fi
 if [[ $unit == progress ]]; then spec+=(proof/Visit.lean); kernel+=(worker/cf_visit.{c,h}); fi
 shasum -a 256 "${common[@]}" "${spec[@]}" "${kernel[@]}" tools/verification/{worker-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "cf_admission.h"
+#include "cf_page_guard.h"
 void check_admission(void)
 {
     struct cf_admission v;
@@ -15,7 +15,14 @@ void check_admission(void)
     __CPROVER_assert(!ok || (v.output <= v.input && v.output <= v.ancestors), "admission.derived");
     __CPROVER_assert(!ok || (v.bytes && v.used < v.ceiling &&
         v.bytes <= UINT64_MAX-v.used && v.used+v.bytes <= v.ceiling), "admission.bytes");
+    const uint32_t width = cf_remote_page_width(v);
+    __CPROVER_assert(width == ((ok && v.origin != v.target && v.bytes == 4096) ? 4096u : 0u),
+                     "admission.page");
+    __CPROVER_assert(!width || (v.input == 1 && v.ancestors == 1), "admission.silent");
 #ifdef WITNESSES
+    __CPROVER_cover(width == 4096);
+    __CPROVER_cover(!width && !v.input && v.ancestors == 1 && v.origin != v.target && v.bytes == 4096);
+    __CPROVER_cover(!width && v.input == 1 && !v.ancestors && v.origin != v.target && v.bytes == 4096);
     __CPROVER_cover(ok && v.actor == 1 && v.origin != v.target);
     __CPROVER_cover(ok && v.actor == 2 && v.origin == v.target && !v.input);
     __CPROVER_cover(ok && v.bytes == UINT64_MAX);
