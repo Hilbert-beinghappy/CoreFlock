@@ -11,3 +11,11 @@ PageGuard.restricted
 PageGuard.silent
 PageGuard.noLeak
 PageGuard.controls
+ProviderLoss.accepted
+ProviderLoss.protection
+ProviderLoss.newOnly
+ProviderLoss.span
+ProviderLoss.stale
+ProviderLoss.last
+ProviderLoss.identity
+ProviderLoss.reject

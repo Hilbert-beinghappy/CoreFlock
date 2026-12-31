@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Admission.lean PageGuard.lean AdmissionMain.lean)
+sources=(Admission.lean PageGuard.lean ProviderLoss.lean AdmissionMain.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -20,7 +20,8 @@ diff -u ../verification/admission/theorems.txt found
 mkdir -p .lake/build/lib/lean
 lake env lean -DwarningAsError=true -o .lake/build/lib/lean/Admission.olean Admission.lean
 lake env lean -DwarningAsError=true -o .lake/build/lib/lean/PageGuard.olean PageGuard.lean
-{ echo 'import PageGuard'; sed 's/^/#print axioms /' found; } > Audit.lean
+lake env lean -DwarningAsError=true -o .lake/build/lib/lean/ProviderLoss.olean ProviderLoss.lean
+{ echo 'import PageGuard'; echo 'import ProviderLoss'; sed 's/^/#print axioms /' found; } > Audit.lean
 lake env lean -DwarningAsError=true Audit.lean > audit.log
 cat audit.log
 awk '
