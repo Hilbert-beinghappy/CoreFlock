@@ -76,7 +76,7 @@ check_bounded() {
         window) paths=(window-bounded); checks=(step:32:7) ;;
         visit) paths=(visit-bounded); checks=(step:28:5) ;;
         decimal) paths=(decimal-bounded); checks=(step:11:6) ;;
-        admission) paths=(admission-bounded); checks=(step:12:9) ;;
+        admission) paths=(admission-bounded); checks=(step:22:13) ;;
         site) paths=(site-bounded); checks=(step:7:6) ;;
         service) paths=(service-bounded); checks=(step:8:6) ;;
         receipt) paths=(receipt-bounded); checks=(step:7:6) ;;

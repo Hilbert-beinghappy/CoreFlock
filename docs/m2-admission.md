@@ -21,3 +21,13 @@ The [page guard](../worker/cf_page_guard.h) returns 4,096 bytes only for an admi
 Remote Linux batch `page-ci-02` audited 13 Lean declarations. CBMC passed 12 properties and covered nine witnesses. Frama-C WP proved 191 goals for the underlying admission predicate. Both compilers passed the local socket test at two optimization levels. The negative control pages must produce zero read attempts. Only the public control can invoke the payload path.
 
 Run 96 stopped before transmission because the host runtime packages differed. Run 97 used the same verified runtime layer on both endpoints and the GCC release executable `9c869a54698159bc1313d1b1f49a36a31a66e661ec6c735bbbfe3ab14444fa7b`. A denied both protected requests and attempted one page read. B verified 4,096 public bytes. Both endpoints returned zero and both temporary environments were removed.
+
+## R11 single-copy provider loss
+
+The [single-copy policy](../worker/cf_provider_loss.h) accepts rebuildable scratch data only with all four pieces of owner evidence (lawful input, deterministic recipe, permission to retry and approved cost). Volatile data needs explicit loss acceptance. Unknown classes, missing evidence, snapshots and replicated writes are refused before this backend writes anything. A rebuild requires fresh evidence and a strictly larger attempt number. It never changes the outcome of the failed attempt.
+
+The [loss model](../proof/ProviderLoss.lean) checks generation, block and version against the trusted record. For a 768-block or 3,072-block object it returns the exact offset, length and last confirmed version of one missing block. Invalid evidence returns an empty record. The offset uses 64 bits.
+
+The [test](../tests/admission/loss.c) sends one random 2 MiB block from A to a dedicated child on B. The child acknowledges the identifying record after receiving the block. A erases and unmaps its copy before requesting the child exit. B reports that exit only after waiting for the expected status. A reports loss without providing a replacement. The fixture tests a controlled provider exit with a surviving supervisor. It does not establish durability, recovery after a whole-host crash or an end-to-end content digest.
+
+Run 100 used release hash `5e0e19139769e1c71b00e563518fbdc48b204b08be5df10a3e36b67e6ef33663` on both workers. A reported offset 1,608,515,584, length 2,097,152 and version 1 for block 767. Both endpoints returned zero. The containers, forwarding and sessions were removed. Batch `loss-ci-03` audited 21 Lean declarations, passed 22 CBMC checks, covered 13 witnesses and reproduced the range in all four compiler configurations. The 191 WP goals apply to the underlying admission predicate.

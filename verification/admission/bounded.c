@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cf_page_guard.h"
+#include "cf_provider_loss.h"
 void check_admission(void)
 {
     struct cf_admission v;
@@ -19,7 +20,35 @@ void check_admission(void)
     __CPROVER_assert(width == ((ok && v.origin != v.target && v.bytes == 4096) ? 4096u : 0u),
                      "admission.page");
     __CPROVER_assert(!width || (v.input == 1 && v.ancestors == 1), "admission.silent");
+    uint32_t k,e,g,h,n,b,t;
+    __CPROVER_havoc_object(&k);
+    __CPROVER_havoc_object(&e);
+    __CPROVER_havoc_object(&g);
+    __CPROVER_havoc_object(&h);
+    __CPROVER_havoc_object(&n);
+    __CPROVER_havoc_object(&b);
+    __CPROVER_havoc_object(&t);
+    const uint32_t policy = cf_single_copy(k,e);
+    const uint32_t next = cf_rebuild_attempt(k,e,g,h);
+    const struct cf_lost_range loss = cf_lost_block(g,h,n,b,t);
+    __CPROVER_assert(policy == (k == 1 && e == 15 ? 1u : k == 2 && e == 16 ? 2u : 0u),
+                     "admission.protection");
+    __CPROVER_assert(next == (policy == 1 && g && h > g ? h : 0u), "admission.restart");
+    __CPROVER_assert((loss.length != 0) == (g && g == h && (n == 768 || n == 3072) &&
+                     b < n && t), "admission.loss");
+    __CPROVER_assert(!loss.length || (loss.version == t && loss.offset == b*2097152ULL &&
+                     loss.length == 2097152 && loss.offset+loss.length <= n*2097152ULL),
+                     "admission.span");
+    __CPROVER_assert(loss.length || (!loss.offset && !loss.version), "admission.empty");
+    const struct cf_lost_range confirmed = cf_confirmed_loss(g,h,n,b,k,t,e);
+    __CPROVER_assert(confirmed.length == ((k == b && t == e) ? loss.length : 0) &&
+        (!confirmed.length || (confirmed.offset == loss.offset && confirmed.version == t)),
+        "admission.identity");
 #ifdef WITNESSES
+    __CPROVER_cover(loss.length && b == 3071);
+    __CPROVER_cover(loss.length && b == 767 && n == 768);
+    __CPROVER_cover(next && g == 1 && h == 2);
+    __CPROVER_cover(!policy && k == 4 && e == 16);
     __CPROVER_cover(width == 4096);
     __CPROVER_cover(!width && !v.input && v.ancestors == 1 && v.origin != v.target && v.bytes == 4096);
     __CPROVER_cover(!width && v.input == 1 && !v.ancestors && v.origin != v.target && v.bytes == 4096);

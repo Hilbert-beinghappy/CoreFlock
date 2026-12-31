@@ -17,6 +17,11 @@ for cc in gcc-13 clang-18; do
             -Iworker worker/cf_admission.c tests/admission/page.c -o "$dest"
         "./$dest" | grep -Fx "denied 2 reads 1 public 4096"
         sha256sum "$dest"
+        loss="loss-$cc-$opt"
+        "$cc" -std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow -O"$opt" \
+            -Iworker tests/admission/loss.c -o "$loss"
+        "./$loss" | grep -Fx "lost 1608515584 2097152 1"
+        sha256sum "$loss"
     done
 done
 echo "COMPLETE C admission"
