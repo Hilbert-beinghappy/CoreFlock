@@ -258,6 +258,15 @@ void check_duplex(void)
     __CPROVER_assert(calibration || !calibration_step(n,calibration,s,1), "duplex.cal_stop");
     __CPROVER_assert(session_alarm(n) == (n == 27 ? 1800u : seconds) &&
         session_alarm(n)+300 <= 7200, "duplex.cal_alarm");
+    size_t pending, got;
+    __CPROVER_havoc_object(&pending);
+    __CPROVER_havoc_object(&got);
+    const size_t request = burst(n,lane,pending);
+    __CPROVER_assert(request <= pending && (!n || lane != 1 || request <= 4096) &&
+        (lane || request == pending), "duplex.burst_bound");
+    __CPROVER_assert(!got || got > request || (pending-got < pending &&
+        got+(pending-got) == pending), "duplex.burst_progress");
+    __CPROVER_assert(4*burst(1,1,16384) == 16384 && burst(1,1,48) == 48, "duplex.frame_exact");
     struct meter spaced = {.spaced=1};
     const unsigned first_send = charge(&spaced,n,1,bytes);
     const unsigned spacing = spaced.state.data;
@@ -280,9 +289,23 @@ void check_duplex(void)
                      "duplex.route_extent");
     __CPROVER_assert(s >= 384 || pool_block(385u+full_slot(1,2,s),2) == pool_block(769u+s,1),
                      "duplex.route_return");
+    const uint32_t work = trial_work(g,n,s,lane);
+    const uint64_t total = 36ULL*g+72ULL*n+3ULL*s;
+    __CPROVER_assert((work > 0) == (g && n && s && total > 30000 &&
+        total+lane <= 21600000), "duplex.formal_fit");
+    __CPROVER_assert(!work || work+30000ULL == total, "duplex.formal_work");
+    __CPROVER_assert(trial_stall(g) <= 300000 && (!trial_stall(g) == (!g || g > 75000)),
+        "duplex.formal_stall");
+    const unsigned failure = trial_failure(g,n);
+    __CPROVER_assert((failure != 0) == (g && g <= 1152 && n && n <= 8) &&
+                     failure <= 9216, "duplex.fault_range");
+    __CPROVER_assert(!failure || failure != trial_failure(s,lane) ||
+                     (s == g && lane == n), "duplex.fault_unique");
 #ifdef WITNESSES
     __CPROVER_cover(offset == 49120);
     __CPROVER_cover(offset == 49152);
+    __CPROVER_cover(n == 1 && lane == 1 && pending == 16384 && request == 4096 && got == 1);
+    __CPROVER_cover(n == 1 && !lane && pending == 8192 && request == pending);
     __CPROVER_cover(first_send == 1 && g == n+4 && second_send == 1);
     __CPROVER_cover(first_send == 1 && g == n+3 && !second_send);
     __CPROVER_cover(calibration == 193);

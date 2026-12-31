@@ -487,3 +487,29 @@ Experimental release SHA-256 `3009c06b136f3981bdb1ec8bfda72bd0d505995caf83c5113a
 The ungrouped times of 2,590 and 6,822 ms yield 174,576 ms of local allowance. The estimate is 6,252,108 ms, or 18,996,324 ms after tripling and adding setup. Maximum operation times of 16,500 and 12,806 ms yield progress limits of 66,000 and 51,224 ms.
 
 Run 105 reached at least 96 fills. Each observer recorded 24 direct samples followed by a relay sample. The path change stopped the trial. Both environments and temporary forwards were removed. This excludes run 105 from acceptance. The experiment does not establish whether data spacing affects path stability. Only the evidence is published here.
+
+## Full two-pass guest trial
+
+The matched and formal modes share one writer per direction and the same payload shaping. Run 106 completed the short check with bidirectional Tailscale discovery probes. Run 107 lost observation and was excluded. [Calibration 108](m2-locked-108.csv) completed on the direct path. Run 109 stopped at operation 173 when the path changed. Discovery probes alone did not keep the path stable.
+
+The next build kept 16,384-byte logical frames and capped individual data writes at 4,096 bytes with four milliseconds between permits. Partial writes advance only by the actual count. Control messages keep their own budget. Tailscale probes used the existing pair during direct transfer. Both endpoints checked the connection class every few seconds. No firewall or routing changes were made.
+
+Remote Linux AMD64 batch duplex-ci-79 audited 350 Lean declarations, passed 463 CBMC properties and covered 71 witnesses. The local socket tests and sanitizer controls passed after TSan startup retries. The proofs cover the bounded decisions, arithmetic, chunk progress and schedule. The live transport and kernel observations are runtime evidence.
+
+Runs 110–113 used release SHA-256 `403fca70194fc8ada84929ec354bac6886deab1a7fc4c36728d709b7b156b231`. Run 110 logged all 16 short operations but lacked the final A mapping snapshot and both workers returned failure. The exact cause is unknown. Run 111 passed the short check. [Calibration 112](m2-locked-112.csv) used 96 fills and 96 exchanges. The slowest groups were 93,704 and 135,989 ms. Local allowance was 176,696 ms and setup 240,000 ms. The estimate was 4,564,880 ms and the threefold budget including setup was 13,934,640 ms. The maximum individual observations of 4,249 and 10,273 ms gave stall limits of 30,000 and 41,092 ms. These measured arguments are specific to this attempt. Recalibrate before reuse.
+
+### Run 113
+
+The same two authenticated connections carried 384 fills and two passes of 384 exchanges. Each pass also checked 384 local reads. The [36 progress groups](m2-groups-113.csv) show A reaching cursor 1,537 and B remaining at 1. The final directory and digest scan succeeded on both endpoints. The application payload was 2,304 MiB from A and 1,536 MiB from B. Each transfer adds 128 headers of 48 bytes. Each data stream includes 3,248 warmup bytes. The counters below exclude TLS and network encapsulation.
+
+| Measure | A | B |
+|---|---:|---:|
+| Control sent (B) | 113,968 | 40,240 |
+| Data stream sent (B) | 2,423,000,240 | 1,615,334,576 |
+| Cgroup peak (B) | 844,271,616 | 832,864,256 |
+| Locked at both snapshots (B) | 822,083,584 | 822,083,584 |
+| Mapping swap at both snapshots (B) | 0 | 0 |
+| Direct samples | 729 | 780 |
+| Wrapper duration (seconds) | 3,472.289 | 3,476.764 |
+
+Both workers returned zero. Each cleared the pool, unlocked it and checked removal. The temporary containers, forwards and tmux sessions were removed. This establishes one complete functional run in the Linux guests under separate 1 GiB limits. Sampling can miss events between observations. It does not prove continuous Windows physical backing, independent per-operation audit, fault recovery or general path stability. The live harness retains its two-hour resident ceiling even when a larger formal budget is admitted.

@@ -1,3 +1,14 @@
+Window.exact
+Window.fit
+Window.within
+Window.overhead
+Window.slow
+Window.direct54
+Window.lastMillisecond
+Window.smallGate
+Window.saturated
+Window.locked75
+Window.locked75Cost
 Visit.firstUnique
 Visit.secondUnique
 Visit.localUnique
@@ -317,6 +328,9 @@ SpacedData.samePermit
 SpacedData.control
 SpacedData.advance
 SpacedData.gap
+SpacedData.burstBound
+SpacedData.burstProgress
+SpacedData.frameExact
 BinaryManifest.extent
 BinaryManifest.unique
 BinaryManifest.identity
@@ -327,3 +341,10 @@ FullRoute.first
 FullRoute.second
 FullRoute.distinct
 FullRoute.reads
+FullTrial.admitWork
+FullTrial.wall
+FullTrial.stallBound
+FullTrial.accounting
+FullTrial.faultRange
+FullTrial.faultUnique
+FullTrial.progressGroup
