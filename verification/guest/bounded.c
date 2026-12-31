@@ -105,7 +105,21 @@ void check_guest(void)
     __CPROVER_assert(!reloan_ok(stop,stable,scratch,stable,0,0,16777216), "guest.stale");
     __CPROVER_assert(stop >= 3 || !stable || scratch <= stable ||
         reloan_ok(stop,stable,scratch,scratch,0,0,16777216), "guest.live");
+    struct pool_limits l;
+    __CPROVER_havoc_object(&l);
+    const int fits = pool_fits(stop,l);
+    __CPROVER_assert(!fits || ((stop == 1 || stop == 4) && l.memory == stop*1073741824ULL &&
+        l.combined == l.memory && !l.swap && l.ancestor >= l.memory && l.grouped == 1),
+        "guest.pool_cap");
+    __CPROVER_assert(!fits || (l.prior+l.extra+stop*822083584ULL <= l.soft &&
+        l.soft <= l.hard && l.extra <= l.io), "guest.pool_lock");
+    __CPROVER_assert(!fits || (l.io <= stop*33554432ULL && l.control <= stop*33554432ULL &&
+        l.process <= stop*50331648ULL && stop*822083584ULL+l.io+l.control+l.process+
+        stop*134217728ULL <= l.memory), "guest.pool_reserve");
 #ifdef WITNESSES
+    __CPROVER_cover(fits && stop == 1 && l.soft == 822083584);
+    __CPROVER_cover(fits && stop == 4 && l.soft == 3288334336ULL);
+    __CPROVER_cover(fits && stop == 4 && l.prior == 4096 && l.extra == 4096);
     __CPROVER_cover(loan && !stop);
     __CPROVER_cover(loan && stop == 1);
     __CPROVER_cover(loan && stop == 2);
