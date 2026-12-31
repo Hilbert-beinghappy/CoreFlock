@@ -15,12 +15,12 @@ base=(timeout -k 3s 75s "$tool" --c17 --arch x86_64 --os linux --LP64 --gcc --mm
     { tail -60 "$out/check"; exit 1; }
 grep -Fx 'VERIFICATION SUCCESSFUL' "$out/check"
 tail -5 "$out/check"
-grep -E '^\*\* 0 of 113 failed' "$out/check"
-for name in once errors first cancel unmap unlock sample order budget refuse excess small invert index fill exact extent finish sticky complement full_finish full_stop full_extent count replay clean epoch fresh route_bounds route_local route_remote route_invalid stage_guard stage_end stage_range stage_stop read_cursor read_replay read_changed; do
+grep -E '^\*\* 0 of 128 failed' "$out/check"
+for name in once errors first cancel unmap unlock sample order budget refuse excess small invert index fill exact extent finish sticky complement full_finish full_stop full_extent count replay clean epoch fresh route_bounds route_local route_remote route_invalid stage_guard stage_end stage_range stage_stop read_cursor read_replay read_changed release bytes elapsed; do
     grep -F " guest.$name: SUCCESS" "$out/check"
 done
 "${base[@]}" -DWITNESSES --cover cover --show-test-suite > "$out/cover" 2>&1
-grep -E '^\*\* 21 of 21 covered ' "$out/cover"
+grep -E '^\*\* 24 of 24 covered ' "$out/cover"
 sha256sum "$out"/{check,cover}
 bash verification/guest/build.sh
 echo 'COMPLETE C guest'

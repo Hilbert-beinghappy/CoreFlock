@@ -265,3 +265,26 @@ theorem phases (pass side i : Nat) (p : pass = 1 ∨ pass = 2)
   simp only [a,b]
   rcases p with rfl | rfl <;> rcases s with rfl | rfl <;> exact ⟨rfl,rfl⟩
 end DirectoryReplay
+
+namespace Reclaim
+
+-- Stop, last payload access, erase, unlock, unmap, independent write and readback.
+def accept (stop last erased unlocked removed written checked bytes : Nat) : Prop :=
+  stop ≤ last ∧ last ≤ erased ∧ erased ≤ unlocked ∧ unlocked ≤ removed ∧
+  removed ≤ written ∧ written ≤ checked ∧ bytes = 16777216
+
+theorem release (a b c d e f g n : Nat) (h : accept a b c d e f g n) :
+    a ≤ e ∧ c ≤ e ∧ e ≤ f ∧ f ≤ g ∧ n = 16777216 := by
+  unfold accept at h
+  omega
+
+theorem short (a b c d e f g n : Nat) (h : n < 16777216) :
+    ¬ accept a b c d e f g n := by
+  unfold accept
+  omega
+
+theorem elapsed (a b c d e f g n : Nat) (h : accept a b c d e f g n) :
+    (b-a)+(c-b)+(d-c)+(e-d)+(f-e) = f-a ∧ f-a ≤ g-a := by
+  unfold accept at h
+  omega
+end Reclaim

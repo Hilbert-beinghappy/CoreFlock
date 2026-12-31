@@ -121,3 +121,6 @@ DirectoryReplay.reads
 DirectoryReplay.accepted
 DirectoryReplay.changed
 DirectoryReplay.phases
+Reclaim.release
+Reclaim.short
+Reclaim.elapsed
