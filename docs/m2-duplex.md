@@ -471,3 +471,19 @@ The ungrouped times of 2,575 and 6,940 ms give 175,520 ms of local allowance. Th
 Run 95 started on the direct path with the run 94 budget. The observers detected a path change. The trial was excluded and both environments were removed. A successful calibration is insufficient to accept the full workload. These records describe the experimental fixture and do not release the full-run entry point on main.
 
 The GCC 13 release executable hashes for runs 80–82 and 83–95 were respectively `b3ec708da813dec3c390964c90876d2c9fb8aa4cf4a21e86a0b936b22935f5a6` and `e5e55ce0468d2978815748a16edc74851c09ca35d17a7b056ce5f408b66a5395`.
+
+## Eight-millisecond data spacing
+
+Experimental release SHA-256 `3009c06b136f3981bdb1ec8bfda72bd0d505995caf83c5113a263675e9d92300` increased the data interval from four to eight milliseconds. Control traffic retained its existing rules. Linux AMD64 duplex-ci-76 audited 347 declarations and passed 456 CBMC checks and 69 witnesses before deployment. Run 103 completed eight fills and eight exchanges. Both endpoints sampled 822,083,584 locked bytes with zero swap.
+
+[Run 104](m2-locked-104.csv) completed 96 fills and 96 exchanges per endpoint. Both observers reported 36 direct samples. Peak usage was 837,341,184 bytes on A and 832,688,128 on B. Each endpoint again sampled 822,083,584 locked bytes and zero swap.
+
+| Group | A fill (ms) | B fill (ms) | A swap (ms) | B swap (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 76,571 | 76,569 | 160,151 | 160,143 |
+| 2 | 186,159 | 186,158 | 95,813 | 95,818 |
+| 3 | 109,496 | 109,498 | 96,273 | 96,269 |
+
+The ungrouped times of 2,590 and 6,822 ms yield 174,576 ms of local allowance. The estimate is 6,252,108 ms, or 18,996,324 ms after tripling and adding setup. Maximum operation times of 16,500 and 12,806 ms yield progress limits of 66,000 and 51,224 ms.
+
+Run 105 reached at least 96 fills. Each observer recorded 24 direct samples followed by a relay sample. The path change stopped the trial. Both environments and temporary forwards were removed. This excludes run 105 from acceptance. The experiment does not establish whether data spacing affects path stability. Only the evidence is published here.
