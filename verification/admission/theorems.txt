@@ -26,3 +26,8 @@ Replica.stop
 Replica.recheck
 Replica.next
 Replica.quarantine
+ViewSpan.reject
+ViewSpan.empty
+ViewSpan.busy
+ViewSpan.segment
+ViewSpan.progress

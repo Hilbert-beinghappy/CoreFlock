@@ -2,6 +2,7 @@
 #include "cf_page_guard.h"
 #include "cf_provider_loss.h"
 #include "cf_replica.h"
+#include "cf_view_span.h"
 void check_admission(void)
 {
     struct cf_admission v;
@@ -54,7 +55,26 @@ void check_admission(void)
     const unsigned stage = cf_replica_stage(g,h);
     __CPROVER_assert((stage < 5) == (g < 4 && h == 1), "admission.stage");
     __CPROVER_assert(stage != 5 || cf_replica_stage(stage,1) == 5, "admission.quarantine");
+    const uint64_t size = v.ceiling, offset = v.used, length = v.bytes;
+    const uint32_t span = cf_view_span(size,offset,length,k,e);
+    const int fits = offset <= size && length <= size-offset;
+    __CPROVER_assert((span == CF_VIEW_INVALID) == !fits, "admission.invalid");
+    __CPROVER_assert((span == CF_VIEW_DONE) == (fits && !length), "admission.done");
+    __CPROVER_assert((span == CF_VIEW_BUSY) == (fits && length && (k || !e)), "admission.busy");
+    __CPROVER_assert(span <= CF_VIEW_DONE, "admission.code");
+    if (span && span <= CF_VIEW_BLOCK) {
+        const uint64_t end = offset % 2097152 + span;
+        __CPROVER_assert(end <= 2097152 && (span == length || end == 2097152), "admission.boundary");
+        __CPROVER_assert(span <= length && offset+span <= size && length-span < length &&
+            offset+span+(length-span) == offset+length, "admission.prefix");
+    }
 #ifdef WITNESSES
+    __CPROVER_cover(span == 1 && length > 1);
+    __CPROVER_cover(span == CF_VIEW_BLOCK);
+    __CPROVER_cover(span == CF_VIEW_DONE && offset == size);
+    __CPROVER_cover(span == CF_VIEW_BUSY && !k && !e);
+    __CPROVER_cover(span == CF_VIEW_BUSY && k && e);
+    __CPROVER_cover(!span && length == UINT64_MAX && offset == 1);
     __CPROVER_cover(action == CF_RETRANSMIT);
     __CPROVER_cover(action == CF_DELIVER);
     __CPROVER_cover(!action && g == 1 && h == 1 && !n && b == 1 && k == 2 && t == 1 && e == 1);

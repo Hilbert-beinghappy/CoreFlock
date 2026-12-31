@@ -27,6 +27,11 @@ for cc in gcc-13 clang-18; do
             -Iworker tests/admission/replica.c -o "$replica"
         "./$replica" | grep -Fx "isolated 20 rechecked 20"
         sha256sum "$replica"
+        span="span-$cc-$opt"
+        "$cc" -std=c17 -pedantic-errors -Wall -Wextra -Werror -Wconversion -Wshadow -O"$opt" \
+            -Iworker tests/admission/span.c -o "$span"
+        "./$span" | grep -Fx "views 128 scratch 2097152"
+        sha256sum "$span"
     done
 done
 echo "COMPLETE C admission"
