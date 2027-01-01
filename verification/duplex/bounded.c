@@ -321,6 +321,11 @@ void check_duplex(void)
         (!ack_id || (ack_id > 65536 && ack_id <= 126976)), "duplex.credit_range");
     __CPROVER_assert(!ack_id || ack_id != credit_ack(g,lane) || (n == g && s == lane),
                      "duplex.credit_unique");
+    const unsigned half_id = half_ack(n,s);
+    __CPROVER_assert((half_id != 0) == (n && n <= 7680 && s && s <= 2097152 && !(s%524288)) &&
+        (!half_id || (half_id > 126976 && half_id <= 192512)), "duplex.half_range");
+    __CPROVER_assert(!half_id || half_id != half_ack(g,lane) || (n == g && s == lane),
+                     "duplex.half_unique");
     const size_t piece = credit_request(lane,pending);
     __CPROVER_assert(piece <= pending && (lane != 1 || piece <= 4096) &&
         (lane || piece == pending), "duplex.credit_size");
@@ -361,6 +366,8 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(half_id == 131074);
+    __CPROVER_cover(half_id == 192512);
     __CPROVER_cover(ack_id == 65537);
     __CPROVER_cover(ack_id == 126976);
     __CPROVER_cover(accepted_credit == 1 && piece == 4096);

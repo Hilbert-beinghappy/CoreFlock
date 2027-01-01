@@ -866,8 +866,9 @@ static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char 
         if (cf_receipt_result((struct cf_receipt){ref,pos,end,2097152,ref,16384,1,
             (unsigned)channels_open(t->f),1,last}) != 1u+last) return 0;
         /* One control writer per receiver, one reader per sender. */
-        if (t->meter->credit && !(end%262144)) {
-            const uint32_t tag = credit_ack(ref,end);
+        const unsigned credit = t->meter->credit;
+        if (credit && !(end%(credit == 2 ? 524288u : 262144u))) {
+            const uint32_t tag = credit == 2 ? half_ack(ref,end) : credit_ack(ref,end);
             if (!tag || !hold_signal(t,limit,ref,3u-k.sender,tag)) return 0;
         }
     }
@@ -1041,7 +1042,8 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
         }
     }
     const struct meter *m = t->meter;
-    const unsigned a = m->credit ? 384u : 256u, b = m->credit ? 320u : 64u;
+    const unsigned a = m->credit == 2 ? 320u : m->credit ? 384u : 256u;
+    const unsigned b = m->credit == 2 ? 192u : m->credit ? 320u : 64u;
     return cursor == 2*n+1 && m->bytes[1] == 3248u+(owner ? 2u : 1u)*n*2103296u &&
            m->received[1] == 3248u+(owner ? 1u : 2u)*n*2103296u &&
            m->bytes[0] == 3296u+(owner ? a : b)*n &&
@@ -1222,7 +1224,8 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             m->bytes[1] == (owner ? 1615334576u : 811875504u) &&
             m->received[1] == (owner ? 811875504u : 1615334576u);
     if (slots == 1536) {
-        const unsigned a = m->credit ? 838960u : 445744u, b = m->credit ? 740656u : 150832u;
+        const unsigned a = m->credit == 2 ? 642352u : m->credit ? 838960u : 445744u;
+        const unsigned b = m->credit == 2 ? 445744u : m->credit ? 740656u : 150832u;
         return audit == 4609 && cursor == (owner ? 6145u : 1u) &&
             m->bytes[0]+16 == (owner ? a : b) &&
             m->received[0]+16 == (owner ? b : a) &&
