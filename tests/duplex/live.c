@@ -2,8 +2,38 @@
 #include "live.h"
 #include "object.h"
 #include <stdio.h>
+#include "cf_grain.h"
+
+static int grain_trace(void)
+{
+    struct cf_grain_window w = {256,768,1024,256,256,4,1,0,0,0,100};
+    struct cf_grain_choice a = cf_grain_step(2,0,w);
+    if (cf_grain_bytes(a.level) != 65536 || !a.hot) return 1;
+    w.busy = 1;
+    struct cf_grain_choice b = cf_grain_step(a.level,a.hot,w);
+    if (!b.blocked || b.level != 2 || b.prefetch || b.hot) return 1;
+    w.busy = 0;
+    b = cf_grain_step(a.level,a.hot,w);
+    if (cf_grain_bytes(b.level) != 262144 || b.hot) return 1;
+    w.useful = 256;
+    if (cf_grain_step(b.level,b.hot,w).level != 3) return 1;
+    w.useful = 255;
+    w.cancelled = 1;
+    if (cf_grain_step(3,0,w).level != 3) return 1;
+    w.cancelled = 0;
+    w.pressure = 1;
+    a = cf_grain_step(3,0,w);
+    if (a.level != 2 || a.prefetch) return 1;
+    w.useful = 1024;
+    w.extra = 257;
+    if (cf_grain_step(2,1,w).level != 1) return 1;
+    w.completed = 255;
+    return cf_grain_step(2,1,w).level != 0;
+}
+
 int main(void)
 {
+    if (grain_trace()) return 1;
     for (unsigned h=0; h<2; ++h)
         for (unsigned x=0; x<2; ++x)
             for (unsigned g=0; g<2; ++g)

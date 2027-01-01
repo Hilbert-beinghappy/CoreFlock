@@ -683,3 +683,9 @@ In `half-loss`, both endpoints rejected a 3,072-block two-copy request before fi
 | B | 150752 | 3248 | 3303362560 | 3361.738 | 2092 | 92 |
 
 B sent 150,768 control bytes including the parent notice. Both mapping checks on each side reported 3,288,334,336 resident and locked bytes with zero sampled swap. Both environments and the temporary listener were removed. These guest checks do not establish continuous physical backing on Windows.
+
+### Transfer size decisions
+
+The R10 experiment starts at level 2. Levels 1–4 select 4 KiB, 64 KiB, 256 KiB and 2 MiB. Each call to `cf_grain_step` consumes a complete 256-request window for one region. Keep the input record, including wait time, estimated round trips saved and actual trips. The caller supplies distinct useful bytes within the fetched ranges, extra bytes and the permitted overhead. A zero level rejects the sample.
+
+Two successive windows with at least 75% use permit one step up if the current estimate saves a round trip. Below 25% use or above budget the choice drops one level where possible. Pressure disables prefetch and promotion. Outstanding loans or cancellation freeze the level and return backpressure. A change, cancellation, pressure or outstanding loan clears the previous hot window. The decision does not itself move any pages or establish a performance advantage.

@@ -2,8 +2,32 @@
 #include "ping.h"
 #include "live.h"
 #include "object.h"
+#include "cf_grain.h"
 void check_duplex(void)
 {
+    struct cf_grain_window gw;
+    uint32_t level,hot;
+    __CPROVER_havoc_object(&gw);
+    __CPROVER_havoc_object(&level);
+    __CPROVER_havoc_object(&hot);
+    const struct cf_grain_choice ch = cf_grain_step(level,hot,gw);
+    const _Bool valid_grain = level && level <= 4 && hot <= 1 && gw.completed == 256 &&
+        gw.fetched && gw.fetched <= 536870912 && gw.useful <= gw.fetched &&
+        gw.saved <= gw.trips && gw.pressure <= 1 && gw.busy <= 1 && gw.cancelled <= 1;
+    __CPROVER_assert((ch.level != 0) == valid_grain && ch.level <= 4, "duplex.grain_valid");
+    __CPROVER_assert(!ch.level || (level <= ch.level+1 && ch.level <= level+1), "duplex.grain_step");
+    __CPROVER_assert(!ch.level || (!gw.cancelled && !gw.busy) ||
+        (ch.blocked && ch.level == level && !ch.hot), "duplex.grain_frozen");
+    __CPROVER_assert(!ch.prefetch || (valid_grain && !gw.pressure && !gw.busy && !gw.cancelled),
+                     "duplex.grain_pressure");
+    __CPROVER_assert(!ch.level || gw.busy || gw.cancelled || ((ch.level < level) ==
+        (level > 1 && (4ULL*gw.useful < gw.fetched || gw.extra > gw.budget))), "duplex.grain_down");
+    __CPROVER_assert((ch.level > level) == (valid_grain && level < 4 && hot &&
+        4ULL*gw.useful >= 3ULL*gw.fetched && gw.extra <= gw.budget && gw.saved &&
+        !gw.pressure && !gw.busy && !gw.cancelled), "duplex.grain_up");
+    __CPROVER_assert(ch.hot == (valid_grain && !gw.pressure && !gw.busy && !gw.cancelled &&
+        ch.level == level && 4ULL*gw.useful >= 3ULL*gw.fetched && gw.extra <= gw.budget),
+        "duplex.grain_history");
     struct ping c,d;
     uint32_t g,n,s;
     __CPROVER_havoc_object(&c);
@@ -377,6 +401,10 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(ch.level == 4 && level == 3);
+    __CPROVER_cover(ch.level == 1 && level == 2 && gw.extra > gw.budget);
+    __CPROVER_cover(ch.level && gw.cancelled && ch.blocked);
+    __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
     __CPROVER_cover(lost && lane == 1536);
     __CPROVER_cover(lost && lane == 3071);
     __CPROVER_cover(!lost && lane == 1536 && g && g != s && n == 1537);
