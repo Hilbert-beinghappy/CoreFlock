@@ -6,6 +6,7 @@
 #include "cf_touch.h"
 #include <dlfcn.h>
 #include "../guest/mapping_probe.h"
+#include "../guest/capacity_mapping.h"
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <inttypes.h>
@@ -814,10 +815,10 @@ static int binary_digest(struct deadline limit, const unsigned char *p, unsigned
     return !dlclose(lib) && ok && wait_ms(limit);
 }
 
-static int sparse_generate(struct swap_trial *t, struct deadline limit,
+static int sparse_generate(unsigned slots, struct swap_trial *t, struct deadline limit,
                            unsigned char *p, struct sparse_digest *d, unsigned block)
 {
-    if (block >= 768) return 0;
+    if ((slots != 384 && slots != 1536) || block >= 2*slots) return 0;
     if (t->role == 1) {
         if (getrandom(p,2097152,0) != 2097152 || !binary_digest(limit,p,d->original)) return 0;
         for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
@@ -825,7 +826,7 @@ static int sparse_generate(struct swap_trial *t, struct deadline limit,
         for (unsigned j=0; j<2097152; ++j) p[j] ^= 255u;
     }
     for (unsigned v=1; v<=2; ++v) {
-        const struct ping expected = packet(t->generation,block,v,manifest_offset(block,v));
+        const struct ping expected = packet(t->generation,block,v,manifest_offset(slots,block,v));
         struct ping header = expected;
         if (!hold_control(t,limit,1,&header,sizeof header) ||
             memcmp(&header,&expected,sizeof header)) return 0;
@@ -877,7 +878,7 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
     struct deadline limit = {0,180000};
     if (!sample_ms(&limit.start)) return 0;
     for (unsigned j=0; j<2; ++j)
-        if (!sparse_generate(t,limit,t->slots[j],&u[j],j ? 230u : 3u)) return 0;
+        if (!sparse_generate(384,t,limit,t->slots[j],&u[j],j ? 230u : 3u)) return 0;
     unsigned cursor = 1;
     for (unsigned i=0; i<5; ++i) {
         const unsigned op = ops[i], j = i == 4 && !owner ? 0u : slots[i];
@@ -891,7 +892,7 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
         if (!confirm_step(t,limit,cursor,CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
         struct pool_key k = {t->generation,11,3,7,1,op,1,384};
         if (i < 2) {
-            if (!sparse_generate(t,limit,*scratch,&v[j],pool_block(384,op,1)) ||
+            if (!sparse_generate(384,t,limit,*scratch,&v[j],pool_block(384,op,1)) ||
                 !pool_move(t,limit,owner ? *scratch : old,k,v[j].original)) return 0;
         } else {
             const unsigned char *out = i == 4 ? v[1].updated : u[j].updated;
@@ -960,11 +961,11 @@ static void *receive_pool(void *arg)
     return NULL;
 }
 
-static int exchange_pool(struct swap_trial *t, struct deadline limit, unsigned op,
+static int exchange_pool(unsigned slots, struct swap_trial *t, struct deadline limit, unsigned op,
                          unsigned char *old, unsigned char *scratch, const unsigned char *out,
                          const unsigned char *in, uint64_t *blocked)
 {
-    const struct pool_key key = {t->generation,11,3,7,1,op,t->role,384};
+    const struct pool_key key = {t->generation,11,3,7,1,op,t->role,slots};
     struct pool_transfer rx = {t,limit,scratch,key,in,0,0};
     rx.key.sender = 3u-t->role;
     pthread_t thread;
@@ -975,19 +976,19 @@ static int exchange_pool(struct swap_trial *t, struct deadline limit, unsigned o
     return sent && rx.ok;
 }
 
-static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n,
+static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *base, unsigned n,
                            struct deadline limit)
 {
-    if (n != 8 && n != 96) return 0;
+    if ((slots != 384 && slots != 1536) || (n != 8 && n != 96)) return 0;
     t->meter->spaced = 1;
     struct sparse_digest u[96], v[96];
-    unsigned char *stable[96], *scratch = base+805306368;
+    unsigned char *stable[96], *scratch = base+(size_t)slots*2097152;
     const int owner = t->role == 1;
     for (unsigned i=0; i<n; ++i) {
-        const unsigned slot = full_slot(t->role,1,i);
-        if (slot >= 384) return 0;
+        const unsigned slot = owner ? i : matched_fill(slots,i)-1u;
+        if (slot >= slots) return 0;
         stable[i] = base+slot*2097152u;
-        if (!sparse_generate(t,limit,stable[i],&u[i],i)) return 0;
+        if (!sparse_generate(slots,t,limit,stable[i],&u[i],i)) return 0;
     }
     unsigned cursor = 1;
     for (unsigned pass=0; pass<2; ++pass) {
@@ -997,7 +998,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
         if (!hold_signal(t,limit,pass+1,1,9) || !hold_signal(t,limit,pass+1,2,9)) return 0;
         uint64_t group = 0;
         for (unsigned i=0; i<n; ++i) {
-            const unsigned op = pass ? matched_swap(384,i) : matched_fill(384,i);
+            const unsigned op = pass ? matched_swap(slots,i) : matched_fill(slots,i);
             uint64_t started,finished,blocked = 0;
             if (!sample_ms(&started)) return 0;
             const uint32_t left = remaining(limit.start,started,limit.budget);
@@ -1007,10 +1008,10 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
             waits = (struct poll_times){0};
             if (!confirm_ticket(t,operation,full_ticket(cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
             if (!pass) {
-                const struct pool_key key = {t->generation,11,3,7,1,op,1,384};
-                if (!sparse_generate(t,operation,scratch,&v[i],pool_block(384,op,1)) ||
+                const struct pool_key key = {t->generation,11,3,7,1,op,1,slots};
+                if (!sparse_generate(slots,t,operation,scratch,&v[i],pool_block(slots,op,1)) ||
                     !pool_move(t,operation,owner ? scratch : stable[i],key,v[i].original)) return 0;
-            } else if (!exchange_pool(t,operation,op,stable[i],scratch,
+            } else if (!exchange_pool(slots,t,operation,op,stable[i],scratch,
                                        owner ? u[i].updated : v[i].original,
                                        owner ? v[i].original : u[i].updated,&blocked)) return 0;
             if (!confirm_ticket(t,operation,full_ticket(cursor,3),CF_VERIFIED,CF_PREPARED) ||
@@ -1023,7 +1024,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
             if (!wipe_slot(scratch) || !hold_signal(t,operation,op,2,CF_PAIR_SETTLED) ||
                 !confirm_ticket(t,operation,full_ticket(cursor,5),CF_SETTLED,CF_IDLE)) return 0;
             if (pass && owner && !sparse_update(operation,stable[i],&v[i])) return 0;
-            cursor = calibration_step(n,cursor,op,1);
+            cursor = calibration_step(slots,n,cursor,op,1);
             if (!cursor || !sample_ms(&finished) || finished < started || started < group || !wait_ms(operation) ||
                 printf("cal %u %u %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
                        pass,i,op,finished-started,finished-group,waits.lane[1],blocked,waits.sleep) < 0)
@@ -1131,7 +1132,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     for (unsigned i=0; i<384; ++i) {
         stable[i] = base+i*2097152u;
         directory[i] = owner ? i : UINT32_MAX;
-        if (!sparse_generate(t,limit,stable[i],&table[i],i)) return 0;
+        if (!sparse_generate(384,t,limit,stable[i],&table[i],i)) return 0;
     }
     for (unsigned phase=0; phase<=2; ++phase) {
         if (phase && owner) {
@@ -1158,13 +1159,13 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                 return trial_abort(t->meter,d,op,1);
             if (!phase) {
                 const struct pool_key key = {t->generation,11,3,7,1,op,1,384};
-                if (!sparse_generate(t,d,scratch,&table[a],a)) return trial_abort(t->meter,d,op,2);
+                if (!sparse_generate(384,t,d,scratch,&table[a],a)) return trial_abort(t->meter,d,op,2);
                 if (!pool_move(t,d,owner ? scratch : stable[x],key,table[a].original)) return trial_abort(t->meter,d,op,3);
             } else {
                 const unsigned char *va = table[a].updated;
                 const unsigned char *vb = phase == 1 ? table[b].original : table[b].updated;
                 if (directory[x] != (owner ? a : b) ||
-                    !exchange_pool(t,d,op,stable[x],scratch,owner ? va : vb,owner ? vb : va,&blocked))
+                    !exchange_pool(384,t,d,op,stable[x],scratch,owner ? va : vb,owner ? vb : va,&blocked))
                     return trial_abort(t->meter,d,op,3);
             }
             if (!confirm_ticket(t,d,full_ticket(op,3),CF_VERIFIED,CF_PREPARED) ||
@@ -1220,33 +1221,38 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
         m->received[1] == (owner ? 1615334576u : 2423000240u);
 }
 
-static int pool_snapshot(uintptr_t base, unsigned generation, int removed)
+static int pool_snapshot(unsigned k, uintptr_t base, unsigned generation, int removed)
 {
-    struct cf_mapping m = {.mode=1,.pid=(uint64_t)getpid(),.epoch=generation,
-        .base=base,.need=822083584,.flags=3};
+    struct cf_mapping m = {.mode=k,.pid=(uint64_t)getpid(),.epoch=generation,
+        .base=base,.need=k*822083584ULL,.flags=3};
     if (inspect_mapping(&m,removed,generation)) return 0;
     if (removed) return locked_bytes() == 0;
-    return locked_bytes() == m.need && cf_check_mapping(&m) == 2 &&
+    return locked_bytes() == m.need && (k == 1 ? cf_check_mapping(&m) == 2 : capacity_mapping(k,m)) &&
            printf("mapping %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
                   m.size,m.rss,m.locked,m.swap) > 0;
 }
 
 static int locked_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
-                        int command, int reply, unsigned n)
+                        int command, int reply, unsigned slots, unsigned n)
 {
-    const size_t len = 822083584;
+    if (slots != 384 && !(slots == 1536 && (n == 8 || n == 96))) return 0;
+    const unsigned k = slots/384;
+    const size_t len = k*822083584ULL;
     struct rlimit lim;
     if (sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim) ||
         lim.rlim_cur != len || lim.rlim_max != len || locked_bytes()) return 0;
     unsigned char *p = mmap(NULL,len,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
     if (p == MAP_FAILED) return 0;
     const uintptr_t base = (uintptr_t)p;
-    const int pinned = !madvise(p,len,MADV_DONTDUMP) && !madvise(p,len,MADV_NOHUGEPAGE) &&
-        !madvise(p,len,MADV_DONTFORK) && cf_touch(p,200704,90) == 200704 && !mlock(p,len);
+    int touched = !madvise(p,len,MADV_DONTDUMP) && !madvise(p,len,MADV_NOHUGEPAGE) &&
+        !madvise(p,len,MADV_DONTFORK);
+    for (size_t i=0; touched && i<k; ++i)
+        touched = cf_touch(p+i*822083584,200704,90) == 200704;
+    const int pinned = touched && !mlock(p,len);
     struct deadline limit = {0,n == 96 ? 1740000u : 240000u};
     struct swap_trial t = {f,m,generation,role,0,0,{NULL,NULL},command,reply};
     unsigned char *scratch = NULL;
-    int ok = pinned && sample_ms(&limit.start) && pool_snapshot(base,generation,0);
+    int ok = pinned && sample_ms(&limit.start) && pool_snapshot(k,base,generation,0);
     if (n == 384) limit = (struct deadline){m->start,plan.work};
     for (unsigned i=0; ok && !n && i<3; ++i) {
         const unsigned slot = locked_slot(role,i);
@@ -1256,15 +1262,15 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         (n == 384 ? full_run(&t,p,limit) : n ? calibration_run(&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
-         pool_snapshot(base,generation,0) &&
+         (n == 384 ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
+         pool_snapshot(k,base,generation,0) &&
          hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8);
     if (pinned) {
         explicit_bzero(p,len);
         for (size_t i=0; i<len; ++i) if (((volatile unsigned char *)p)[i]) ok = 0;
         if (munlock(p,len)) ok = 0;
     }
-    if (munmap(p,len) || !pool_snapshot(base,generation,1)) return 0;
-    return ok && printf("locked %u 822083584 0\n",n == 384 ? (plan.dependency ? 768u : 1152u) : n ? 2*n : 5u) > 0;
+    if (munmap(p,len) || !pool_snapshot(k,base,generation,1)) return 0;
+    return ok && printf("locked %u %zu 0\n",n == 384 ? (plan.dependency ? 768u : 1152u) : n ? 2*n : 5u,len) > 0;
 }
 #endif

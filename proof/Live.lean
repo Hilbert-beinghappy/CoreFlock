@@ -1260,3 +1260,94 @@ theorem groups (i : Nat) (h : i < 96) : i / 32 < 3 ∧ (i / 32)*32 + i%32 = i :=
 theorem reject (i : Nat) (h : 1536 ≤ i) : fill i = 0 ∧ swap i = 0 := by
   simp [fill,swap,Nat.not_lt.mpr h]
 end LargeMatched
+
+namespace LargeManifest
+def offset (block version : Nat) :=
+  if block < 3072 ∧ (version = 1 ∨ version = 2)
+  then block*64 + (version-1)*32 else 196608
+
+theorem extent (b v : Nat) :
+    offset b v + 32 ≤ 196608 ↔ b < 3072 ∧ (v = 1 ∨ v = 2) := by
+  unfold offset
+  split <;> omega
+
+theorem unique (b v i k : Nat) (h : offset b v < 196608) (q : offset b v = offset i k) :
+    b = i ∧ v = k := by
+  unfold offset at *
+  split at h <;> repeat' split at q
+  all_goals omega
+
+theorem identity (b v i k : Nat) (h : offset b v < 196608)
+    (bad : b ≠ i ∨ v ≠ k) : offset b v ≠ offset i k := by
+  intro eq
+  have a := unique b v i k h eq
+  omega
+
+theorem table : 3072*2*32 = 196608 ∧ offset 3071 2 + 32 = 196608 := by decide
+theorem control (n : Nat) :
+    3248 + 4*16 + n*2*(32+64) + 2*n*2*16 = 3312 + 256*n ∧
+    3248 + 4*(32+64) + 5*2*16 + 16 = 3808 := by omega
+end LargeManifest
+
+namespace LargeCalibration
+def step (n c op verified : Nat) :=
+  if (n = 8 ∨ n = 96) ∧ 1 ≤ c ∧ c ≤ 2*n ∧ verified = 1 ∧
+      op = (if c ≤ n then LargeMatched.fill (c-1) else LargeMatched.swap (c-1-n))
+  then c+1 else 0
+
+theorem advance (n c o v : Nat) (h : step n c o v ≠ 0) :
+    (n = 8 ∨ n = 96) ∧ 1 ≤ c ∧ c ≤ 2*n ∧ v = 1 ∧ step n c o v = c+1 := by
+  unfold step at *
+  repeat' split at h
+  all_goals repeat' split
+  all_goals omega
+
+theorem terminal (n c o v : Nat) (h : n = 8 ∨ n = 96) :
+    step n c o v = 2*n+1 ↔ c = 2*n ∧ o = 1536+n ∧ v = 1 := by
+  unfold step LargeMatched.swap
+  repeat' split
+  all_goals omega
+
+theorem stop (n o v : Nat) : step n 0 o v = 0 := by simp [step]
+
+theorem ticket (n c o v : Nat) (h : step n c o v ≠ 0) :
+    FullSequence.ticket c 5 = 4*c+1 := by
+  have a := advance n c o v h
+  unfold FullSequence.ticket
+  split <;> omega
+
+theorem scratch (i : Nat) (h : i < 96) :
+    i*2097152 + 2097152 ≤ 3221225472 ∧
+    (LargeMatched.fill i - 1)*2097152 + 2097152 ≤ 3221225472 := by
+  have a := LargeMatched.bounds i (by omega)
+  omega
+
+theorem traffic : 96*2*2103296 = 403832832 ∧ 96*2103296 = 201916416 := by decide
+end LargeCalibration
+
+namespace LargeCalibration
+def alarmSeconds (m : Nat) := if m = 30 then 1800 else LockedCalibration.alarmSeconds m
+
+theorem alarm (m : Nat) : 0 < alarmSeconds m ∧ alarmSeconds m + 300 ≤ 7200 := by
+  have a := LockedCalibration.capped m
+  unfold alarmSeconds
+  split <;> omega
+
+theorem placement (i : Nat) (h : i < 96) :
+    LargeMatched.fill i - 1 = (5*i+1)%1536 ∧
+    LargeFrame.block (LargeMatched.fill i) 1 < 3072 := by
+  have a := LargeMatched.bounds i (by omega)
+  constructor
+  · simp [LargeMatched.fill,show i < 1536 by omega]
+  · unfold LargeFrame.block
+    rw [ite_eq_left a.2.1]
+    omega
+
+theorem mapping (i : Nat) (h : i < 4) :
+    i*822083584 + 200704*4096 ≤ 3288334336 ∧
+    3221225472 + 32*2097152 = 3288334336 := by omega
+
+theorem controls (n : Nat) :
+    3248 + 3*16 + n*2*96 + 2*n*2*16 = 3296 + 256*n ∧
+    3248 + 3*16 + 2*n*2*16 = 3296 + 64*n := by omega
+end LargeCalibration

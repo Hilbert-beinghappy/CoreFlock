@@ -253,13 +253,13 @@ void check_duplex(void)
     __CPROVER_assert(n >= slots || (pool_block(slots,fill_op,1) == pool_block(slots,swap_id,2) &&
         pool_block(slots,swap_id,1) == n), "duplex.matched_block");
     __CPROVER_assert(!fill_op || matched_fill(slots,g) != fill_op || n == g, "duplex.matched_unique");
-    const unsigned calibration = calibration_step(n,g,s,lane);
+    const unsigned calibration = calibration_step(slots,n,g,s,lane);
     __CPROVER_assert(!calibration || ((n == 8 || n == 96) && g && g <= 2*n && lane == 1 &&
         calibration == g+1 && full_ticket(g,5) == 4*g+1), "duplex.cal_progress");
-    __CPROVER_assert((calibration == 193) == (n == 96 && g == 192 && s == 480 && lane == 1),
+    __CPROVER_assert((calibration == 193) == (n == 96 && g == 192 && s == slots+96 && lane == 1),
                      "duplex.cal_terminal");
-    __CPROVER_assert(calibration || !calibration_step(n,calibration,s,1), "duplex.cal_stop");
-    __CPROVER_assert(session_alarm(n) == (n == 27 ? 1800u : seconds) &&
+    __CPROVER_assert(calibration || !calibration_step(slots,n,calibration,s,1), "duplex.cal_stop");
+    __CPROVER_assert(session_alarm(n) == (n == 27 || n == 30 ? 1800u : seconds) &&
         session_alarm(n)+300 <= 7200, "duplex.cal_alarm");
     size_t pending, got;
     __CPROVER_havoc_object(&pending);
@@ -280,10 +280,10 @@ void check_duplex(void)
     __CPROVER_assert(first_send != 1 || second_send != 1 || (n < 7200000 && n+4 <= g),
                      "duplex.space_gap");
     __CPROVER_assert(first_send != 2 || second_send == 2, "duplex.space_closed");
-    const unsigned offset = manifest_offset(g,n);
-    __CPROVER_assert((offset+32 <= 49152) == (g < 768 && (n == 1 || n == 2)),
+    const unsigned offset = manifest_offset(slots,g,n);
+    __CPROVER_assert((offset+32 <= 128*slots) == (g < 2*slots && (n == 1 || n == 2)),
                      "duplex.digest_extent");
-    __CPROVER_assert(offset >= 49152 || offset != manifest_offset(s,lane) ||
+    __CPROVER_assert(offset >= 128*slots || offset != manifest_offset(slots,s,lane) ||
         (g == s && n == lane), "duplex.digest_unique");
     const unsigned route_slot = full_slot(g,n,s);
     __CPROVER_assert((route_slot < 384) == (g && g <= 2 && n <= 2 && s < 384),
@@ -336,12 +336,14 @@ void check_duplex(void)
     __CPROVER_cover(audit == 4609 && n == 1536);
     __CPROVER_cover(audit && !tx && rx == 2103296);
     __CPROVER_cover(offset == 49120);
-    __CPROVER_cover(offset == 49152);
+    __CPROVER_cover(slots == 384 && offset == 49152);
+    __CPROVER_cover(slots == 1536 && offset == 196576);
+    __CPROVER_cover(slots == 1536 && calibration == 193);
     __CPROVER_cover(n == 1 && lane == 1 && pending == 16384 && request == 4096 && got == 1);
     __CPROVER_cover(n == 1 && !lane && pending == 8192 && request == pending);
     __CPROVER_cover(first_send == 1 && g == n+4 && second_send == 1);
     __CPROVER_cover(first_send == 1 && g == n+3 && !second_send);
-    __CPROVER_cover(calibration == 193);
+    __CPROVER_cover(slots == 384 && calibration == 193);
     __CPROVER_cover(n == 8 && calibration == 17);
     __CPROVER_cover(n == 95 && fill_op == 93 && swap_id == 480);
     __CPROVER_cover(n == 383 && swap_id == 768);

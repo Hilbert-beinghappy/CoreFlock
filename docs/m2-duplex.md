@@ -558,3 +558,18 @@ The formal checks cover selection, version, acceptance rules, time bounds and by
 Batch duplex-ci-84 checked both fixed pool widths offline. At 1,536 slots the initial fill and two exchange passes use 4,608 operations with 7,680 distinct directed transfers. The planned payload is 16,106,127,360 bytes plus 47,185,920 bytes of chunk headers. These counts exclude control and transport overhead. The fixture enumerated every 16 KiB span, rejected a one-bit change in each of its twelve header fields and checked that each matched fill names the block returned by the corresponding first exchange. The pool width is a local configuration parameter. Both ends must use the same profile.
 
 B audited 372 Lean declarations. A passed 517 CBMC checks, all 80 coverage goals, GCC and Clang debug and release tests and the sanitizer controls. The thread control detected the injected race after startup layout retries. These are offline checks. No M3 payload traversed the network in this batch.
+
+### M3 paired calibration with 4 KiB writes spaced four milliseconds apart
+
+The `large8` and `large96` modes use the same 1,536-slot layout as the large replay. Each side pre-touches four adjacent ranges before locking the continuous mapping. The two mapping checks surround the entire calibration. The scratch slot starts at byte 3,221,225,472. Control counts at the end include one final 16-byte completion signal per endpoint after the inner calibration check.
+
+Linux AMD64 duplex-ci-86 audited 387 declarations, passed 522 CBMC checks and covered 82 witnesses. All four builds passed. The thread control detected the injected race after startup retries. Guest-ci-26 verified the shared mapping check in both offline profiles and the 16 MiB diagnostic. The following paired runs used release SHA-256 `8e633e8565c3105d1e2620fcc8c4f7c23b89b7a1104386444eeb93fe15d1eca9` with separate 4 GiB cgroups, zero swap allowance, mutual TLS and one pair in flight.
+
+| Run | Pairs | Peak A (B) | Peak B (B) | Control A / B (B) | Data A / B (B) | Direct samples A / B |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| [127](m3-locked-127.csv) | 8 | 3303710720 | 3302936576 | 5360 / 3824 | 33655984 / 16829616 | 27 / 32 |
+| [128](m3-locked-128.csv) | 96 | 3315429376 | 3303297024 | 27888 / 9456 | 403836080 / 201919664 | 308 / 383 |
+
+Both endpoints reported 3,288,334,336 bytes resident and locked with zero sampled swap at both barriers, completed cleanup and removed the temporary forwards. A missed one probe in run 128. No successful observation reported a relay. These runs sampled the guest mapping and exercised a subset of the logical object.
+
+Run 128 took at most 85,197 ms per 32 fills and 86,363 ms per 32 exchanges. Single operations reached 2,729 and 2,949 ms. The larger ungrouped interval was 9,395 ms. Scaling that by 32 and adding 120,000 ms gives a conservative local allowance of 420,640 ms. The threefold window for 48 fill groups and 96 exchange groups including 240,000 ms setup is 38,642,832 ms. This projection applies only to this pacing profile.

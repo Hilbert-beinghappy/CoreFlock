@@ -181,8 +181,20 @@ int main(void)
     };
     for (unsigned i=0; i<10; ++i) {
         const unsigned *v = cal[i];
-        if (printf("%u\n",calibration_step(v[0],v[1],v[2],v[3])) < 0) return 1;
+        if (printf("%u\n",calibration_step(384,v[0],v[1],v[2],v[3])) < 0) return 1;
     }
+    for (unsigned count=8; count<=96; count*=12) {
+        unsigned cursor = 1;
+        for (unsigned i=0; i<2*count; ++i) {
+            const unsigned op = i < count ? matched_fill(1536,i) : matched_swap(1536,i-count);
+            if (calibration_step(1536,count,cursor,op,0) ||
+                calibration_step(1536,count,cursor,op+1,1)) return 1;
+            cursor = calibration_step(1536,count,cursor,op,1);
+            if (cursor != i+2) return 1;
+        }
+    }
+    if (manifest_offset(1536,3071,2) != 196576 || manifest_offset(1536,3072,1) != 196608)
+        return 1;
     struct meter spaced = {.spaced=1};
     const unsigned schedule[][2] = {
         {0,1},{1,1},{1,0},{3,1},{4,1},{7199999,1},{7200000,1},{0,1}
@@ -193,6 +205,6 @@ int main(void)
     }
     const unsigned identities[][2] = {{0,1},{0,2},{383,2},{384,1},{767,2},{768,1},{0,0},{1,3}};
     for (unsigned i=0; i<8; ++i)
-        if (printf("%u\n",manifest_offset(identities[i][0],identities[i][1])) < 0) return 1;
+        if (printf("%u\n",manifest_offset(384,identities[i][0],identities[i][1])) < 0) return 1;
     return fflush(stdout) != 0;
 }
