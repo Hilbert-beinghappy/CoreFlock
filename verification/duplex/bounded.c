@@ -304,6 +304,19 @@ void check_duplex(void)
     uint64_t tx,rx;
     __CPROVER_havoc_object(&tx);
     __CPROVER_havoc_object(&rx);
+    const unsigned pick = dependency_pick(n,g);
+    __CPROVER_assert((pick != 0) == (n < 2), "duplex.pick_valid");
+    __CPROVER_assert(!pick || (pick >= 385 && pick <= 1152 &&
+        pool_version(pick,2) == n+1 && pool_block(pick,2) < 768 &&
+        (pool_block(pick,2) >= 384) == (n == 0)), "duplex.pick_target");
+    const unsigned read_state = dependency_next(n,g,s,tx,lane);
+    __CPROVER_assert((read_state == 3) == (n == 2 && g == s && g >= 385 && g <= 1152 &&
+        tx == 2103296 && lane == 1), "duplex.read_commit");
+    __CPROVER_assert(dependency_next(1,g,s,0,lane) != 3 &&
+        !dependency_next(3,g,s,2103296,lane), "duplex.read_once");
+    const unsigned dep = dependency_work(n,s,g,lane);
+    __CPROVER_assert(!dep || (dep+30000ULL+lane <= 7200000 &&
+        dep+30000ULL == 36ULL*n+36ULL*s+3ULL*g+180000), "duplex.read_window");
     const unsigned audit = transfer_step(n,lane,s,g,tx,rx);
     __CPROVER_assert(!audit || (s == g && g && g <= 4608 && audit == g+1 &&
         (n == 384 || n == 1536) && g <= 3*n && (lane == 1 || lane == 2)), "duplex.audit_step");
@@ -312,6 +325,10 @@ void check_duplex(void)
     __CPROVER_assert(transfer_step(n,1,s,g,tx,rx) == transfer_step(n,2,s,g,rx,tx),
                      "duplex.audit_mirror");
 #ifdef WITNESSES
+    __CPROVER_cover(pick == 385);
+    __CPROVER_cover(pick == 1152);
+    __CPROVER_cover(read_state == 3);
+    __CPROVER_cover(dep && dep+30000ULL+lane == 7200000);
     __CPROVER_cover(audit == 1153 && n == 384);
     __CPROVER_cover(audit == 4609 && n == 1536);
     __CPROVER_cover(audit && !tx && rx == 2103296);

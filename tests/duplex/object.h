@@ -16,6 +16,25 @@ static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
     return op+1;
 }
 
+static inline unsigned dependency_pick(unsigned phase, unsigned draw)
+{
+    return phase < 2 ? 385u + 384u*phase + draw%384u : 0;
+}
+
+static inline unsigned dependency_next(unsigned state, unsigned op, unsigned reply,
+                                       uint64_t bytes, unsigned verified)
+{
+    if (op < 385 || op > 1152 || op != reply || verified != 1) return 0;
+    if (state == 1 && !bytes) return 2;
+    return state == 2 && bytes == 2103296 ? 3u : 0u;
+}
+
+static inline unsigned dependency_work(unsigned f, unsigned x, unsigned local, unsigned setup)
+{
+    const uint64_t total = 36ULL*f + 36ULL*x + 3ULL*local + 180000;
+    return f && x && local && total+setup <= 7200000 ? (unsigned)(total-30000) : 0;
+}
+
 static inline unsigned trial_work(unsigned f, unsigned x, unsigned local, unsigned setup)
 {
     if (setup >= 21600000) return 0;

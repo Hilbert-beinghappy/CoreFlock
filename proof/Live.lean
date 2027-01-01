@@ -1114,3 +1114,56 @@ theorem charge (n r c o s t : Nat) (h : step n r c o s t ≠ 0) :
     all_goals omega
   · contradiction
 end TransferAudit
+
+namespace Dependency
+
+def pick (phase draw : Nat) :=
+  if phase < 2 then 385 + 384*phase + draw%384 else 0
+
+theorem target (p d : Nat) (hp : p < 2) :
+    let op := pick p d
+    385 ≤ op ∧ op ≤ 1152 ∧ PoolFrame.version op 2 = p+1 ∧
+    (if p = 0 then 384 ≤ PoolFrame.block op 2 ∧ PoolFrame.block op 2 < 768
+     else PoolFrame.block op 2 < 384) := by
+  dsimp only [pick,PoolFrame.version,PoolFrame.block]
+  repeat' split
+  all_goals omega
+
+def next (state op reply bytes verified : Nat) :=
+  if 385 ≤ op ∧ op ≤ 1152 ∧ op = reply ∧ verified = 1 then
+    if state = 1 ∧ bytes = 0 then 2
+    else if state = 2 ∧ bytes = 2103296 then 3 else 0
+  else 0
+
+theorem release (s o r n v : Nat) :
+    next s o r n v = 3 ↔ 385 ≤ o ∧ o ≤ 1152 ∧ o = r ∧
+    v = 1 ∧ s = 2 ∧ n = 2097152 + 128*48 := by
+  unfold next
+  repeat' split
+  all_goals omega
+
+theorem noPayload (o r v : Nat) : next 1 o r 0 v ≠ 3 ∧ next 3 o r 2103296 v = 0 := by
+  unfold next
+  repeat' split
+  all_goals omega
+
+def work (f x l setup : Nat) :=
+  let total := 36*f + 36*x + 3*l + 180000
+  if 0 < f ∧ 0 < x ∧ 0 < l ∧ setup + total ≤ 7200000 then total - 30000 else 0
+
+theorem ceiling (f x l setup : Nat) (h : work f x l setup ≠ 0) :
+    setup + work f x l setup + 30000 ≤ 7200000 ∧
+    work f x l setup + 30000 = 3*(12*f+12*x+l+60000) := by
+  unfold work at *
+  dsimp only at *
+  split at h
+  · rename_i ok
+    rw [ite_eq_left ok]
+    omega
+  · contradiction
+
+theorem totals :
+    3248+32+64+768*96+768*32+2*48 = 101744 ∧
+    3248+32+64+768*32+2*64 = 28048 ∧
+    3248+768*2103296 = 1615334576 ∧ 3248+386*2103296 = 811875504 := by decide
+end Dependency

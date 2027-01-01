@@ -1042,7 +1042,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
            m->received[0] == 3296u+(owner ? 64u : 256u)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap; };
+struct full_plan { uint32_t work, fill, swap, dependency; };
 static struct full_plan plan;
 
 static int full_barrier(struct swap_trial *t, struct deadline limit, unsigned step)
@@ -1066,6 +1066,59 @@ static int trial_abort(const struct meter *m, struct deadline d, unsigned op, un
     fprintf(stderr,"abort %u %u %u %" PRIu64 " %u %" PRIu64 " %" PRIu64 "\n",
             trial_failure(op,stage),op,stage,elapsed,d.budget,m->bytes[1],m->received[1]);
     return 0;
+}
+
+/* The read-only check uses its own attempt after both directories are sealed. */
+static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned phase,
+                           unsigned char **stable, unsigned char *scratch,
+                           const unsigned *directory, const struct sparse_digest *table)
+{
+    const int owner = t->role == 1;
+    uint64_t start;
+    if (!sample_ms(&start)) return 0;
+    const uint32_t left = remaining(limit.start,start,limit.budget);
+    const struct deadline d = {start,left < 30000 ? left : 30000};
+    unsigned draw = 0;
+    if (!d.budget || (owner && getrandom(&draw,sizeof draw,0) != sizeof draw)) return 0;
+    if (owner) {
+        const unsigned local = directory[0];
+        if (local >= 768 || !sparse_check(d,stable[0],phase ? table[local].updated :
+                                          table[local].original)) return 0;
+    }
+    struct ping request = packet(t->generation,draw,1,phase+1);
+    if (!hold_control(t,d,1,&request,sizeof request)) return 0;
+    draw = cf_decode32(request.seq);
+    const struct ping expected = packet(t->generation,draw,1,phase+1);
+    if (memcmp(&request,&expected,sizeof request)) return 0;
+    const unsigned op = dependency_pick(phase,draw);
+    const unsigned target = pool_block(op,2);
+    if (!op || target >= 768 || pool_version(op,2) != phase+1) return 0;
+    unsigned slot = 384;
+    for (unsigned i=0; i<384; ++i) {
+        if (directory[i] == target) {
+            if (owner || slot != 384) return 0;
+            slot = i;
+        }
+    }
+    const unsigned char *digest = phase ? table[target].updated : table[target].original;
+    unsigned char reply[32] = {0};
+    if (!owner && (slot == 384 || !binary_digest(d,stable[slot],reply))) return 0;
+    const uint64_t before = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (!hold_signal(t,d,op,2,2097152) || !hold_control(t,d,2,reply,sizeof reply) ||
+        memcmp(digest,reply,sizeof reply)) return 0;
+    struct pollfd pending = {t->f.dr,POLLIN,0};
+    if (owner && poll(&pending,1,0) != 0) return 0;
+    const uint64_t held = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (held != before) return 0;
+    const unsigned state = dependency_next(1,op,op,held-before,1);
+    const struct pool_key key = {t->generation,11,4,7,1,op,2};
+    if (state != 2 || !hold_signal(t,d,op,1,2) ||
+        !pool_move(t,d,owner ? scratch : stable[slot],key,digest)) return 0;
+    const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
+    if (after < before || dependency_next(state,op,op,after-before,1) != 3 ||
+        dependency_next(3,op,op,after-before,1) || !hold_signal(t,d,op,1,3) ||
+        (owner && !wipe_slot(scratch)) || !hold_signal(t,d,op,2,4)) return 0;
+    return printf("dependency %u %u %u %u 0 2097152 1\n",phase,op,target,phase+1) > 0;
 }
 
 static int full_run(struct swap_trial *t, unsigned char *base, struct deadline limit)
@@ -1147,9 +1200,19 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                 return 0;
         }
         if (!full_barrier(t,limit,2*phase+2)) return 0;
+        if (plan.dependency) {
+            if (!dependency_read(t,limit,phase,stable,scratch,directory,table)) return 0;
+            if (phase == 1) break;
+        }
     }
     explicit_bzero(table,sizeof table);
     const struct meter *m = t->meter;
+    if (plan.dependency)
+        return audit == 769 && cursor == (owner ? 769u : 1u) &&
+            m->bytes[0]+16 == (owner ? 101744u : 28048u) &&
+            m->received[0]+16 == (owner ? 28048u : 101744u) &&
+            m->bytes[1] == (owner ? 1615334576u : 811875504u) &&
+            m->received[1] == (owner ? 811875504u : 1615334576u);
     return audit == 1153 && cursor == (owner ? 1537u : 1u) &&
         m->bytes[0]+16 == (owner ? 113968u : 40240u) &&
         m->received[0]+16 == (owner ? 40240u : 113968u) &&
@@ -1202,6 +1265,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(base,generation,1)) return 0;
-    return ok && printf("locked %u 822083584 0\n",n == 384 ? 1152u : n ? 2*n : 5u) > 0;
+    return ok && printf("locked %u 822083584 0\n",n == 384 ? (plan.dependency ? 768u : 1152u) : n ? 2*n : 5u) > 0;
 }
 #endif

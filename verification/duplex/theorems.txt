@@ -352,3 +352,8 @@ TransferAudit.advance
 TransferAudit.mirror
 TransferAudit.replay
 TransferAudit.charge
+Dependency.target
+Dependency.release
+Dependency.noPayload
+Dependency.ceiling
+Dependency.totals
