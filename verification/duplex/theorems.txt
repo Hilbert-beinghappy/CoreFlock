@@ -458,3 +458,6 @@ PageFixture.compact
 PageFixture.interval
 PageFixture.payload
 PageFixture.untouched
+HostBacking.unique
+HostBacking.complete
+HostBacking.partialTrace

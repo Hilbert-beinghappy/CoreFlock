@@ -3,6 +3,7 @@
 #include "object.h"
 #include <stdio.h>
 #include "cf_grain.h"
+#include "cf_backing.h"
 #include "cf_page_pair.h"
 #include <string.h>
 
@@ -53,6 +54,21 @@ static int grain_trace(void)
 
 int main(void)
 {
+    struct cf_backing host = {1,1,1,1,0,0,0,0,0};
+    if (!cf_pin_policy(host) || cf_backed_bytes(host)) return 1;
+    host.pages = host.touched = host.tracked = 802816;
+    if (cf_backed_bytes(host) != 3288334336u) return 1;
+    --host.tracked;
+    if (cf_backed_bytes(host)) return 1;
+    ++host.tracked;
+    host.matched = 0;
+    if (cf_backed_bytes(host)) return 1;
+    host.matched = 1;
+    host.gaps = 1;
+    if (cf_backed_bytes(host)) return 1;
+    host.gaps = 0;
+    host.pinned = 0;
+    if (cf_backed_bytes(host)) return 1;
     if (page_trace() || grain_trace()) return 1;
     for (unsigned h=0; h<2; ++h)
         for (unsigned x=0; x<2; ++x)
