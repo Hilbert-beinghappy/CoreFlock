@@ -983,6 +983,29 @@ static int exchange_pool(unsigned slots, struct swap_trial *t, struct deadline l
     return sent && rx.ok;
 }
 
+/* The kernel masks PFNs for the unprivileged worker. Only status bits
+ * are inspected. Do not export virtual or physical addresses. */
+static int scan_pool(unsigned slots, const unsigned char *base, unsigned checkpoint)
+{
+    if (slots == 384) return 1;
+    if (slots != 1536 || (uintptr_t)base%4096) return 0;
+    int fd = open("/proc/self/pagemap",O_RDONLY|O_CLOEXEC);
+    if (fd < 0) return 0;
+    uint64_t entries[512];
+    unsigned cursor = 0;
+    while (cursor < 802816) {
+        const off_t off = (off_t)page_file_offset((uintptr_t)base,cursor);
+        const ssize_t bytes = pread(fd,entries,sizeof entries,off);
+        if (bytes != (ssize_t)sizeof entries) break;
+        unsigned count = 0;
+        while (count < 512 && page_present(entries[count])) ++count;
+        cursor = page_advance(cursor,count);
+        if (!cursor) break;
+    }
+    explicit_bzero(entries,sizeof entries);
+    return !close(fd) && cursor == 802816 && printf("pages %u %u\n",checkpoint,cursor) > 0;
+}
+
 static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *base, unsigned n,
                            struct deadline limit)
 {
@@ -1030,6 +1053,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
             if (!wipe_slot(scratch) || !hold_signal(t,operation,op,2,CF_PAIR_SETTLED) ||
                 !confirm_ticket(t,operation,full_ticket(slots,cursor,5),CF_SETTLED,CF_IDLE)) return 0;
             if (pass && owner && !sparse_update(operation,stable[i],&v[i])) return 0;
+            if (((i+1)%32 == 0 || i+1 == n) && !scan_pool(slots,base,pass*n+i+1)) return 0;
             cursor = calibration_step(slots,n,cursor,op,1);
             if (!cursor || !sample_ms(&finished) || finished < started || started < group || !wait_ms(operation) ||
                 printf("cal %u %u %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
@@ -1205,7 +1229,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             audit = transfer_step(slots,t->role,audit,op,tx,rx);
             if (!audit || !wait_ms(d) || printf("transfer %u %u %u %" PRIu64 " %" PRIu64 "\n",
                     op,a,b,tx,rx) < 0) return trial_abort(t->meter,d,op,8);
-            if (!(op%32) && (printf("group %u %u\n",op,cursor) < 0 || fflush(stdout))) return 0;
+            if (!(op%32) && (!scan_pool(slots,base,op) || printf("group %u %u\n",op,cursor) < 0 || fflush(stdout))) return 0;
         }
         for (unsigned i=0; i<slots; ++i) {
             const unsigned x = full_slot(slots,t->role,phase,i), op = phase*slots+i+1;
@@ -1312,13 +1336,14 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         if (i == 2) scratch = address;
         else t.slots[i] = address;
     }
-    ok = ok && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
+    ok = ok && scan_pool(slots,p,0) && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
          (n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
          (plan.loss || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
     if (pinned) {
         explicit_bzero(p,len);
         for (size_t i=0; i<len; ++i) if (((volatile unsigned char *)p)[i]) ok = 0;
+        if (ok && !scan_pool(slots,p,UINT32_MAX)) ok = 0;
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(k,base,generation,1)) return 0;

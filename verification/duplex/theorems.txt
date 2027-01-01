@@ -461,3 +461,7 @@ PageFixture.untouched
 HostBacking.unique
 HostBacking.complete
 HostBacking.partialTrace
+PageScan.flags
+PageScan.block
+PageScan.complete
+PageScan.extent

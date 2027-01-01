@@ -713,3 +713,18 @@ Each host had no running WSL VM before observation. A temporary Windows Hyper-V 
 On each host in turn, a temporary 512 MiB, single-vCPU HCS Linux VM reached Running with no network, data disk or GPU. The HCS configuration requested PinBackingPages and termination on last handle close. Both traces had exactly one version-zero VID 5095 with twelve fields. The partition identifier matched the current HCS runtime identifier on each host. Both pin flags were one. Neither VM remained in the host inventory after shutdown. Both traces and their temporary files were removed.
 
 The [HCS memory schema](https://learn.microsoft.com/en-us/virtualization/api/hcs/schemareference#virtualmachine_memory) describes pinning on first access. This small configuration control supplies no page history for the 3,136 MiB worker mappings. The evidence check accepts the configuration separately and credits zero worker bytes for both controls. A synthetic complete record exercises the positive branch. Its inputs require independently validated per-generation coverage with continuous tracking and no unauthorized backing. The predicate cannot collect or authenticate those inputs.
+
+### Two pinned guests with page scans
+
+The first host-to-guest socket test (173) failed before the virtual socket device was configured. Run 174 passed with the device. [Run 175](m3-locked-175.csv) exchanged data over two mutually authenticated TLS channels. The guests used local Hyper-V sockets without network adapters. Each host forwarded ciphertext. The TLS keys stayed inside the two disposable containers.
+
+[Run 176](m3-locked-176.csv) added four full scans per endpoint. [Calibration 177](m3-locked-177.csv) completed eight per endpoint. Run 178 used the same release SHA-256 `6dc1c34a61683756c28334e241f320219a4febd5ee983dba01365b3546f5f0fe`. The slowest fill and exchange groups took 24,730 and 32,766 ms. Local allowance was 735,968 ms. Including a threefold margin and 240,000 ms setup, the budget was 15,445,632 ms.
+
+The 4,608 paired rows in run 178 exactly matched the [existing transfer table](m3-transfers-152.csv), including both directions and block order. A completed 6,144 reads. Useful traffic was 9 GiB from A and 6 GiB from B. The following counters include framing and warmup at the application streams, excluding TLS and tunnel overhead.
+
+| Worker | Control bytes sent | Data bytes sent | Parent peak bytes | Seconds | Direct samples | Miss records |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 642352 | 9691991216 | 3300651008 | 4554.961 | 3831 | 318 |
+| B | 445744 | 6461328560 | 3300622336 | 4567.245 | 4388 | 4 |
+
+Each endpoint performed 146 complete scans of 802,816 pages, from initial lock through every 32 transfers to the final wipe before unlock. Each scan read 1,568 batches of 512 entries from [Linux pagemap](https://docs.kernel.org/admin-guide/mm/pagemap.html). The high byte had to indicate present, exclusively mapped anonymous memory without swap, guard or userfaultfd flags. No frame numbers or addresses were logged. Both smaps checks reported 3,288,334,336 resident and locked bytes with zero swap. Each host matched a single pin-enabled VID 5095 to the worker VM and confirmed removal. These discrete scans do not resolve intervening remaps or prove a continuous per-page backing history. No path changes were observed. Miss records count diagnostic lines and can include multiple lines from one probe.
