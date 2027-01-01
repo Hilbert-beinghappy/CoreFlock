@@ -228,7 +228,9 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (!sample_ms(&limit.start)) return 1;
     struct meter mtr = {.start=limit.start,.previous=limit.start};
     if (report == 28 && plan.slots == 1536) mtr.window = plan.work+30000u;
-    mtr.credit = (report == 28 && plan.credit) || report == 37 || report == 38;
+    if (report == 28) mtr.credit = plan.credit;
+    if (report == 39 || report == 40) { mtr.credit = 2; report -= 2; }
+    else if (report == 37 || report == 38) mtr.credit = 1;
     if (report == 37 || report == 38) report -= 2;
     if (report == 35 || report == 36) {
         mtr.window = report == 35 ? 270000u : 1770000u;
@@ -355,10 +357,10 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 38) return 2;
+    if (report < 0 || report > 40) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
-    const unsigned profile = (unsigned)(report >= 37 ? report-6 : report >= 35 ? report-4 : report);
+    const unsigned profile = report >= 35 ? 32u-(unsigned)report%2u : (unsigned)report;
     alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile(profile)));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -493,7 +495,7 @@ int main(int argc, char **argv)
     int mode = 1;
     if (argc == 10) {
         plan.dependency = !strcmp(argv[3],"dependency");
-        plan.credit = !strcmp(argv[3],"credit-formal");
+        plan.credit = !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
         plan.slots = plan.credit || !strcmp(argv[3],"large-formal") ? 1536u : 384u;
         if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
@@ -521,6 +523,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[3],"even96")) mode = 36;
         if (!strcmp(argv[3],"credit8")) mode = 37;
         if (!strcmp(argv[3],"credit96")) mode = 38;
+        if (!strcmp(argv[3],"half8")) mode = 39;
+        if (!strcmp(argv[3],"half96")) mode = 40;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }

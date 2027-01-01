@@ -628,3 +628,28 @@ The opt-in `credit8`, `credit96` and `credit-formal` modes admit up to 4 KiB per
 Linux AMD64 batch duplex-ci-97 audited 425 declarations, passed 615 CBMC properties and covered 92 goals. Four builds exercised all 61,440 tags and rejected the adjacent byte offsets. Sanitizer controls passed after thread runtime layout retries. Release SHA-256 was `dda9aa805655eb58331ae73b1bf84d81e7f9d1b45b82763ddb4390291f8911ed`.
 
 [Run 148](m3-locked-148.csv) completed eight pairs and [run 149](m3-locked-149.csv) completed 96. Both hosts reported 3,288,334,336 bytes resident and locked and zero sampled swap at both barriers. In run 149, A and B sent 40,176 and 34,032 control bytes and 403,836,080 and 201,919,664 data bytes respectively. The 303 classified observations were direct, with two missed probes on A. Peak charges were 3,313,012,736 and 3,303,198,720 bytes. Both containers and temporary forwarding were removed. The slowest groups took 34,216 and 42,054 ms. With 406,368 ms local allowance and 240,000 ms setup, the 18,497,760 ms projection exceeded the five-hour cap. Admission stopped before full allocation.
+
+### Full 6 GiB guest trial with 512 KiB acknowledgements
+
+Modes `half8`, `half96` and `half-formal` use four receiver acknowledgements per directed 2 MiB block. Their tags are disjoint from the 256 KiB profile. The 4 KiB data request ceiling, digest checks, directory transitions, two private TLS channels and five-hour full-run ceiling are unchanged. Each endpoint prepares its own temporary runtime layer. Both ran release SHA-256 `1f43f658663e1f7b38b5528ac4341e9b7c7735a44b52876addbb100c5bfe984f`.
+
+Remote Linux AMD64 batch duplex-ci-99 audited 430 declarations, passed 618 CBMC properties and covered 94 goals. GCC and Clang passed debug and release tests and the sanitizer controls. The thread control detected the injected race after a startup layout retry.
+
+[Run 150](m3-locked-150.csv) exercised eight pairs. [Run 151](m3-locked-151.csv) exercised three groups of 32 fills and three of 32 exchanges. Group maxima were 28,043 and 37,327 ms. The single-operation maxima of 1,136 and 1,383 ms gave 30,000 ms stall limits. The larger ungrouped time of 8,496 ms gave 391,872 ms local allowance. The threefold budget including 240,000 ms setup was 16,203,984 ms. A and B recorded 115 and 145 direct samples, with two missed probes on A.
+
+[Run 152](m3-transfers-152.csv) completed the initial 1,536 fills and both 1,536-pair passes. A generated 3,072 high-entropy blocks and retained the digest pairs for both versions. Each stable set held 3,221,225,472 bytes. All 4,608 paired log records matched the prescribed block numbers and per-operation byte counts. A completed 6,144 reads with terminal cursor 6,145. The directory and content scans passed at each barrier. The 144 progress groups ended at operation 4,608 on both sides.
+
+| Guest measurement | A | B |
+| --- | ---: | ---: |
+| Execution interval (s) | 5768.867 | 5773.084 |
+| Locked and resident at each mapping check (B) | 3288334336 | 3288334336 |
+| Peak cgroup charge (B) | 3316584448 | 3304534016 |
+| Sampled swap (B) | 0 | 0 |
+| Payload sent (B) | 9663676416 | 6442450944 |
+| Framed data sent before warmup accounting (B) | 9691987968 | 6461325312 |
+| Data sent including warmup (B) | 9691991216 | 6461328560 |
+| Control sent including settlement (B) | 642352 | 445744 |
+| Direct observations | 3236 | 4076 |
+| Missed probes | 100 | 44 |
+
+The endpoints exchanged 15 GiB of payload. The application data counters also include 128 headers of 48 bytes per directed block and 3,248 warmup bytes per endpoint. All classified samples were direct. A missed probe does not establish the path during that interval. Both processes returned success after the wipe, unlock and unmap checks. The temporary engines or containers and forwarding were cleaned up. This is a functional guest result. The snapshots cannot establish continuous Windows physical residency. The independent failure, recovery and adaptive-granularity trials remain separate.

@@ -60,6 +60,12 @@ static inline uint32_t credit_ack(uint32_t ref, uint32_t end)
     return 65536u+8u*(ref-1u)+end/262144u;
 }
 
+static inline uint32_t half_ack(uint32_t ref, uint32_t end)
+{
+    const uint32_t tag = credit_ack(ref,end);
+    return tag && !(end%524288) ? tag+65536u : 0;
+}
+
 static inline size_t window_request(unsigned lane, size_t pending)
 {
     return lane == 1 && pending > 8192 ? 8192 : pending;

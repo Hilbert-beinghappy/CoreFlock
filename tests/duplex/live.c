@@ -34,6 +34,9 @@ int main(void)
     unsigned tag = 65536;
     for (unsigned id=1; id<=7680; ++id) {
         for (unsigned end=262144; end<=2097152; end+=262144) {
+            const unsigned half = half_ack(id,end);
+            if (half_ack(id,end-1) || half_ack(id,end+1) ||
+                half != (end%524288 ? 0u : 65537u+tag)) return 1;
             if (credit_ack(id,end) != ++tag || credit_ack(id,end-1) || credit_ack(id,end+1))
                 return 1;
         }

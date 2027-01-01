@@ -423,3 +423,8 @@ PoolCredit.range
 PoolCredit.unique
 PoolCredit.bounded
 PoolCredit.controls
+HalfMiB.boundary
+HalfMiB.distinct
+HalfMiB.separate
+HalfMiB.bounded
+HalfMiB.controls

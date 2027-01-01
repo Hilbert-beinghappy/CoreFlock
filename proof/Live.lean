@@ -1617,3 +1617,37 @@ theorem controls (n : Nat) :
     3296+256*n+n*8*16 = 3296+384*n ∧ 3296+64*n+2*n*8*16 = 3296+320*n ∧
     445744+3072*8*16 = 838960 ∧ 150832+4608*8*16 = 740656 := by omega
 end PoolCredit
+
+namespace HalfMiB
+def tag (id p : Nat) :=
+  if p%524288 = 0 ∧ PoolCredit.ack id p ≠ 0 then PoolCredit.ack id p + 65536 else 0
+
+theorem boundary (id p : Nat) :
+    tag id p ≠ 0 ↔ 1 ≤ id ∧ id ≤ 7680 ∧ 1 ≤ p ∧ p ≤ 2097152 ∧ p%524288 = 0 := by
+  have a := PoolCredit.range id p
+  unfold tag
+  split <;> omega
+
+theorem distinct (i p j q : Nat) (h : tag i p ≠ 0) (e : tag i p = tag j q) :
+    i = j ∧ p = q := by
+  unfold tag at *
+  apply PoolCredit.unique
+  · split at h <;> omega
+  · split at h <;> repeat' split at e
+    all_goals omega
+
+theorem separate (i p j q : Nat) (h : tag i p ≠ 0) :
+    tag i p ≠ PoolCredit.ack j q ∧ tag i p ≤ 192512 := by
+  have a := PoolCredit.range i p
+  have b := PoolCredit.range j q
+  unfold tag at *
+  split at h <;> split <;> omega
+
+theorem bounded (p : Nat) (h : p < 2097152) (a : p%16384 = 0) :
+    (p/524288+1)*524288 ≤ 2097152 ∧ p+16384 ≤ (p/524288+1)*524288 ∧
+    (p+16384 = (p/524288+1)*524288 ↔ (p+16384)%524288 = 0) := by omega
+
+theorem controls (n : Nat) :
+    3296+256*n+n*4*16 = 3296+320*n ∧ 3296+64*n+2*n*4*16 = 3296+192*n ∧
+    445744+3072*4*16 = 642352 ∧ 150832+4608*4*16 = 445744 := by omega
+end HalfMiB
