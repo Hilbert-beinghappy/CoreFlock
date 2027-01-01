@@ -301,7 +301,20 @@ void check_duplex(void)
                      failure <= 9216, "duplex.fault_range");
     __CPROVER_assert(!failure || failure != trial_failure(s,lane) ||
                      (s == g && lane == n), "duplex.fault_unique");
+    uint64_t tx,rx;
+    __CPROVER_havoc_object(&tx);
+    __CPROVER_havoc_object(&rx);
+    const unsigned audit = transfer_step(n,lane,s,g,tx,rx);
+    __CPROVER_assert(!audit || (s == g && g && g <= 4608 && audit == g+1 &&
+        (n == 384 || n == 1536) && g <= 3*n && (lane == 1 || lane == 2)), "duplex.audit_step");
+    __CPROVER_assert(!audit || tx+rx == (g <= n ? 2103296u : 4206592u), "duplex.audit_sum");
+    __CPROVER_assert(!transfer_step(n,lane,audit,g,tx,rx), "duplex.audit_replay");
+    __CPROVER_assert(transfer_step(n,1,s,g,tx,rx) == transfer_step(n,2,s,g,rx,tx),
+                     "duplex.audit_mirror");
 #ifdef WITNESSES
+    __CPROVER_cover(audit == 1153 && n == 384);
+    __CPROVER_cover(audit == 4609 && n == 1536);
+    __CPROVER_cover(audit && !tx && rx == 2103296);
     __CPROVER_cover(offset == 49120);
     __CPROVER_cover(offset == 49152);
     __CPROVER_cover(n == 1 && lane == 1 && pending == 16384 && request == 4096 && got == 1);

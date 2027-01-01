@@ -1073,7 +1073,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     const int owner = t->role == 1;
     struct sparse_digest table[768];
     unsigned char *stable[384], *scratch = base+805306368;
-    unsigned directory[384], cursor = 1;
+    unsigned directory[384], cursor = 1, audit = 1;
     t->meter->spaced = 1;
     for (unsigned i=0; i<384; ++i) {
         stable[i] = base+i*2097152u;
@@ -1093,6 +1093,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
         }
         if (!full_barrier(t,limit,2*phase+1)) return 0;
         for (unsigned i=0; i<384; ++i) {
+            const uint64_t sent = t->meter->bytes[1], received = t->meter->received[1];
             const unsigned op = 384*phase+i+1, x = full_slot(t->role,phase,i);
             const unsigned a = pool_block(op,1), b = phase ? pool_block(op,2) : 0;
             uint64_t start,blocked = 0;
@@ -1130,7 +1131,12 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                 (!(phase == 1 ? sparse_update(d,stable[x],&table[b]) :
                    sparse_check(d,stable[x],table[b].updated)) ||
                  !full_read(&cursor,phase,i,1,directory[x],a))) return trial_abort(t->meter,d,op,7);
-            if (!wait_ms(d)) return trial_abort(t->meter,d,op,8);
+            if (sent > t->meter->bytes[1] || received > t->meter->received[1])
+                return trial_abort(t->meter,d,op,8);
+            const uint64_t tx = t->meter->bytes[1]-sent, rx = t->meter->received[1]-received;
+            audit = transfer_step(384,t->role,audit,op,tx,rx);
+            if (!audit || !wait_ms(d) || printf("transfer %u %u %u %" PRIu64 " %" PRIu64 "\n",
+                    op,a,b,tx,rx) < 0) return trial_abort(t->meter,d,op,8);
             if (!(op%32) && (printf("group %u %u\n",op,cursor) < 0 || fflush(stdout))) return 0;
         }
         for (unsigned i=0; i<384; ++i) {
@@ -1144,7 +1150,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     }
     explicit_bzero(table,sizeof table);
     const struct meter *m = t->meter;
-    return cursor == (owner ? 1537u : 1u) &&
+    return audit == 1153 && cursor == (owner ? 1537u : 1u) &&
         m->bytes[0]+16 == (owner ? 113968u : 40240u) &&
         m->received[0]+16 == (owner ? 40240u : 113968u) &&
         m->bytes[1] == (owner ? 2423000240u : 1615334576u) &&

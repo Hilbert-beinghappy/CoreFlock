@@ -380,8 +380,25 @@ static int check(unsigned stale, int mode)
 }
 
 /* Rehearse the directory without claiming any payload reads. */
+static int audit_check(unsigned n)
+{
+    unsigned ca = 1, cb = 1;
+    const uint64_t frame = 2097152 + 128*48;
+    for (unsigned op=1; op<=3*n; ++op) {
+        const uint64_t back = op > n ? frame : 0;
+        if (transfer_step(n,1,ca,op,frame-1,back) || transfer_step(n,2,cb,op,back,frame+1) ||
+            transfer_step(n,1,ca,op+1,frame,back) || transfer_step(n,2,cb,op,back+1,frame)) return 1;
+        ca = transfer_step(n,1,ca,op,frame,back);
+        cb = transfer_step(n,2,cb,op,back,frame);
+        if (!ca || ca != cb || transfer_step(n,1,ca,op,frame,back) ||
+            transfer_step(n,2,cb,op,back,frame)) return 1;
+    }
+    return ca != 3*n+1 || cb != ca;
+}
+
 static int route_check(void)
 {
+    if (audit_check(384) || audit_check(1536)) return 1;
     unsigned a[384], b[384], cursor = 1;
     for (unsigned i=0; i<384; ++i) {
         a[i] = i;

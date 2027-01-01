@@ -1068,3 +1068,49 @@ theorem faultUnique (o s p t : Nat) (h : failure o s ≠ 0) (e : failure o s = f
 theorem progressGroup (o : Nat) (h : 1 ≤ o ∧ o ≤ 1152) (k : o%32 = 0) :
     1 ≤ o/32 ∧ o/32 ≤ 36 ∧ 32*(o/32) = o := by omega
 end FullTrial
+
+namespace TransferAudit
+def amount (n role op : Nat) := if role = 1 ∨ n < op then 2103296 else 0
+
+def step (n role cursor op sent received : Nat) :=
+  if (n = 384 ∨ n = 1536) ∧ (role = 1 ∨ role = 2) ∧
+     cursor = op ∧ 1 ≤ op ∧ op ≤ 3*n ∧
+     sent = amount n role op ∧
+     received = amount n (3-role) op
+  then op+1 else 0
+
+theorem advance (n r c o s t : Nat) (h : step n r c o s t ≠ 0) :
+    c = o ∧ o > 0 ∧ o ≤ 3*n ∧ step n r c o s t = c+1 ∧ c ≤ 4608 := by
+  unfold step at *
+  split at h
+  · rename_i valid
+    rw [ite_eq_left valid]
+    omega
+  · contradiction
+
+theorem mirror (n c o s t : Nat) : step n 1 c o s t = step n 2 c o t s := by
+  simp [step,and_comm]
+
+theorem replay (n r c o s t : Nat) :
+    step n r (step n r c o s t) o s t = 0 := by
+  by_cases h : step n r c o s t = 0
+  · rw [h]
+    unfold step
+    split <;> omega
+  · have a := advance n r c o s t h
+    rw [a.2.2.2.1]
+    unfold step
+    split <;> omega
+
+theorem charge (n r c o s t : Nat) (h : step n r c o s t ≠ 0) :
+    s + t = (if o ≤ n then 2097152 + 128*48 else 2*(2097152 + 128*48)) := by
+  unfold step at h
+  split at h
+  · rename_i ok
+    rcases ok with ⟨_, hrole, _, _, _, hs, ht⟩
+    rw [hs,ht]
+    unfold amount
+    repeat' split
+    all_goals omega
+  · contradiction
+end TransferAudit
