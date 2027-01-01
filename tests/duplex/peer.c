@@ -494,8 +494,9 @@ int main(int argc, char **argv)
     const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement","promise-eof","publish-eof"};
     int mode = 1;
     if (argc == 10) {
-        plan.dependency = !strcmp(argv[3],"dependency");
-        plan.credit = !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
+        const int held = !strcmp(argv[3],"half-dependency");
+        plan.dependency = held || !strcmp(argv[3],"dependency");
+        plan.credit = held || !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
         plan.slots = plan.credit || !strcmp(argv[3],"large-formal") ? 1536u : 384u;
         if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
@@ -505,7 +506,7 @@ int main(int argc, char **argv)
             if (d.state != 1 || !d.value || d.value > UINT32_MAX) return 2;
             args[i] = (unsigned)d.value;
         }
-        plan.work = plan.dependency ? dependency_work(args[0],args[1],args[2],args[3]) :
+        plan.work = plan.dependency ? dependency_work(plan.slots,args[0],args[1],args[2],args[3]) :
                     trial_work(plan.slots,args[0],args[1],args[2],args[3]);
         plan.fill = trial_stall(args[4]);
         plan.swap = trial_stall(args[5]);

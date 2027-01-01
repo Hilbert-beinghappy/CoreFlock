@@ -35,6 +35,7 @@ int main(void)
     for (unsigned id=1; id<=7680; ++id) {
         for (unsigned end=262144; end<=2097152; end+=262144) {
             const unsigned half = half_ack(id,end);
+            if (read_ack(id,end) != (half ? half+262144u : 0u)) return 1;
             if (half_ack(id,end-1) || half_ack(id,end+1) ||
                 half != (end%524288 ? 0u : 65537u+tag)) return 1;
             if (credit_ack(id,end) != ++tag || credit_ack(id,end-1) || credit_ack(id,end+1))

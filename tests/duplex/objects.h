@@ -868,7 +868,8 @@ static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char 
         /* One control writer per receiver, one reader per sender. */
         const unsigned credit = t->meter->credit;
         if (credit && !(end%(credit == 2 ? 524288u : 262144u))) {
-            const uint32_t tag = credit == 2 ? half_ack(ref,end) : credit_ack(ref,end);
+            const uint32_t tag = k.attempt == 4 ? read_ack(ref,end) :
+                                 credit == 2 ? half_ack(ref,end) : credit_ack(ref,end);
             if (!tag || !hold_signal(t,limit,ref,3u-k.sender,tag)) return 0;
         }
     }
@@ -1081,6 +1082,7 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
                            unsigned char **stable, unsigned char *scratch,
                            const unsigned *directory, const struct sparse_digest *table)
 {
+    const unsigned slots = plan.slots;
     const int owner = t->role == 1;
     uint64_t start;
     if (!sample_ms(&start)) return 0;
@@ -1090,7 +1092,7 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
     if (!d.budget || (owner && getrandom(&draw,sizeof draw,0) != sizeof draw)) return 0;
     if (owner) {
         const unsigned local = directory[0];
-        if (local >= 768 || !sparse_check(d,stable[0],phase ? table[local].updated :
+        if (local >= 2*slots || !sparse_check(d,stable[0],phase ? table[local].updated :
                                           table[local].original)) return 0;
     }
     struct ping request = packet(t->generation,draw,1,phase+1);
@@ -1098,19 +1100,19 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
     draw = cf_decode32(request.seq);
     const struct ping expected = packet(t->generation,draw,1,phase+1);
     if (memcmp(&request,&expected,sizeof request)) return 0;
-    const unsigned op = dependency_pick(phase,draw);
-    const unsigned target = pool_block(384,op,2);
-    if (!op || target >= 768 || pool_version(384,op,2) != phase+1) return 0;
-    unsigned slot = 384;
-    for (unsigned i=0; i<384; ++i) {
+    const unsigned op = dependency_pick(slots,phase,draw);
+    const unsigned target = pool_block(slots,op,2);
+    if (!op || target >= 2*slots || pool_version(slots,op,2) != phase+1) return 0;
+    unsigned slot = slots;
+    for (unsigned i=0; i<slots; ++i) {
         if (directory[i] == target) {
-            if (owner || slot != 384) return 0;
+            if (owner || slot != slots) return 0;
             slot = i;
         }
     }
     const unsigned char *digest = phase ? table[target].updated : table[target].original;
     unsigned char reply[32] = {0};
-    if (!owner && (slot == 384 || !binary_digest(d,stable[slot],reply))) return 0;
+    if (!owner && (slot == slots || !binary_digest(d,stable[slot],reply))) return 0;
     const uint64_t before = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (!hold_signal(t,d,op,2,2097152) || !hold_control(t,d,2,reply,sizeof reply) ||
         memcmp(digest,reply,sizeof reply)) return 0;
@@ -1118,13 +1120,13 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
     if (owner && poll(&pending,1,0) != 0) return 0;
     const uint64_t held = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (held != before) return 0;
-    const unsigned state = dependency_next(1,op,op,held-before,1);
-    const struct pool_key key = {t->generation,11,4,7,1,op,2,384};
+    const unsigned state = dependency_next(slots,1,op,op,held-before,1);
+    const struct pool_key key = {t->generation,11,4,7,1,op,2,slots};
     if (state != 2 || !hold_signal(t,d,op,1,2) ||
         !pool_move(t,d,owner ? scratch : stable[slot],key,digest)) return 0;
     const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
-    if (after < before || dependency_next(state,op,op,after-before,1) != 3 ||
-        dependency_next(3,op,op,after-before,1) || !hold_signal(t,d,op,1,3) ||
+    if (after < before || dependency_next(slots,state,op,op,after-before,1) != 3 ||
+        dependency_next(slots,3,op,op,after-before,1) || !hold_signal(t,d,op,1,3) ||
         (owner && !wipe_slot(scratch)) || !hold_signal(t,d,op,2,4)) return 0;
     return printf("dependency %u %u %u %u 0 2097152 1\n",phase,op,target,phase+1) > 0;
 }
@@ -1132,7 +1134,7 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
 static int full_run(struct swap_trial *t, unsigned char *base, struct deadline limit)
 {
     const unsigned slots = plan.slots;
-    if ((slots != 384 && slots != 1536) || (slots == 1536 && plan.dependency)) return 0;
+    if ((slots != 384 && slots != 1536) || (slots == 1536 && plan.dependency && plan.credit != 2)) return 0;
     const int owner = t->role == 1;
     struct sparse_digest table[3072];
     unsigned char *stable[1536], *scratch = base+(size_t)slots*2097152;
@@ -1217,6 +1219,12 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     }
     explicit_bzero(table,sizeof table);
     const struct meter *m = t->meter;
+    if (plan.dependency && slots == 1536)
+        return audit == 3073 && cursor == (owner ? 3073u : 1u) &&
+            m->bytes[0]+16 == (owner ? 495088u : 298384u) &&
+            m->received[0]+16 == (owner ? 298384u : 495088u) &&
+            m->bytes[1] == (owner ? 6461328560ULL : 3234872496ULL) &&
+            m->received[1] == (owner ? 3234872496ULL : 6461328560ULL);
     if (plan.dependency)
         return audit == 769 && cursor == (owner ? 769u : 1u) &&
             m->bytes[0]+16 == (owner ? 101744u : 28048u) &&
@@ -1291,6 +1299,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(k,base,generation,1)) return 0;
-    return ok && printf("locked %u %zu 0\n",n == slots ? (plan.dependency ? 768u : 3*slots) : n ? 2*n : 5u,len) > 0;
+    return ok && printf("locked %u %zu 0\n",n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif
