@@ -87,3 +87,20 @@ Linux AMD64 batch guest-ci-23 audited 139 declarations, passed 164 CBMC properti
 The large profile also replays both passes over two 1,536-slot directories. On pass two, the local lookup uses 1,229 as the inverse of 5 modulo 1,536. Lean checks the lookup against Visit, uniqueness on both sides and the exact length of a completed Progress trace. The C loop tries six invalid records per read, including a duplicate at the next cursor.
 
 In guest-ci-25 both Linux workers reported 6,144 reads, cursor 6,145, 36,864 rejections and 3,072 exchanges. The batch audited 148 declarations, passed all 179 CBMC checks and covered 35 witnesses. The small, full and large traces matched across workers and all six containers were removed. Release SHA-256 was `957a3ebd3e4e4584235fec90bf1e2cb7f7d3a06150224704f68103d3d33e0f5c`. This replay moves directory entries only. It does not transfer payloads between workers.
+
+## Isolated guest handoff
+
+Each single-vCPU HCS VM had 5,120 MiB and no network, GPU or data disk. Its host observed one matching VID 5095 event with pinning enabled. The kernel reported no PCI configuration access. The first root filesystem layout failed at pivot_root in runs 163–164. Run 165 lacked switch_root and the isolated kernel halted. Run 166 exposed an unlimited child swap setting. Runs 167–168 used a tmpfs root and verified a 4,294,967,296-byte parent and container limit with zero swap allowance in both groups before launching the route check. The Docker daemon warned about swap support, so the test set and read back the child limit directly under the already constrained parent.
+
+Runs 169 and 170 used the guest-ci-26 release. Each worker passed the 16 MiB control, refused 6 GiB locally, then wrote, verified, erased and released two generations of 3,288,334,336 bytes. Parent peaks were 3,296,362,496 and 3,296,419,840 bytes.
+
+The separate `handoff` mode starts with a fully written, locked 3,136 MiB mapping marked MADV_DONTFORK. A second process starts its monotonic clock before requesting the memory. Its only release signal comes after the holder checks the last byte, wipes and verifies every byte, unlocks and unmaps. The receiver then locks and writes 3 GiB, records the deadline endpoint and verifies every byte. A late write returns failure even if readback succeeds. The 5-second threshold includes the request and all work through the last store.
+
+Elapsed nanoseconds from the local request, using guest-ci-27 release `af0d8601d3d16b2895bdf8916e207c5d80d824ee421b57765a787d462f13a513`:
+
+| Run | Last access | Wipe verified | Unlocked | Unmapped | Written | Read back | Parent peak bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A 171 | 15118 | 1946756373 | 1975983521 | 2024772592 | 2697772789 | 3411710670 | 3295817728 |
+| B 172 | 6600 | 1508929400 | 1534972800 | 1578628100 | 2119029000 | 2770132400 | 3295936512 |
+
+Both receivers verified 3,221,225,472 bytes. Both groups reported zero sampled swap and zero high, max and OOM events. The temporary VMs, startup images and traces were removed. These two offline samples establish local reuse in the guest. They do not measure withdrawal during a live exchange, the return of memory to a Windows process or a worst-case deadline.
