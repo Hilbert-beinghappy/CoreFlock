@@ -3,10 +3,19 @@
 #include "live.h"
 #include "object.h"
 #include "cf_grain.h"
+#include "cf_backing.h"
 #include "cf_page_pair.h"
 #include "page_fixture.h"
 void check_duplex(void)
 {
+    struct cf_backing host;
+    __CPROVER_havoc_object(&host);
+    const uint32_t backed = cf_backed_bytes(host);
+    __CPROVER_assert(!backed || backed == 3288334336u, "duplex.backing_bound");
+    __CPROVER_assert((backed != 0) == (host.events == 1 && host.matched == 1 &&
+        host.pinned == 1 && host.removed == 1 && host.pages == 802816 &&
+        host.touched == 802816 && host.tracked == 802816 &&
+        !host.unauthorized && !host.gaps), "duplex.backing_complete");
     uint32_t logical,width_pages;
     __CPROVER_havoc_object(&logical);
     __CPROVER_havoc_object(&width_pages);
@@ -444,6 +453,9 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(backed == 3288334336u);
+    __CPROVER_cover(!backed && cf_pin_policy(host) && host.pages == 802816 &&
+        host.touched == 802816 && host.tracked == 802815 && !host.unauthorized && !host.gaps);
     __CPROVER_cover(first == 512 && logical == 1023 && width_pages == 512);
     __CPROVER_cover(first == 511 && width_pages == 1);
     __CPROVER_cover(moved && pp.a.position == 786431 && pp.b.position == 786432);

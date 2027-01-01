@@ -1910,3 +1910,30 @@ theorem untouched (a b i : Nat) (ha : i ≠ a) (hb : i ≠ b) :
     PagePair.swap a b i = i := by simp [PagePair.swap,ha,hb]
 
 end PageFixture
+
+namespace HostBacking
+
+def policy (events matched pinned removed : Nat) :=
+  if events = 1 ∧ matched = 1 ∧ pinned = 1 ∧ removed = 1 then 1 else 0
+
+theorem unique (e m p r : Nat) :
+    policy e m p r = 1 ↔ e = 1 ∧ m = 1 ∧ p = 1 ∧ r = 1 := by
+  unfold policy
+  split <;> omega
+
+def covered (ok pages touched tracked bad gaps : Nat) :=
+  if ok = 1 ∧ pages = 802816 ∧ touched = pages ∧ tracked = pages ∧ bad = 0 ∧ gaps = 0
+  then pages*4096 else 0
+
+theorem complete (o p t n b g : Nat) :
+    covered o p t n b g = 3288334336 ↔
+    o = 1 ∧ p = 802816 ∧ t = p ∧ n = p ∧ b = 0 ∧ g = 0 := by
+  unfold covered
+  split <;> omega
+
+theorem partialTrace (o p t n b g : Nat) (h : n < p ∨ g ≠ 0) :
+    covered o p t n b g = 0 := by
+  unfold covered
+  split <;> omega
+
+end HostBacking
