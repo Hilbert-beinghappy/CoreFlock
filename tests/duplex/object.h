@@ -16,6 +16,16 @@ static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
     return op+1;
 }
 
+static inline int pool_fits(unsigned blocks, unsigned durable)
+{
+    return blocks && durable <= 1 && blocks*(1ULL+durable) <= 3072;
+}
+
+static inline unsigned lost_version(unsigned epoch, unsigned reply, unsigned cursor, unsigned id)
+{
+    return epoch && epoch == reply && cursor == 1537 && id >= 1536 && id < 3072 ? 1u : 0u;
+}
+
 static inline unsigned dependency_pick(unsigned slots, unsigned phase, unsigned draw)
 {
     return (slots == 384 || slots == 1536) && phase < 2 ? slots+1 + slots*phase + draw%slots : 0;

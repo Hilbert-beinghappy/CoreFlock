@@ -670,3 +670,16 @@ Both logs from run 156 matched on all 3,072 normal operations, 96 groups and the
 | First exchange pass | 3844 | 792 | 2 | 0 | 2097152 | 1 |
 
 A and B sent 495,088 and 298,384 control bytes and 6,461,328,560 and 3,234,872,496 data bytes including warmup and headers. Each endpoint reported 3,288,334,336 bytes resident and locked at both checks and zero sampled swap. Peaks were 3,308,199,936 and 3,304,714,240 bytes. Local intervals were 4,482.792 and 4,485.878 seconds. The observers recorded 2,439 and 3,051 direct samples with 95 and 57 missed probes. Both workers exited successfully and the temporary environments were removed. This trial tests withholding and release while the provider remains available. Loss of the sole provider requires a separate trial.
+
+### Sole provider exit after the initial fill
+
+Run 157 stopped during calibration when B observed a relay. [Calibration 158](m3-locked-158.csv) used the same GCC release binary as run 159, SHA-256 `bf895939e6a6ef94b4702f9c39ebe3bfce456479521f64978d05bd51560e8cdf`. The 28,227 and 38,221 ms maxima, 383,136 ms local estimate and 240,000 ms setup gave a conservative 11,137,920 ms window using the dependency budget, including an unused exchange pass.
+
+In `half-loss`, both endpoints rejected a 3,072-block two-copy request before filling. They then ran a separate single-copy fill. Both logs matched across 48 groups and 1,536 transfers. Each worker validated the sealed directory and payloads. B wiped, unlocked and unmapped the pool before exiting. Its parent waited for a successful child exit and sent a generation-bound 16-byte control notice through the same authenticated connection. A reported terminal loss of V blocks [1536,3072), version 1, exactly 3,221,225,472 bytes. No replacement reads or retries followed. Success here means the test observed the required application failure. A transport interruption alone cannot establish that the provider exited.
+
+| Endpoint | Worker control B | Worker data B | Peak B | Elapsed s | Direct samples | Missed probes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 347360 | 3230665904 | 3317202944 | 3358.979 | 1747 | 73 |
+| B | 150752 | 3248 | 3303362560 | 3361.738 | 2092 | 92 |
+
+B sent 150,768 control bytes including the parent notice. Both mapping checks on each side reported 3,288,334,336 resident and locked bytes with zero sampled swap. Both environments and the temporary listener were removed. These guest checks do not establish continuous physical backing on Windows.

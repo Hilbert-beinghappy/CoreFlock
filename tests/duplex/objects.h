@@ -1051,7 +1051,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
            m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots, credit; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss; };
 static struct full_plan plan;
 
 static int full_barrier(struct swap_trial *t, struct deadline limit, unsigned step)
@@ -1139,6 +1139,9 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     struct sparse_digest table[3072];
     unsigned char *stable[1536], *scratch = base+(size_t)slots*2097152;
     unsigned directory[1536], cursor = 1, audit = 1;
+    if (plan.loss && (slots != 1536 || plan.credit != 2 || plan.dependency ||
+        pool_fits(2*slots,1) || !pool_fits(2*slots,0) ||
+        printf("rejected lossless 3072 before-fill\n") < 0 || fflush(stdout))) return 0;
     t->meter->spaced = slots == 384;
     for (unsigned i=0; i<slots; ++i) {
         stable[i] = base+i*2097152u;
@@ -1212,6 +1215,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                 return 0;
         }
         if (!full_barrier(t,limit,2*phase+2)) return 0;
+        if (plan.loss) break;
         if (plan.dependency) {
             if (!dependency_read(t,limit,phase,stable,scratch,directory,table)) return 0;
             if (phase == 1) break;
@@ -1219,6 +1223,25 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     }
     explicit_bzero(table,sizeof table);
     const struct meter *m = t->meter;
+    if (plan.loss) {
+        if (audit != 1537 || cursor != 1 ||
+            m->bytes[0] != (owner ? 347360u : 150752u) ||
+            m->received[0] != (owner ? 150752u : 347360u) ||
+            m->bytes[1] != (owner ? 3230665904u : 3248u) ||
+            m->received[1] != (owner ? 3248u : 3230665904u)) return 0;
+        if (!owner) return 1;
+        struct ping notice;
+        const struct ping expected = packet(t->generation,audit,2,11);
+        if (!io(limit,t->meter,0,t->f.cr,&notice,sizeof notice,0) ||
+            memcmp(&notice,&expected,sizeof notice)) return 0;
+        const unsigned reply = cf_decode32(notice.generation);
+        for (unsigned i=0; i<slots; ++i) {
+            const unsigned id = pool_block(slots,i+1,1);
+            if (id != slots+i || lost_version(t->generation,reply,audit,id) != pool_version(slots,i+1,1) ||
+                lost_version(t->generation,reply,audit,directory[i])) return 0;
+        }
+        return printf("lost V %u %u 1 %zu terminal\n",slots,2*slots,(size_t)slots*2097152) > 0;
+    }
     if (plan.dependency && slots == 1536)
         return audit == 3073 && cursor == (owner ? 3073u : 1u) &&
             m->bytes[0]+16 == (owner ? 495088u : 298384u) &&
@@ -1292,13 +1315,13 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
     ok = ok && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
          (n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
-         hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8);
+         (plan.loss || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
     if (pinned) {
         explicit_bzero(p,len);
         for (size_t i=0; i<len; ++i) if (((volatile unsigned char *)p)[i]) ok = 0;
         if (munlock(p,len)) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(k,base,generation,1)) return 0;
-    return ok && printf("locked %u %zu 0\n",n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
+    return ok && printf("locked %u %zu 0\n",plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif

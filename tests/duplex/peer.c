@@ -495,8 +495,9 @@ int main(int argc, char **argv)
     int mode = 1;
     if (argc == 10) {
         const int held = !strcmp(argv[3],"half-dependency");
+        plan.loss = !strcmp(argv[3],"half-loss");
         plan.dependency = held || !strcmp(argv[3],"dependency");
-        plan.credit = held || !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
+        plan.credit = plan.loss || held || !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
         plan.slots = plan.credit || !strcmp(argv[3],"large-formal") ? 1536u : 384u;
         if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
@@ -506,7 +507,7 @@ int main(int argc, char **argv)
             if (d.state != 1 || !d.value || d.value > UINT32_MAX) return 2;
             args[i] = (unsigned)d.value;
         }
-        plan.work = plan.dependency ? dependency_work(plan.slots,args[0],args[1],args[2],args[3]) :
+        plan.work = plan.loss || plan.dependency ? dependency_work(plan.slots,args[0],args[1],args[2],args[3]) :
                     trial_work(plan.slots,args[0],args[1],args[2],args[3]);
         plan.fill = trial_stall(args[4]);
         plan.swap = trial_stall(args[5]);
@@ -538,5 +539,19 @@ int main(int argc, char **argv)
         g = g*10u + digit;
     }
     if (!role || !g) return 2;
-    return run((struct streams){3,4,5,6},role,g,mode);
+    const struct streams streams = {3,4,5,6};
+    if (plan.loss && role == 2) {
+        /* Only the child ever owns pool pages. The witness keeps the TLS pipes. */
+        alarm(plan.work/1000u+30u);
+        const pid_t child = fork();
+        if (child < 0) return 1;
+        if (!child) _exit(run(streams,role,g,mode));
+        int status;
+        struct deadline d = {0,30000};
+        struct ping notice = packet(g,1537,2,11);
+        if (waitpid(child,&status,0) != child || !WIFEXITED(status) || WEXITSTATUS(status) ||
+            !sample_ms(&d.start) || !io(d,NULL,0,streams.cw,&notice,sizeof notice,1)) return 1;
+        return printf("provider-exited %u 16\n",g) < 0;
+    }
+    return run(streams,role,g,mode);
 }
