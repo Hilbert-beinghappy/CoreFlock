@@ -4,8 +4,21 @@
 #include "object.h"
 #include "cf_grain.h"
 #include "cf_page_pair.h"
+#include "page_fixture.h"
 void check_duplex(void)
 {
+    uint32_t logical,width_pages;
+    __CPROVER_havoc_object(&logical);
+    __CPROVER_havoc_object(&width_pages);
+    const unsigned first = first_page(logical,width_pages);
+    __CPROVER_assert(logical >= 1024 || (mate_page(logical) < 1024 &&
+        mate_page(mate_page(logical)) == logical && mate_page(logical)%512 == logical%512 &&
+        mate_page(logical) != logical), "duplex.fixture_mate");
+    __CPROVER_assert(first == 1024 || (first <= logical && logical < first+width_pages &&
+        first+width_pages <= 1024 && first/512 == (first+width_pages-1)/512),
+        "duplex.fixture_range");
+    __CPROVER_assert((compact_page(logical) < 1024) == (logical < 512 ||
+        (logical >= 786432 && logical < 786944)), "duplex.fixture_physical");
     struct cf_page_pair pp;
     uint32_t move_id,page_verified,stop_move;
     __CPROVER_havoc_object(&pp);
@@ -431,6 +444,8 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(first == 512 && logical == 1023 && width_pages == 512);
+    __CPROVER_cover(first == 511 && width_pages == 1);
     __CPROVER_cover(moved && pp.a.position == 786431 && pp.b.position == 786432);
     __CPROVER_cover(moved && pp.a.position == 1572863 && pp.b.position == 0);
     __CPROVER_cover(!moved && stop_move && cf_page_ready(pp.a,move_id) && cf_page_ready(pp.b,move_id));

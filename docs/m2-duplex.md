@@ -695,3 +695,9 @@ Two successive windows with at least 75% use permit one step up if the current e
 At 4 KiB per page the 6 GiB object has 1,572,864 logical indices. One 32-byte entry and one separate 32-byte digest per index consume 100,663,296 bytes before allocator overhead. The remaining control allowance is 33,554,432 bytes per endpoint. Position encodes the endpoint and physical page. Divide its endpoint-relative index by 512 for the slot, then multiply the remainder by 4,096 for its byte offset.
 
 `cf_page_exchange` proposes two directory rows for a single ordered publisher. A reservation blocks new loans. Both rows must have drained, name the same active policy and pending ticket, and pass verification before changing position. Their next generation exceeds both previous generations. Logical versions, dirty flags and digest indices stay with the logical data. Cancellation leaves both reservations for explicit settlement. The test covers the directory transition only. Data integrity, policy validation and settlement must be established by the caller.
+
+### Four MiB content replay
+
+The fixture stores two full 512-page halves in one process with an independent byte oracle. Each fixed level and the adaptive policy replay 256 forward requests, 256 reverse requests and 256 strided single-byte requests. Every window includes a cancelled proposal and an adjacent edit. Each moved pair and each requested page and its neighbors are compared, followed by a full scan per window. Only first use of newly imported data contributes to the useful-byte count. The adaptive levels after the windows are 2, 3 and 2. The saved-trip estimate halves the number of scan trips and assumes no saving for strided accesses.
+
+The golden rows give the selected policy (zero for adaptive), final level, exchanged page pairs and issued tickets. These are local correctness counts. The fixture has no transport or host residency evidence and supplies no latency measurements.
