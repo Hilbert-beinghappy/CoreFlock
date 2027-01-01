@@ -1383,3 +1383,88 @@ theorem limit (s : Pace.State) (es : List Pace.Event) (start : Nat)
   have a := Pace.rolling s es start h
   omega
 end NativeCalibration
+
+namespace LargeSequence
+def ticket (i e : Nat) :=
+  if 1 ≤ i ∧ i ≤ 4608 ∧ 2 ≤ e ∧ e ≤ 5 then 4*(i-1)+e else 0
+
+theorem bounded (i e : Nat) (h : ticket i e ≠ 0) :
+    2 ≤ ticket i e ∧ ticket i e ≤ 18433 ∧ 1 ≤ i ∧ i ≤ 4608 ∧ 2 ≤ e ∧ e ≤ 5 := by
+  unfold ticket at *
+  split at h
+  · rename_i a
+    rw [ite_eq_left a]
+    omega
+  · contradiction
+
+theorem injective (i e j f : Nat) (h : ticket i e ≠ 0) (k : ticket i e = ticket j f) :
+    i = j ∧ e = f := by
+  have a := bounded _ _ h
+  have b := bounded j f (by omega)
+  unfold ticket at k
+  split at k <;> split at k <;> omega
+
+theorem consecutive (i : Nat) (h : 1 ≤ i) (k : i < 4608) :
+    ticket i 5 + 1 = ticket (i+1) 2 := by
+  unfold ticket
+  split <;> split <;> omega
+
+theorem cycle (i : Nat) (a : 1 ≤ i) (b : i ≤ 4608) :
+    [2,3,4,5].map (fun e => Resident.consume e (ticket i e) (ticket i e) e 1 true) =
+    [3,4,5,2] := by
+  have pos (e : Nat) (x : 2 ≤ e) (y : e ≤ 5) : ticket i e ≠ 0 := by
+    unfold ticket
+    split <;> omega
+  simp [Resident.consume,Service.step,pos 2 (by decide) (by decide),
+    pos 3 (by decide) (by decide),pos 4 (by decide) (by decide),pos 5 (by decide) (by decide)]
+
+theorem replay (i j : Nat) (h : i ≠ j) :
+    Resident.consume 2 (ticket i 2) (ticket j 2) 2 1 true = 0 := by
+  apply Classical.byContradiction
+  intro bad
+  have a := Resident.authorized _ _ _ _ _ _ bad
+  exact h (injective _ _ _ _ a.2.1 a.2.2.1.symm).1
+end LargeSequence
+
+namespace LargeRoute
+def slot (role phase i : Nat) :=
+  if 1 ≤ role ∧ role ≤ 2 ∧ phase ≤ 2 ∧ i < 1536 then
+    if phase = 0 then i
+    else if phase = 1 then
+      if role = 1 then i else (5*i+1)%1536
+    else if role = 1 then (1229*(3070-i))%1536 else (5*((7*i+3)%1536)+1)%1536
+  else 1536
+
+theorem bounds (r p i : Nat) :
+    slot r p i < 1536 ↔ 1 ≤ r ∧ r ≤ 2 ∧ p ≤ 2 ∧ i < 1536 := by
+  unfold slot
+  repeat' split
+  all_goals omega
+
+theorem first (i : Nat) (h : i < 1536) :
+    slot 1 1 i = Visit.block 1536 1 0 i ∧
+    1536 + slot 2 1 i = Visit.block 1536 1 1 i := by
+  simp [slot,Visit.block,Visit.supported,h]
+
+theorem second (i : Nat) (h : i < 1536) :
+    LargeFrame.block (1537 + slot 1 2 i) 2 = Visit.block 1536 2 0 i ∧
+    slot 2 2 i = slot 2 1 (Visit.block 1536 2 1 i) := by
+  have a : slot 1 2 i < 1536 := (bounds _ _ _).mpr (by omega)
+  simp only [LargeFrame.block, ite_eq_right (show ¬1537 + slot 1 2 i ≤ 1536 by omega),
+    ite_eq_left (show 1537 + slot 1 2 i ≤ 3072 by omega)]
+  simp [slot,Visit.block,Visit.supported,h]
+  all_goals omega
+
+theorem distinct (r p i j : Nat) (a : slot r p i < 1536) (e : slot r p i = slot r p j) :
+    i = j := by
+  have x := (bounds _ _ _).mp a
+  have y := (bounds r p j).mp (by omega)
+  simp only [slot,ite_eq_left x,ite_eq_left y] at e
+  repeat' split at e
+  all_goals omega
+
+theorem reads (a : Nat) (es : List Progress.Record)
+    (h : es.foldl (Progress.step 1536 a) 1 = 6145) : es.length = 6144 := by
+  have t := Progress.prefixCount 1536 a es (by omega)
+  omega
+end LargeRoute

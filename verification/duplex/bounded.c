@@ -212,18 +212,18 @@ void check_duplex(void)
     __CPROVER_assert((quarantine == 1) == (g == 1 && n == 2 && s == 1), "duplex.promise_cut");
     __CPROVER_assert((quarantine == 2) == (g == 3 && n == 3 && s == 1), "duplex.publish_cut");
     __CPROVER_assert(!quarantine || (g < 4 && n < 4), "duplex.no_release");
-    const unsigned ref_full = full_ticket(n,s);
-    const struct cf_completion observed_full = {
-        cf_encode32(full_ticket(g,lane)),cf_encode32(lane),cf_encode32(1)};
-    const unsigned advanced = cf_consume(s,ref_full,observed_full,bytes);
-    __CPROVER_assert(!ref_full || (ref_full >= 2 && ref_full <= 4609), "duplex.sequence_bound");
-    __CPROVER_assert(!advanced || (bytes == 1 && n == g && s == lane &&
-        advanced == (s == 5 ? 2 : s+1)), "duplex.sequence_guard");
-    __CPROVER_assert(!n || n >= 1152 || full_ticket(n,5)+1 == full_ticket(n+1,2),
-                     "duplex.sequence_next");
     _Bool large_pool;
     __CPROVER_havoc_object(&large_pool);
     const unsigned slots = large_pool ? 1536u : 384u;
+    const unsigned ref_full = full_ticket(slots,n,s);
+    const struct cf_completion observed_full = {
+        cf_encode32(full_ticket(slots,g,lane)),cf_encode32(lane),cf_encode32(1)};
+    const unsigned advanced = cf_consume(s,ref_full,observed_full,bytes);
+    __CPROVER_assert(!ref_full || (ref_full >= 2 && ref_full <= 12*slots+1), "duplex.sequence_bound");
+    __CPROVER_assert(!advanced || (bytes == 1 && n == g && s == lane &&
+        advanced == (s == 5 ? 2 : s+1)), "duplex.sequence_guard");
+    __CPROVER_assert(!n || n >= 3*slots || full_ticket(slots,n,5)+1 == full_ticket(slots,n+1,2),
+                     "duplex.sequence_next");
     const struct pool_key pool = {g,11,3,7,1,n,s,slots};
     const unsigned wire_id = pool_wire(slots,n,s);
     __CPROVER_assert(wire_id <= 5*slots && (!wire_id || pool_block(slots,n,s) < 2*slots), "duplex.pool_range");
@@ -255,7 +255,7 @@ void check_duplex(void)
     __CPROVER_assert(!fill_op || matched_fill(slots,g) != fill_op || n == g, "duplex.matched_unique");
     const unsigned calibration = calibration_step(slots,n,g,s,lane);
     __CPROVER_assert(!calibration || ((n == 8 || n == 96) && g && g <= 2*n && lane == 1 &&
-        calibration == g+1 && full_ticket(g,5) == 4*g+1), "duplex.cal_progress");
+        calibration == g+1 && full_ticket(slots,g,5) == 4*g+1), "duplex.cal_progress");
     __CPROVER_assert((calibration == 193) == (n == 96 && g == 192 && s == slots+96 && lane == 1),
                      "duplex.cal_terminal");
     __CPROVER_assert(calibration || !calibration_step(slots,n,calibration,s,1), "duplex.cal_stop");
@@ -290,12 +290,12 @@ void check_duplex(void)
                      "duplex.digest_extent");
     __CPROVER_assert(offset >= 128*slots || offset != manifest_offset(slots,s,lane) ||
         (g == s && n == lane), "duplex.digest_unique");
-    const unsigned route_slot = full_slot(g,n,s);
-    __CPROVER_assert((route_slot < 384) == (g && g <= 2 && n <= 2 && s < 384),
+    const unsigned route_slot = full_slot(slots,g,n,s);
+    __CPROVER_assert((route_slot < slots) == (g && g <= 2 && n <= 2 && s < slots),
                      "duplex.route_range");
-    __CPROVER_assert(route_slot >= 384 || route_slot*2097152u+2097152u <= 805306368u,
+    __CPROVER_assert(route_slot >= slots || route_slot*2097152u+2097152u <= slots*2097152u,
                      "duplex.route_extent");
-    __CPROVER_assert(s >= 384 || pool_block(384,385u+full_slot(1,2,s),2) == pool_block(384,769u+s,1),
+    __CPROVER_assert(s >= slots || pool_block(slots,slots+1+full_slot(slots,1,2,s),2) == pool_block(slots,2*slots+1+s,1),
                      "duplex.route_return");
     const uint32_t work = trial_work(g,n,s,lane);
     const uint64_t total = 36ULL*g+72ULL*n+3ULL*s;
@@ -362,7 +362,8 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && n == 1535 && fill_op);
     __CPROVER_cover(wire_id == 1 && pool_next == 16384);
     __CPROVER_cover(slots == 384 && wire_id == 1920 && pool_next == 2097152);
-    __CPROVER_cover(ref_full == 4609 && advanced == CF_IDLE);
+    __CPROVER_cover(ref_full == 18433 && advanced == CF_IDLE);
+    __CPROVER_cover(slots == 384 && ref_full == 4609 && advanced == CF_IDLE);
     __CPROVER_cover(n == 769 && s == 2 && g == 385 && lane == 2 && bytes == 1 && !advanced);
     __CPROVER_cover(quarantine == 1);
     __CPROVER_cover(quarantine == 2);

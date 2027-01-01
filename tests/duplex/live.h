@@ -84,9 +84,9 @@ static inline unsigned locked_slot(unsigned role, unsigned index)
     return index ? 383u : 16u;
 }
 
-static inline unsigned full_ticket(unsigned operation, unsigned event)
+static inline unsigned full_ticket(unsigned slots, unsigned operation, unsigned event)
 {
-    if (!operation || operation > 1152 || event < 2 || event > 5) return 0;
+    if ((slots != 384 && slots != 1536) || !operation || operation > 3*slots || event < 2 || event > 5) return 0;
     return 4u*(operation-1u) + event;
 }
 

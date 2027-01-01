@@ -1005,7 +1005,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
             const struct deadline operation = {started,left < 75000 ? left : 75000};
             if (!(i%32)) group = started;
             waits = (struct poll_times){0};
-            if (!confirm_ticket(t,operation,full_ticket(cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
+            if (!confirm_ticket(t,operation,full_ticket(slots,cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
             if (!pass) {
                 const struct pool_key key = {t->generation,11,3,7,1,op,1,slots};
                 if (!sparse_generate(slots,t,operation,scratch,&v[i],pool_block(slots,op,1)) ||
@@ -1013,15 +1013,15 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
             } else if (!exchange_pool(slots,t,operation,op,stable[i],scratch,
                                        owner ? u[i].updated : v[i].original,
                                        owner ? v[i].original : u[i].updated,&blocked)) return 0;
-            if (!confirm_ticket(t,operation,full_ticket(cursor,3),CF_VERIFIED,CF_PREPARED) ||
+            if (!confirm_ticket(t,operation,full_ticket(slots,cursor,3),CF_VERIFIED,CF_PREPARED) ||
                 !hold_signal(t,operation,op,1,CF_PROMISE) || !hold_signal(t,operation,op,2,CF_PROMISED) ||
-                !confirm_ticket(t,operation,full_ticket(cursor,4),CF_COMMITTED,CF_SETTLING)) return 0;
+                !confirm_ticket(t,operation,full_ticket(slots,cursor,4),CF_COMMITTED,CF_SETTLING)) return 0;
             unsigned char *old = stable[i];
             if (pass && owner) { stable[i] = scratch; scratch = old; }
             if (!hold_signal(t,operation,op,1,CF_PUBLISH)) return 0;
             if (pass && !owner) { stable[i] = scratch; scratch = old; }
             if (!wipe_slot(scratch) || !hold_signal(t,operation,op,2,CF_PAIR_SETTLED) ||
-                !confirm_ticket(t,operation,full_ticket(cursor,5),CF_SETTLED,CF_IDLE)) return 0;
+                !confirm_ticket(t,operation,full_ticket(slots,cursor,5),CF_SETTLED,CF_IDLE)) return 0;
             if (pass && owner && !sparse_update(operation,stable[i],&v[i])) return 0;
             cursor = calibration_step(slots,n,cursor,op,1);
             if (!cursor || !sample_ms(&finished) || finished < started || started < group || !wait_ms(operation) ||
@@ -1136,7 +1136,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     for (unsigned phase=0; phase<=2; ++phase) {
         if (phase && owner) {
             for (unsigned i=0; i<384; ++i) {
-                const unsigned x = full_slot(1,phase,i);
+                const unsigned x = full_slot(384,1,phase,i);
                 if (x >= 384 || directory[x] >= 768) return 0;
                 const unsigned id = directory[x];
                 if (!(phase == 1 ? sparse_update(limit,stable[x],&table[id]) :
@@ -1147,14 +1147,14 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
         if (!full_barrier(t,limit,2*phase+1)) return 0;
         for (unsigned i=0; i<384; ++i) {
             const uint64_t sent = t->meter->bytes[1], received = t->meter->received[1];
-            const unsigned op = 384*phase+i+1, x = full_slot(t->role,phase,i);
+            const unsigned op = 384*phase+i+1, x = full_slot(384,t->role,phase,i);
             const unsigned a = pool_block(384,op,1), b = phase ? pool_block(384,op,2) : 0;
             uint64_t start,blocked = 0;
             if (x >= 384 || a >= 768 || b >= 768 || !sample_ms(&start)) return 0;
             const uint32_t left = remaining(limit.start,start,limit.budget);
             const uint32_t stall = phase ? plan.swap : plan.fill;
             const struct deadline d = {start,left < stall ? left : stall};
-            if (!d.budget || !confirm_ticket(t,d,full_ticket(op,2),CF_REQUEST_RESERVED,CF_RECEIVING))
+            if (!d.budget || !confirm_ticket(t,d,full_ticket(384,op,2),CF_REQUEST_RESERVED,CF_RECEIVING))
                 return trial_abort(t->meter,d,op,1);
             if (!phase) {
                 const struct pool_key key = {t->generation,11,3,7,1,op,1,384};
@@ -1167,9 +1167,9 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                     !exchange_pool(384,t,d,op,stable[x],scratch,owner ? va : vb,owner ? vb : va,&blocked))
                     return trial_abort(t->meter,d,op,3);
             }
-            if (!confirm_ticket(t,d,full_ticket(op,3),CF_VERIFIED,CF_PREPARED) ||
+            if (!confirm_ticket(t,d,full_ticket(384,op,3),CF_VERIFIED,CF_PREPARED) ||
                 !hold_signal(t,d,op,1,CF_PROMISE) || !hold_signal(t,d,op,2,CF_PROMISED) ||
-                !confirm_ticket(t,d,full_ticket(op,4),CF_COMMITTED,CF_SETTLING)) return trial_abort(t->meter,d,op,4);
+                !confirm_ticket(t,d,full_ticket(384,op,4),CF_COMMITTED,CF_SETTLING)) return trial_abort(t->meter,d,op,4);
             if (!owner && !hold_signal(t,d,op,1,CF_PUBLISH)) return trial_abort(t->meter,d,op,5);
             if (phase) {
                 unsigned char *old = stable[x];
@@ -1179,7 +1179,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             } else if (!owner) directory[x] = a;
             if (owner && !hold_signal(t,d,op,1,CF_PUBLISH)) return trial_abort(t->meter,d,op,5);
             if (!wipe_slot(scratch) || !hold_signal(t,d,op,2,CF_PAIR_SETTLED) ||
-                !confirm_ticket(t,d,full_ticket(op,5),CF_SETTLED,CF_IDLE)) return trial_abort(t->meter,d,op,6);
+                !confirm_ticket(t,d,full_ticket(384,op,5),CF_SETTLED,CF_IDLE)) return trial_abort(t->meter,d,op,6);
             if (phase && owner &&
                 (!(phase == 1 ? sparse_update(d,stable[x],&table[b]) :
                    sparse_check(d,stable[x],table[b].updated)) ||
@@ -1193,7 +1193,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             if (!(op%32) && (printf("group %u %u\n",op,cursor) < 0 || fflush(stdout))) return 0;
         }
         for (unsigned i=0; i<384; ++i) {
-            const unsigned x = full_slot(t->role,phase,i), op = phase*384+i+1;
+            const unsigned x = full_slot(384,t->role,phase,i), op = phase*384+i+1;
             const unsigned id = !phase && owner ? i : pool_block(384,op,owner ? 2u : 1u);
             if (x >= 384 || id >= 768 || directory[x] != id ||
                 !sparse_check(limit,stable[x],phase ? table[id].updated : table[id].original))

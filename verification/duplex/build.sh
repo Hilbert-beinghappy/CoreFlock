@@ -37,6 +37,10 @@ for cc in gcc-13 clang-18; do
             "$dest" A 1 formal "${fields[@]}" || rc=$?
             test "$rc" = 2
         done
+        "$dest" --large-sequence-test > "$dest.large-sequence"
+        "$dest" --large-stale-test > "$dest.large-stale"
+        test "$(grep -Fxc 'sequence 4608 18433 idle' "$dest.large-sequence")" = 2
+        test "$(grep -Fxc 'stale 3073 1537 stopped' "$dest.large-stale")" = 2
         "$dest" --sequence-test > "$dest.sequence"
         "$dest" --stale-sequence-test > "$dest.stale-sequence"
         test "$(grep -Fxc 'sequence 1152 4609 idle' "$dest.sequence")" = 2

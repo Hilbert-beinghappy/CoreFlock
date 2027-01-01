@@ -289,13 +289,15 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         if (poll(&reply,1,0) != 0) return 1;
     }
     if (pending || mtr.bytes[0] != 3248 || mtr.bytes[1] != 3248) return 1;
-    if (report == 22 || report == 23) {
+    if (report == 22 || report == 23 || report == 33 || report == 34) {
+        const unsigned n = report >= 33 ? 1536u : 384u;
+        const int inject = report == 23 || report == 34;
         limit.budget = 15000;
         if (!sample_ms(&limit.start)) return 1;
-        for (unsigned op=1; op<=1152; ++op) {
+        for (unsigned op=1; op<=3*n; ++op) {
             for (unsigned event=CF_REQUEST_RESERVED; event<=CF_SETTLED; ++event) {
-                const int stale = report == 23 && op == 769 && event == CF_REQUEST_RESERVED;
-                const unsigned ticket = full_ticket(stale ? 385u : op,event);
+                const int stale = inject && op == 2*n+1 && event == CF_REQUEST_RESERVED;
+                const unsigned ticket = full_ticket(n,stale ? n+1 : op,event);
                 struct cf_completion msg = {cf_encode32(ticket),cf_encode32(event),cf_encode32(1)};
                 unsigned char phase;
                 if (!ticket || !io(limit,NULL,0,loop->fd[0][1],&msg,sizeof msg,1)) return 1;
@@ -303,14 +305,15 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
                     struct pollfd response = {loop->fd[1][0],POLLIN,0};
                     const int left = wait_ms(limit);
                     if (!left || poll(&response,1,left) != 1 || response.revents != POLLHUP ||
-                        read(response.fd,&phase,1) != 0 || puts("stale 769 385 stopped") < 0) return 1;
+                        read(response.fd,&phase,1) != 0 || printf("stale %u %u stopped\n",op,n+1) < 0) return 1;
                     return fflush(stdout) != 0;
                 }
                 if (!io(limit,NULL,0,loop->fd[1][0],&phase,1,0) ||
                     phase != (event == CF_SETTLED ? CF_IDLE : event+1)) return 1;
             }
         }
-        if (report != 22 || puts("sequence 1152 4609 idle") < 0) return 1;
+        if (inject || printf("sequence %u %u idle\n",3*n,full_ticket(n,3*n,5)) < 0) return 1;
+        if (report == 33) return fflush(stdout) != 0;
     }
     if ((report == 0 || report == 2) && !matrix(f,&mtr,role,g,report || (report_samples && role == 1),report ? 16u : 1u)) return 1;
     if (report == 0 && !sustain(f,&mtr,role,g,3,1)) return 1;
@@ -340,7 +343,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 32) return 2;
+    if (report < 0 || report > 34) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
     alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile((unsigned)report)));
@@ -402,26 +405,26 @@ static int audit_check(unsigned n)
     return ca != 3*n+1 || cb != ca;
 }
 
-static int route_check(void)
+static int route_width(unsigned n)
 {
-    if (audit_check(384) || audit_check(1536)) return 1;
-    unsigned a[384], b[384], cursor = 1;
-    for (unsigned i=0; i<384; ++i) {
+    if ((n != 384 && n != 1536) || audit_check(n)) return 1;
+    unsigned a[1536], b[1536], cursor = 1;
+    for (unsigned i=0; i<n; ++i) {
         a[i] = i;
-        b[i] = pool_block(384,i+1,1);
+        b[i] = pool_block(n,i+1,1);
     }
     for (unsigned pass=1; pass<=2; ++pass) {
         for (unsigned side=0; side<=1; ++side) {
-            for (unsigned i=0; i<384; ++i) {
-                const unsigned x = full_slot(1,pass,i), y = full_slot(2,pass,i);
-                const unsigned op = 384*pass+1+i;
-                if (x >= 384 || y >= 384 || a[x] != pool_block(384,op,1) ||
-                    b[y] != pool_block(384,op,2)) return 1;
+            for (unsigned i=0; i<n; ++i) {
+                const unsigned x = full_slot(n,1,pass,i), y = full_slot(n,2,pass,i);
+                const unsigned op = n*pass+1+i;
+                if (x >= n || y >= n || a[x] != pool_block(n,op,1) ||
+                    b[y] != pool_block(n,op,2)) return 1;
                 const unsigned id = side ? b[y] : a[x];
-                if (id != cf_visit(384,pass,side,i)) return 1;
+                if (id != cf_visit(n,pass,side,i)) return 1;
                 struct cf_progress_record e = {3,cursor,id,pass,2,side ? a[x] : UINT32_MAX,2*side,1};
-                cursor = cf_progress(384,3,cursor,e);
-                if (!cursor || cf_progress(384,3,cursor,e)) return 1;
+                cursor = cf_progress(n,3,cursor,e);
+                if (!cursor || cf_progress(n,3,cursor,e)) return 1;
                 if (side) {
                     b[y] = a[x];
                     a[x] = id;
@@ -429,7 +432,12 @@ static int route_check(void)
             }
         }
     }
-    return cursor != 1537;
+    return cursor != 4*n+1;
+}
+
+static int route_check(void)
+{
+    return route_width(384) || route_width(1536);
 }
 
 static int stalled(void)
@@ -455,6 +463,8 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1],"--promise-eof-test")) return check(0,20);
     if (argc == 2 && !strcmp(argv[1],"--publish-eof-test")) return check(0,21);
     if (argc == 2 && !strcmp(argv[1],"--sparse-test")) return check(0,24);
+    if (argc == 2 && !strcmp(argv[1],"--large-sequence-test")) return check(0,33);
+    if (argc == 2 && !strcmp(argv[1],"--large-stale-test")) return check(0,34);
     if (argc == 2 && !strcmp(argv[1],"--sequence-test")) return check(0,22);
     if (argc == 2 && !strcmp(argv[1],"--stale-sequence-test")) return check(0,23);
     if (argc == 2 && !strcmp(argv[1],"--prepared-test")) return check(0,17);

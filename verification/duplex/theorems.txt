@@ -391,3 +391,13 @@ NativeCalibration.legacy
 NativeCalibration.window
 NativeCalibration.write
 NativeCalibration.limit
+LargeSequence.bounded
+LargeSequence.injective
+LargeSequence.consecutive
+LargeSequence.cycle
+LargeSequence.replay
+LargeRoute.bounds
+LargeRoute.first
+LargeRoute.second
+LargeRoute.distinct
+LargeRoute.reads

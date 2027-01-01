@@ -130,7 +130,7 @@ int main(void)
     const unsigned ops[] = {0,1,384,385,768,769,1152,1153};
     for (unsigned i=0; i<8; ++i)
         for (unsigned e=2; e<=5; ++e)
-            if (printf("%u\n",full_ticket(ops[i],e)) < 0) return 1;
+            if (printf("%u\n",full_ticket(384,ops[i],e)) < 0) return 1;
     for (unsigned i=0; i<8; ++i)
         for (unsigned sender=1; sender<=2; ++sender)
             if (printf("%u\n",pool_wire(384,ops[i],sender)) < 0) return 1;
