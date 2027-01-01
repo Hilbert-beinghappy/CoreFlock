@@ -3,8 +3,38 @@
 #include "live.h"
 #include "object.h"
 #include "cf_grain.h"
+#include "cf_page_pair.h"
 void check_duplex(void)
 {
+    struct cf_page_pair pp;
+    uint32_t move_id,page_verified,stop_move;
+    __CPROVER_havoc_object(&pp);
+    __CPROVER_havoc_object(&move_id);
+    __CPROVER_havoc_object(&page_verified);
+    __CPROVER_havoc_object(&stop_move);
+    const struct cf_page_pair out_pair = cf_page_exchange(pp,move_id,page_verified,stop_move);
+    const _Bool moved = out_pair.a.position != pp.a.position;
+    __CPROVER_assert(!moved || (out_pair.b.position == pp.a.position &&
+        out_pair.a.position == pp.b.position && out_pair.a.position < 1572864 &&
+        out_pair.b.position < 1572864 && (out_pair.a.position < 786432) !=
+        (out_pair.b.position < 786432)), "duplex.page_swap");
+    __CPROVER_assert(!moved || (!stop_move && page_verified == 1 && !pp.a.loans && !pp.b.loans &&
+        pp.a.policy && pp.a.policy == pp.b.policy && pp.a.pending == move_id &&
+        pp.b.pending == move_id && pp.a.last < move_id && pp.b.last < move_id),
+        "duplex.page_drained");
+    __CPROVER_assert(!moved || (out_pair.a.epoch == out_pair.b.epoch &&
+        out_pair.a.epoch > pp.a.epoch && out_pair.a.epoch > pp.b.epoch &&
+        !out_pair.a.pending && !out_pair.b.pending && out_pair.a.last == move_id &&
+        out_pair.b.last == move_id), "duplex.page_epoch");
+    __CPROVER_assert(out_pair.a.version == pp.a.version && out_pair.b.version == pp.b.version &&
+        out_pair.a.flags == pp.a.flags && out_pair.b.flags == pp.b.flags, "duplex.page_value");
+    __CPROVER_assert(moved || (out_pair.b.position == pp.b.position &&
+        out_pair.a.epoch == pp.a.epoch && out_pair.b.epoch == pp.b.epoch &&
+        out_pair.a.last == pp.a.last && out_pair.b.last == pp.b.last &&
+        out_pair.a.pending == pp.a.pending && out_pair.b.pending == pp.b.pending),
+        "duplex.page_unchanged");
+    __CPROVER_assert(!moved || cf_page_exchange(out_pair,move_id,1,0).a.position ==
+        out_pair.a.position, "duplex.page_once");
     struct cf_grain_window gw;
     uint32_t level,hot;
     __CPROVER_havoc_object(&gw);
@@ -401,6 +431,9 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(moved && pp.a.position == 786431 && pp.b.position == 786432);
+    __CPROVER_cover(moved && pp.a.position == 1572863 && pp.b.position == 0);
+    __CPROVER_cover(!moved && stop_move && cf_page_ready(pp.a,move_id) && cf_page_ready(pp.b,move_id));
     __CPROVER_cover(ch.level == 4 && level == 3);
     __CPROVER_cover(ch.level == 1 && level == 2 && gw.extra > gw.budget);
     __CPROVER_cover(ch.level && gw.cancelled && ch.blocked);

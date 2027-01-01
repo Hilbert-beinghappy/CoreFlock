@@ -689,3 +689,9 @@ B sent 150,768 control bytes including the parent notice. Both mapping checks on
 The R10 experiment starts at level 2. Levels 1–4 select 4 KiB, 64 KiB, 256 KiB and 2 MiB. Each call to `cf_grain_step` consumes a complete 256-request window for one region. Keep the input record, including wait time, estimated round trips saved and actual trips. The caller supplies distinct useful bytes within the fetched ranges, extra bytes and the permitted overhead. A zero level rejects the sample.
 
 Two successive windows with at least 75% use permit one step up if the current estimate saves a round trip. Below 25% use or above budget the choice drops one level where possible. Pressure disables prefetch and promotion. Outstanding loans or cancellation freeze the level and return backpressure. A change, cancellation, pressure or outstanding loan clears the previous hot window. The decision does not itself move any pages or establish a performance advantage.
+
+### Subpage directory accounting
+
+At 4 KiB per page the 6 GiB object has 1,572,864 logical indices. One 32-byte entry and one separate 32-byte digest per index consume 100,663,296 bytes before allocator overhead. The remaining control allowance is 33,554,432 bytes per endpoint. Position encodes the endpoint and physical page. Divide its endpoint-relative index by 512 for the slot, then multiply the remainder by 4,096 for its byte offset.
+
+`cf_page_exchange` proposes two directory rows for a single ordered publisher. A reservation blocks new loans. Both rows must have drained, name the same active policy and pending ticket, and pass verification before changing position. Their next generation exceeds both previous generations. Logical versions, dirty flags and digest indices stay with the logical data. Cancellation leaves both reservations for explicit settlement. The test covers the directory transition only. Data integrity, policy validation and settlement must be established by the caller.

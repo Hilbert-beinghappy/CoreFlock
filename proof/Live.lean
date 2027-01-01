@@ -1828,3 +1828,51 @@ theorem noPrefetch (busy cancelled pressure : Nat) (hp : 0 < pressure) :
   split <;> omega
 
 end Grain
+
+namespace PagePair
+
+def swap (a b i : Nat) := if i = a then b else if i = b then a else i
+
+theorem involution (a b i : Nat) : swap a b (swap a b i) = i := by
+  unfold swap
+  repeat' split
+  all_goals omega
+
+theorem exclusive (a b i j : Nat) (h : swap a b i = swap a b j) : i = j := by
+  rw [← involution a b i, h, involution]
+
+abbrev valid (pos epoch version loans flags policy last pending ticket : Nat) :=
+  pos < 1572864 ∧ 0 < epoch ∧ epoch < 4294967295 ∧ 0 < version ∧ loans = 0 ∧
+  (flags = 1 ∨ flags = 3) ∧ 0 < policy ∧ last < ticket ∧ pending = ticket
+
+def publish (pos epoch version loans flags policy last pending ticket peer other verified cancel : Nat) :=
+  if valid pos epoch version loans flags policy last pending ticket ∧
+    other < 4294967295 ∧ peer < 1572864 ∧ (pos < 786432 ↔ 786432 ≤ peer) ∧ verified = 1 ∧ cancel = 0
+  then (peer,max epoch other+1,version,ticket,0)
+  else (pos,epoch,version,last,pending)
+
+theorem cancelled (p e v l f r a m t q z h : Nat) :
+    publish p e v l f r a m t q z h 1 = (p,e,v,a,m) := by
+  simp [publish]
+
+theorem committed (p e v l f r a m t q z h c : Nat)
+    (ok : (publish p e v l f r a m t q z h c).1 ≠ p) :
+    publish p e v l f r a m t q z h c = (q,max e z+1,v,t,0) ∧
+    max e z+1 ≤ 4294967295 ∧ l = 0 ∧ a < t ∧ m = t ∧ h = 1 ∧ c = 0 := by
+  unfold publish valid at *
+  split at ok
+  · rename_i yes
+    rw [ite_eq_left yes]
+    exact ⟨rfl,by omega,by omega,by omega,by omega,by omega,by omega⟩
+  · exact False.elim (ok rfl)
+
+theorem stale (p e v l f r a m t q z h c : Nat) (old : t ≤ a) :
+    publish p e v l f r a m t q z h c = (p,e,v,a,m) := by
+  unfold publish valid
+  split <;> first | rfl | omega
+
+theorem budget :
+    3072*512 = 1572864 ∧ 1572864*(32+32) + 33554432 = 134217728 ∧
+    786432*4096 = 3221225472 := by decide
+
+end PagePair

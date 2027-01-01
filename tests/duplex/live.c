@@ -3,6 +3,26 @@
 #include "object.h"
 #include <stdio.h>
 #include "cf_grain.h"
+#include "cf_page_pair.h"
+#include <string.h>
+
+static int page_trace(void)
+{
+    struct cf_page pages[3] = {{0,3,5,0,1,1,1,7},{1,1,1,0,1,1,0,0},{786432,8,3,0,3,1,2,7}};
+    const struct cf_page_pair before = {pages[0],pages[2]};
+    struct cf_page_pair after = cf_page_exchange(before,7,1,1);
+    if (memcmp(&before,&after,sizeof before)) return 1;
+    pages[1].version++;
+    pages[1].flags = 3;
+    after = cf_page_exchange(before,7,1,0);
+    pages[0] = after.a;
+    pages[2] = after.b;
+    const struct cf_page_pair replay = cf_page_exchange(after,7,1,0);
+    return memcmp(&replay,&after,sizeof after) || pages[0].position != 786432 ||
+        pages[2].position || pages[0].epoch != 9 || pages[2].epoch != 9 ||
+        pages[1].version != 2 || pages[1].flags != 3 || pages[1].position != 1 ||
+        pages[0].version != 5 || pages[2].version != 3;
+}
 
 static int grain_trace(void)
 {
@@ -33,7 +53,7 @@ static int grain_trace(void)
 
 int main(void)
 {
-    if (grain_trace()) return 1;
+    if (page_trace() || grain_trace()) return 1;
     for (unsigned h=0; h<2; ++h)
         for (unsigned x=0; x<2; ++x)
             for (unsigned g=0; g<2; ++g)
