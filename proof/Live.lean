@@ -1968,3 +1968,44 @@ theorem extent (a i : Nat) (ha : a < 18446744073709551616) (hi : i < 802816) :
     (a/4096 + i)*8 + 4096 < 9223372036854775807 := by omega
 
 end PageScan
+
+namespace LiveWithdrawal
+
+def lost (role cursor block : Nat) :=
+  if block < 1536 ∧ (role = 1 ∨ role = 2) ∧ cursor = role*1536+1 then role else 0
+
+theorem exact (r c i : Nat) :
+    lost r c i ≠ 0 ↔ i < 1536 ∧ (r = 1 ∨ r = 2) ∧ c = r*1536+1 := by
+  unfold lost
+  split <;> omega
+
+theorem initial (i : Nat) (h : i < 1536) :
+    lost 1 1537 i = 1 ∧ lost 1 1537 (LargeFrame.block (i+1) 1) = 0 := by
+  unfold lost LargeFrame.block
+  repeat' split
+  all_goals omega
+
+theorem updated (i : Nat) (h : i < 1536) :
+    lost 2 3073 (LargeFrame.block (1537+i) 1) = 2 ∧
+    lost 2 3073 (LargeFrame.block (1537+i) 2) = 0 := by
+  unfold lost LargeFrame.block
+  repeat' split
+  all_goals omega
+
+def success (start last release written checked count : Nat) :=
+  if start ≤ last ∧ last ≤ release ∧ release ≤ written ∧ written ≤ checked ∧
+    last-start ≤ 1000000000 ∧ written-start ≤ 5000000000 ∧ count = 3221225472
+  then 1 else 0
+
+theorem deadline (a b c d e n : Nat) :
+    success a b c d e n = 1 ↔
+    a ≤ b ∧ b ≤ c ∧ c ≤ d ∧ d ≤ e ∧ b ≤ a+1000000000 ∧ d ≤ a+5000000000 ∧
+    n = 1536*2097152 := by
+  unfold success
+  split <;> omega
+
+theorem bytes :
+    347360 + 16 = 347376 ∧ 150752 + 16 = 150768 ∧
+    347360 + 32 + 1536*96 + 16 = 494864 ∧ 150752+32+1536*96+16 = 298256 := by decide
+
+end LiveWithdrawal

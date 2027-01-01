@@ -495,9 +495,10 @@ int main(int argc, char **argv)
     int mode = 1;
     if (argc == 10) {
         const int held = !strcmp(argv[3],"half-dependency");
+        plan.withdraw = !strcmp(argv[3],"withdraw-a") ? 1u : !strcmp(argv[3],"withdraw-b") ? 2u : 0u;
         plan.loss = !strcmp(argv[3],"half-loss");
         plan.dependency = held || !strcmp(argv[3],"dependency");
-        plan.credit = plan.loss || held || !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
+        plan.credit = plan.withdraw || plan.loss || held || !strcmp(argv[3],"half-formal") ? 2u : !strcmp(argv[3],"credit-formal") ? 1u : 0u;
         plan.slots = plan.credit || !strcmp(argv[3],"large-formal") ? 1536u : 384u;
         if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
@@ -507,7 +508,7 @@ int main(int argc, char **argv)
             if (d.state != 1 || !d.value || d.value > UINT32_MAX) return 2;
             args[i] = (unsigned)d.value;
         }
-        plan.work = plan.loss || plan.dependency ? dependency_work(plan.slots,args[0],args[1],args[2],args[3]) :
+        plan.work = plan.withdraw || plan.loss || plan.dependency ? dependency_work(plan.slots,args[0],args[1],args[2],args[3]) :
                     trial_work(plan.slots,args[0],args[1],args[2],args[3]);
         plan.fill = trial_stall(args[4]);
         plan.swap = trial_stall(args[5]);
@@ -540,6 +541,26 @@ int main(int argc, char **argv)
     }
     if (!role || !g) return 2;
     const struct streams streams = {3,4,5,6};
+    if (plan.withdraw == role) {
+        int pair[2];
+        alarm(plan.work/1000u+30u);
+        if (socketpair(AF_UNIX,SOCK_STREAM,0,pair)) return 1;
+        const pid_t child = fork();
+        if (child < 0) return 1;
+        if (!child) {
+            close(pair[0]);
+            local_fd = pair[1];
+            _exit(run(streams,role,g,mode));
+        }
+        close(pair[1]);
+        unsigned char ready;
+        const int ok = read(pair[0],&ready,1) == 1 && ready == 1 &&
+            !local_receiver(pair[0],pair[0]) && write(pair[0],&ready,1) == 1;
+        close(pair[0]);
+        int status;
+        return waitpid(child,&status,0) != child || !WIFEXITED(status) ||
+               WEXITSTATUS(status) || !ok;
+    }
     if (plan.loss && role == 2) {
         /* Only the child ever owns pool pages. The witness keeps the TLS pipes. */
         alarm(plan.work/1000u+30u);

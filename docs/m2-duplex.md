@@ -728,3 +728,16 @@ The 4,608 paired rows in run 178 exactly matched the [existing transfer table](m
 | B | 445744 | 6461328560 | 3300622336 | 4567.245 | 4388 | 4 |
 
 Each endpoint performed 146 complete scans of 802,816 pages, from initial lock through every 32 transfers to the final wipe before unlock. Each scan read 1,568 batches of 512 entries from [Linux pagemap](https://docs.kernel.org/admin-guide/mm/pagemap.html). The high byte had to indicate present, exclusively mapped anonymous memory without swap, guard or userfaultfd flags. No frame numbers or addresses were logged. Both smaps checks reported 3,288,334,336 resident and locked bytes with zero swap. Each host matched a single pin-enabled VID 5095 to the worker VM and confirmed removal. These discrete scans do not resolve intervening remaps or prove a continuous per-page backing history. No path changes were observed. Miss records count diagnostic lines and can include multiple lines from one probe.
+
+### Live local withdrawal
+
+The two modes share the [offline receiver](m2-guest.md) and release clock. Both first reject a two-copy request before filling the pool. A half-rewrite changes 1 MiB of U block zero without committing. Its digest must differ from both complete versions. In the B trial the exchange pass first settles all 1,536 updated U blocks on B. The receiver on the selected side requests 3 GiB locally. Only an unmapped, unlocked and erased old pool permits the new write. Peer confirmation follows local verification. Both peers terminate the application with loss of U [0,1536), retaining the last confirmed version in the report. No remote confirmation is needed to reclaim locally.
+
+[Calibration 179](m3-locked-179.csv) had complete application counters but an unexpected TLS EOF on A. Run 180 wrote 3 GiB in 2,300,254,159 ns. We repeated the A case with explicit client shutdown and successful exit checks on both OpenSSL processes per endpoint. [Short replay 181](m3-locked-181.csv) passed that check. [Calibration 182](m3-locked-182.csv) and [calibration 184](m3-locked-184.csv) gave independent conservative budgets of 10,495,968 and 10,246,944 ms for runs 183 and 185. All used SHA-256 `38e18d92bafbaa65b3f6afe0f739ce8442af4b3bf6d7043cdb93cbb24410339f`.
+
+| Run | Requester | Last version | Transfers | Last access ns | Wipe ns | Unlock ns | Unmap ns | Written ns | Verified ns |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 183 | A | 1 | 1536 | 6038 | 1626455648 | 1653715736 | 1702172178 | 2300546427 | 3026465241 |
+| 185 | B | 2 | 3072 | 23900 | 1519288200 | 1545053900 | 1589441900 | 2133408500 | 2781232200 |
+
+Each time is relative to the request. The local process verified all 3,221,225,472 bytes in each trial. Each endpoint passed 50 page scans in run 183 and 98 in run 185. Both trials reconciled the entire operation prefix and completed explicit TLS shutdown. Both VMs in each pair reported matching pin policies and were removed. These tests exercise a local request during paired work. Windows host reuse, CLI dispatch and automatic pressure sensing are separate measurements.

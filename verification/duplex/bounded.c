@@ -419,6 +419,10 @@ void check_duplex(void)
     __CPROVER_havoc_object(&rx);
     __CPROVER_assert(pool_fits(n,1) == (n && n <= 1536) &&
         pool_fits(n,0) == (n && n <= 3072), "duplex.loss_capacity");
+    const unsigned withdrew = withdraw_version(g,n,s);
+    __CPROVER_assert((withdrew != 0) == (s < 1536 &&
+        ((g == 1 && n == 1537) || (g == 2 && n == 3073))), "duplex.withdraw_range");
+    __CPROVER_assert(!withdrew || withdrew == g, "duplex.withdraw_version");
     const unsigned lost = lost_version(g,s,n,lane);
     __CPROVER_assert((lost == 1) == (g && s == g && n == 1537 && lane >= 1536 && lane < 3072),
                      "duplex.loss_extent");
@@ -473,6 +477,8 @@ void check_duplex(void)
     __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
     __CPROVER_cover(advance == 802816 && page_present(tx));
     __CPROVER_cover(!advance && s == 511 && n == 802304);
+    __CPROVER_cover(withdrew == 1 && !s);
+    __CPROVER_cover(withdrew == 2 && s == 1535);
     __CPROVER_cover(lost && lane == 1536);
     __CPROVER_cover(lost && lane == 3071);
     __CPROVER_cover(!lost && lane == 1536 && g && g != s && n == 1537);

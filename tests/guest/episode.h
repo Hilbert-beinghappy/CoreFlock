@@ -61,23 +61,13 @@ static inline uint32_t stream_complete(uint32_t cursor, uint32_t id,
            id == cursor && verified == 1 && cleared == 1 ? cursor+1 : 0;
 }
 
-struct reclaim_time {
-    uint64_t stop, last, erased, unlocked, removed, written, checked;
-};
+#include "reclaim_time.h"
 
 static inline unsigned reclaim_ok(struct reclaim_time t, uint64_t bytes)
 {
     return t.stop <= t.last && t.last <= t.erased && t.erased <= t.unlocked &&
         t.unlocked <= t.removed && t.removed <= t.written && t.written <= t.checked &&
         bytes == 16777216;
-}
-
-static inline unsigned full_reclaim(struct reclaim_time t, uint64_t bytes)
-{
-    if (t.stop > t.last || t.last > t.erased || t.erased > t.unlocked ||
-        t.unlocked > t.removed || t.removed > t.written || t.written > t.checked ||
-        bytes != 3221225472ULL) return 0;
-    return t.written-t.stop <= 5000000000ULL ? 1u : 2u;
 }
 
 static inline unsigned reloan_ok(unsigned reason, uint64_t prior, uint64_t current,
