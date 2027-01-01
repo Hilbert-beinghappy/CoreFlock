@@ -116,7 +116,23 @@ void check_guest(void)
     __CPROVER_assert(!fits || (l.io <= stop*33554432ULL && l.control <= stop*33554432ULL &&
         l.process <= stop*50331648ULL && stop*822083584ULL+l.io+l.control+l.process+
         stop*134217728ULL <= l.memory), "guest.pool_reserve");
+    struct cf_mapping sample;
+    __CPROVER_havoc_object(&sample);
+    const int capacity_ok = capacity_mapping(stop,sample);
+    __CPROVER_assert(!capacity_ok || ((stop == 1 || stop == 4) && sample.count == 1 &&
+        sample.locked == stop*822083584ULL && sample.rss == sample.locked &&
+        sample.hi-sample.lo == sample.locked && !sample.swap), "guest.exact_mapping");
+    __CPROVER_assert(!capacity_ok || (sample.pid == sample.owner && sample.observed == sample.epoch &&
+        sample.epoch && sample.flags == 63 && !sample.ksm && !sample.file && !sample.shared),
+        "guest.mapping_owner");
+    __CPROVER_assert(!capacity_fits(4,6442450944ULL) && capacity_fits(4,16777216) &&
+        !capacity_fits(1,1610612736), "guest.single_limit");
+    __CPROVER_assert(!capacity_fresh(stable,scratch,need,checked) ||
+        (need != stable && need == scratch && checked == 802816ULL*4096), "guest.clean_reuse");
 #ifdef WITNESSES
+    __CPROVER_cover(capacity_ok && stop == 1);
+    __CPROVER_cover(capacity_ok && stop == 4);
+    __CPROVER_cover(capacity_fresh(stable,scratch,need,checked));
     __CPROVER_cover(fits && stop == 1 && l.soft == 822083584);
     __CPROVER_cover(fits && stop == 4 && l.soft == 3288334336ULL);
     __CPROVER_cover(fits && stop == 4 && l.prior == 4096 && l.extra == 4096);

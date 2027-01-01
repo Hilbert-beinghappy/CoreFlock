@@ -183,6 +183,7 @@ uint32_t perform(uint32_t a)
         }
         if (run.test == SECOND && !round_trip(run.p,run.len)) return 1;
         run.verdict = cf_check_mapping(m);
+        if (capacity_mapping(1,*m) != (run.verdict == 2)) return 1;
         if (run.test == SECOND) {
             struct versions table[LOCAL_BLOCKS];
             if (run.verdict != 1 || !volatile_trial(run.p,run.len,table,LOCAL_BLOCKS)) return 1;
@@ -431,12 +432,60 @@ static int budget_examples(uint32_t k)
     return !pool_fits(k,l);
 }
 
+static int large_cycle(unsigned epoch)
+{
+    const size_t size = 3288334336ULL;
+    if (locked_bytes()) return 0;
+    uint8_t *p = mmap(NULL,size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED) return 0;
+    struct cf_mapping m = {.mode=4,.pid=(uint64_t)getpid(),.epoch=epoch,
+        .base=(uintptr_t)p,.need=size,.flags=3};
+    int ok = !madvise(p,size,MADV_DONTDUMP) && !madvise(p,size,MADV_NOHUGEPAGE) &&
+             !madvise(p,size,MADV_DONTFORK);
+    volatile uint8_t *view = p;
+    if (ok && epoch == 2) {
+        size_t checked = 0;
+        while (checked < size && !view[checked]) ++checked;
+        ok = capacity_fresh(1,epoch,epoch,checked) && !capacity_fresh(1,epoch,1,checked) &&
+             !capacity_fresh(1,epoch,epoch,size-1);
+    }
+    for (size_t i=0; ok && i<4; ++i)
+        ok = cf_touch(p+i*822083584,200704,90) == 200704;
+    const int pinned = ok && !mlock(p,size);
+    ok = pinned && locked_bytes() == size && !inspect_mapping(&m,0,epoch) &&
+         capacity_mapping(4,m);
+    if (ok) {
+        const unsigned char tag = epoch == 1 ? 0x35 : 0xca;
+        memset(p,tag,size);
+        for (size_t i=0; i<size; ++i) if (view[i] != tag) { ok = 0; break; }
+        m = (struct cf_mapping){.mode=4,.pid=(uint64_t)getpid(),.epoch=epoch,
+            .base=(uintptr_t)p,.need=size,.flags=3};
+        ok = ok && !inspect_mapping(&m,0,epoch) && capacity_mapping(4,m);
+    }
+    if (pinned) {
+        explicit_bzero(p,size);
+        for (size_t i=0; i<size; ++i) if (view[i]) { ok = 0; break; }
+        if (munlock(p,size)) ok = 0;
+    }
+    if (munmap(p,size) || inspect_mapping(&m,1,0) || locked_bytes()) return 0;
+    return ok && printf("large %u %zu %" PRIu64 " %" PRIu64 " %" PRIu64 " released\n",
+                         epoch,size,m.rss,m.locked,m.swap) > 0;
+}
+
 int main(int argc, char **argv)
 {
     if (!budget_examples(1) || !budget_examples(4)) return 28;
     struct rlimit lim;
-    if (argc != 2 || sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim) ||
-        lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;
+    if (argc != 2 || sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim)) return 20;
+    if (!strcmp(argv[1],"large")) {
+        if (lim.rlim_cur != 3288334336ULL || lim.rlim_max != lim.rlim_cur || locked_bytes())
+            return 20;
+        if (!capacity_fits(4,16777216) || once(SECOND,16777216) || run.verdict != 1 ||
+            capacity_fits(4,6442450944ULL) || locked_bytes()) return 29;
+        if (puts("single refused 6442450944") < 0 || !large_cycle(1) || !large_cycle(2)) return 30;
+        return fflush(stdout) != 0 || ferror(stderr);
+    }
+    if (lim.rlim_cur != 822083584 || lim.rlim_max != 822083584) return 20;
     if (!strcmp(argv[1],"small")) {
         if (!reclaim()) return 26;
         for (unsigned reason=0; reason<3; ++reason) if (!reloan(reason)) return 27;

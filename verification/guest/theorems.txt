@@ -131,3 +131,9 @@ PoolBudget.reserve
 PoolBudget.lock
 PoolBudget.small
 PoolBudget.large
+Capacity.exact
+Capacity.missing
+Capacity.m2
+Capacity.single
+Capacity.slice
+Capacity.reborrow
