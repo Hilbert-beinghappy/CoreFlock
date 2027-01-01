@@ -586,3 +586,7 @@ Batch duplex-ci-87 audited 393 declarations, passed 528 CBMC checks, covered 84 
 | [130](m3-locked-130.csv) | 96 | 3304296448 | 3303096320 | 27888 / 9456 | 403836080 / 201919664 | 76 / 91 |
 
 A missed two probes during run 130. All classified samples were direct. Both endpoints passed mutual TLS checks, showed 3,288,334,336 bytes resident and locked and zero sampled swap at both barriers, and finished cleanup. Run 130 took at most 19,581 ms per 32 fills and 29,854 ms per 32 exchanges. The longest individual operations took 810 and 1,070 ms. The ungrouped intervals were 4,855 and 9,051 ms. Using the same allowance rule as run 128 gives 409,632 ms for local work and a total projected window of 12,886,512 ms including setup and the threefold margin. A complete run still needs a fresh calibration with the final build.
+
+### M3 resident sequence
+
+Linux AMD64 batch duplex-ci-89 audited 403 Lean declarations, passed 542 CBMC checks and covered 85 goals. Both endpoints in the offline socket-pair test completed 4,608 operations with four resident transitions each. The last ticket was 18,433 and the final phase was idle. A separate run replayed the reservation for operation 1,537 at operation 3,073. Both endpoints observed the resident close its reply pipe without acknowledging the replay. GCC and Clang passed both configurations. The independent route replay checked both widths, including the 6,145 terminal cursor for M3. No remote payloads were used for this sequence test.

@@ -68,12 +68,14 @@ static inline uint32_t span_width(uint32_t total, uint32_t pos)
     return total-pos > 16384 ? 16384 : total-pos;
 }
 
-static inline unsigned full_slot(unsigned role, unsigned phase, unsigned i)
+static inline unsigned full_slot(unsigned n, unsigned role, unsigned phase, unsigned i)
 {
-    if (!role || role > 2 || phase > 2 || i >= 384) return 384;
+    if (n != 384 && n != 1536) return UINT32_MAX;
+    if (!role || role > 2 || phase > 2 || i >= n) return n;
     if (!phase) return i;
-    if (phase == 1) return role == 1 ? i : (5u*i+1u)%384u;
-    return role == 1 ? (77u*(766u-i))%384u : (5u*((7u*i+3u)%384u)+1u)%384u;
+    if (phase == 1) return role == 1 ? i : (5u*i+1u)%n;
+    if (role == 1) return ((n == 384 ? 77u : 1229u)*(2*n-2-i))%n;
+    return (5u*((7u*i+3u)%n)+1u)%n;
 }
 
 static inline unsigned matched_fill(unsigned n, unsigned i)
