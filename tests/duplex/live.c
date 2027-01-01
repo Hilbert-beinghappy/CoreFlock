@@ -16,6 +16,17 @@ int main(void)
     struct meter m = {.start=5,.previous=5};
     for (unsigned i=0; i<6; ++i)
         if (printf("%u\n",charge(&m,times[i],lanes[i],i<2 ? 48u : 16u)) < 0) return 1;
+    struct meter windowed = {.start=1,.window=18000000};
+    if (trial_work(1536,40000,40000,160000,240000) != 17730000 ||
+        trial_work(1536,40000,40000,160000,240001) ||
+        window_request(1,16384) != 8192 ||
+        window_charge(&windowed,7200002,1,8192) != 1 ||
+        window_charge(&windowed,7200002,1,1) ||
+        window_charge(&windowed,7200002,0,1) != 1 ||
+        window_charge(&windowed,7200003,1,48) ||
+        window_charge(&windowed,7200004,1,48) != 1 ||
+        window_charge(&windowed,17970001,0,1) != 2 ||
+        window_charge(&windowed,7200003,1,1) != 2) return 1;
     const unsigned seq[] = {1,2,3,199,200};
     for (unsigned i=0; i<5; ++i)
         if (printf("%u\n",reply_bytes(seq[i])) < 0) return 1;

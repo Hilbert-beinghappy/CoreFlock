@@ -42,10 +42,27 @@ static inline uint32_t formal_charge(struct formal_meter *m, uint32_t calibrated
 #include "cf_pace.h"
 struct meter {
     struct cf_pace state;
+    struct formal_meter formal;
+    uint32_t window;
     unsigned spaced;
     uint64_t start, previous;
     uint64_t bytes[2], received[2];
 };
+
+static inline size_t window_request(unsigned lane, size_t pending)
+{
+    return lane == 1 && pending > 8192 ? 8192 : pending;
+}
+
+static inline uint32_t window_charge(struct meter *m, uint64_t now, uint32_t lane, uint32_t bytes)
+{
+    const int stop = m->window > 18000000 || now < m->start || now-m->start >= m->window;
+    const uint32_t tick = stop ? 0 : (uint32_t)(now-m->start);
+    const uint32_t permit = formal_charge(&m->formal,1,m->window,tick,30000,
+                                          stop ? 1u : 0u,lane,bytes);
+    if (permit == 1 && lane == 1) m->formal.data = tick+2u;
+    return permit;
+}
 
 static inline uint32_t charge(struct meter *m, uint64_t now, uint32_t lane, uint32_t bytes)
 {

@@ -590,3 +590,20 @@ A missed two probes during run 130. All classified samples were direct. Both end
 ### M3 resident sequence
 
 Linux AMD64 batch duplex-ci-89 audited 403 Lean declarations, passed 542 CBMC checks and covered 85 goals. Both endpoints in the offline socket-pair test completed 4,608 operations with four resident transitions each. The last ticket was 18,433 and the final phase was idle. A separate run replayed the reservation for operation 1,537 at operation 3,073. Both endpoints observed the resident close its reply pipe without acknowledging the replay. GCC and Clang passed both configurations. The independent route replay checked both widths, including the 6,145 terminal cursor for M3. No remote payloads were used for this sequence test.
+
+### M3 full-size runner and interrupted trials
+
+The `large-formal` mode accepts the same six positive integer measurements as `formal`. For 1,536 slots it reserves 30,000 ms for teardown and rejects a window above 18,000,000 ms including setup. The C test checks the exact limit and one millisecond past it. The data and control counters cover 64-bit totals. A complete trial requires 4,608 transfers in order, 144 groups, A's final read cursor of 6,145, consistent final directories and digest checks at both workers. Each sender must account for every directed transfer. The payloads including frame headers and warmup should total 9,691,991,216 bytes from A and 6,461,328,560 from B on the data lane. The corresponding control totals including the last signal are 445,744 and 150,832 bytes. The timing and rate properties apply to application admission. The harness checks the Linux guest mapping at two barriers. It cannot certify continuous physical residency on the Windows hosts.
+
+The initial run used duplex-ci-92. Its [calibration 131](m3-locked-131.csv) projected 14,971,680 ms. Run 132 stopped when B observed a relay after 60 direct samples. Calibration 133 also stopped on a path change. Neither trial qualified.
+
+The revised runner uses `even8` or `even96` for calibration and the same window limiter for `large-formal`. Each data admission requests at most 8,192 bytes and the next is eligible two monotonic millisecond ticks later. Control retains its own limit. The older `native96` and `large96` modes have different pacing and are unsuitable for this build's full run. The CBMC timeout increased from 75 to 120 seconds after a solver timeout. Batch duplex-ci-95 audited 418 Lean declarations, verified all 600 CBMC properties, covered 89 witnesses and passed GCC and Clang in debug and release configurations. The thread control detected the injected race after startup retries. The release SHA-256 was `4cf90e125e12d984601126129f3618ec7d0d558544c01ed14bb5b91ff98a12d4`.
+
+[Trial 134](m3-locked-134.csv) passed eight pairs. Attempts 135 through 137 did not reach a paired calibration. From run 138 onward each host built its own ephemeral runtime layer from its verified local libraries. The worker executable remained identical. [Trial 138](m3-locked-138.csv) passed eight pairs with the new layers. Both subsequent 96-pair calibrations completed with 3,288,334,336 bytes locked on each side, zero sampled swap, 27,888 and 9,456 control bytes sent and 403,836,080 and 201,919,664 data bytes sent by A and B respectively.
+
+| Calibration | Slowest 32 fills / swaps (ms) | Local allowance (ms) | Total budget (ms) | Direct samples A / B | Follow-up |
+| --- | --- | ---: | ---: | --- | --- |
+| [139](m3-locked-139.csv) | 27726 / 34317 | 404416 | 15329088 | 111 / 138 | 140 stopped on A's switch to relay |
+| [141](m3-locked-141.csv) | 27536 / 34307 | 395680 | 15272640 | 112 / 135 | 142 stopped on relay observations at both ends |
+
+The observer sampled peer status around TSMP probes for run 139 and used [DISCO probes](https://tailscale.com/docs/reference/ping-types) with status checks for run 141. A missed one probe in run 139. The full attempts were torn down after path changes. No mixed-path result counts toward acceptance. Full distributed completion remains open.
