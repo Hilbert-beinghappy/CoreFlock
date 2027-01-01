@@ -447,3 +447,9 @@ Grain.drained
 Grain.counters
 Grain.history
 Grain.noPrefetch
+PagePair.involution
+PagePair.exclusive
+PagePair.cancelled
+PagePair.committed
+PagePair.stale
+PagePair.budget
