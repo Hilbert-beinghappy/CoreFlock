@@ -348,3 +348,7 @@ FullTrial.accounting
 FullTrial.faultRange
 FullTrial.faultUnique
 FullTrial.progressGroup
+TransferAudit.advance
+TransferAudit.mirror
+TransferAudit.replay
+TransferAudit.charge

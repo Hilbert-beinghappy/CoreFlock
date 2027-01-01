@@ -513,3 +513,25 @@ The same two authenticated connections carried 384 fills and two passes of 384 e
 | Wrapper duration (seconds) | 3,472.289 | 3,476.764 |
 
 Both workers returned zero. Each cleared the pool, unlocked it and checked removal. The temporary containers, forwards and tmux sessions were removed. This establishes one complete functional run in the Linux guests under separate 1 GiB limits. Sampling can miss events between observations. It does not prove continuous Windows physical backing, independent per-operation audit, fault recovery or general path stability. The live harness retains its two-hour resident ceiling even when a larger formal budget is admitted.
+
+### Per-operation byte audit
+
+The sender and receiver now take data-lane counter differences around each settled operation. Each direction that moves a block must account for 2,097,152 payload bytes and 6,144 header bytes. A duplicate, gap, wrong direction or wrong count closes the audit cursor. The next valid operation must equal the cursor. The application read cursor is separate. The Lean model proves cursor progression, opposite-end symmetry, replay rejection and exact charges. Remote Linux batch duplex-ci-80 audited 354 declarations. CBMC passed 472 properties and covered 74 witnesses. Each compiler and optimization pair replayed both schedule sizes, including rejection of short, long, skipped and replayed operations. The large schedule was a counter test only.
+
+Run 114 passed the short rehearsal. [Calibration 115](m2-locked-115.csv) preceded run 116, excluded after a path change at operation 592. [Calibration 117](m2-locked-117.csv) used in-tunnel probes and separate path observations. Run 118 stopped at setup and 119 has no verified completion record. Runs 120 and 121 failed before the workload. Run 122 diagnosed forwarding. Subsequent trials used B's WSL loopback listeners as private TCP forwarding targets. Both listeners were verified as local to WSL. No public listener or firewall change was required.
+
+[Calibration 123](m2-locked-123.csv) ran three groups of 32 fills and three groups of 32 exchanges per endpoint. Maximum group times were 85,198 and 86,033 ms. Single operations reached 2,711 and 2,737 ms, so both progress limits were 30,000 ms. With 173,024 ms local allowance and 240,000 ms setup, the estimate was 3,260,192 ms and the threefold window including setup was 10,020,576 ms. A and B observed 304 and 382 direct samples. One A probe did not produce the expected response.
+
+[Run 124](m2-transfers-124.csv) used the same GCC release SHA-256 `1dbaa263e779af63b6b90bf86b20062b6d9052a12a663fbd392d866935b97425`. Both endpoints returned success. All 1,152 operation numbers, block identities and opposite-direction counts matched a separate replay. An empty B block field indicates a one-way fill. Block zero in an exchange is a real block. The 36 progress groups ended at cursors 1,537 and 1. Totals exclude 3,248 warmup bytes per direction, TLS and network encapsulation.
+
+| Measure | A | B |
+|---|---:|---:|
+| Settled data sent (B) | 2,422,996,992 | 1,615,331,328 |
+| Settled data received (B) | 1,615,331,328 | 2,422,996,992 |
+| Control sent including warmup (B) | 113,968 | 40,240 |
+| Peak cgroup usage (B) | 843,673,600 | 833,351,680 |
+| Duration (seconds) | 3,088.112 | 3,092.686 |
+| Direct path observations | 1,823 | 2,295 |
+| Probe intervals without expected TSMP reply | 14 | 0 |
+
+Each endpoint reported 822,083,584 locked bytes and zero mapping swap at both snapshots. Both temporary environments and forwarding sessions were removed. The observed byte difference was zero. This evidence covers the guest workload and application counters. It cannot establish uninterrupted Windows physical residency, detect every path transition between samples or establish recovery after an arbitrary failure.

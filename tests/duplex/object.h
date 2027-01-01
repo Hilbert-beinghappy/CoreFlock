@@ -5,6 +5,17 @@
 #include "cf_authority.h"
 #include "cf_window.h"
 
+/* Only completed data-lane frames are counted. A zero cursor is terminal. */
+static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
+    unsigned op, uint64_t sent, uint64_t received)
+{
+    if ((n != 384 && n != 1536) || (role != 1 && role != 2) ||
+        !op || op != cursor || op > 3*n) return 0;
+    if (sent != (role == 1 || op > n ? 2103296u : 0u) ||
+        received != (role == 2 || op > n ? 2103296u : 0u)) return 0;
+    return op+1;
+}
+
 static inline unsigned trial_work(unsigned f, unsigned x, unsigned local, unsigned setup)
 {
     if (setup >= 21600000) return 0;
