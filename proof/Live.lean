@@ -1876,3 +1876,37 @@ theorem budget :
     786432*4096 = 3221225472 := by decide
 
 end PagePair
+
+namespace PageFixture
+
+def mate (i : Nat) := if i < 512 then i+512 else i-512
+
+theorem pairing (i : Nat) (hi : i < 1024) :
+    mate i < 1024 ∧ mate (mate i) = i ∧ mate i ≠ i ∧ mate i % 512 = i % 512 := by
+  unfold mate
+  repeat' split
+  all_goals omega
+
+def physical (p : Nat) := if p < 512 then p else p-786432+512
+
+theorem compact (p : Nat) (h : p < 512 ∨ (786432 ≤ p ∧ p < 786944)) :
+    physical p < 1024 ∧ (physical p < 512 ↔ p < 512) := by
+  unfold physical
+  split <;> omega
+
+def base (i w : Nat) := i - i%w
+
+theorem interval (i w : Nat) (hi : i < 1024)
+    (hw : w = 1 ∨ w = 16 ∨ w = 64 ∨ w = 512) :
+    base i w ≤ i ∧ i < base i w+w ∧ base i w+w ≤ 1024 ∧
+    base i w / 512 = (base i w+w-1)/512 := by
+  unfold base
+  rcases hw with rfl|rfl|rfl|rfl <;> omega
+
+theorem payload (p b : Nat) (hp : p < 1024) (hb : b < 4096) :
+    p*4096+b < 4194304 ∧ (p*4096+b)/4096 = p ∧ (p*4096+b)%4096 = b := by omega
+
+theorem untouched (a b i : Nat) (ha : i ≠ a) (hb : i ≠ b) :
+    PagePair.swap a b i = i := by simp [PagePair.swap,ha,hb]
+
+end PageFixture

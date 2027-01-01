@@ -22,6 +22,10 @@ for cc in gcc-13 clang-18; do
         if [[ $mode = release ]]; then flags=(-O2 -DNDEBUG); fi
         dest=duplex/$cc-$mode
         "${args[@]}" "${common[@]}" "${flags[@]}" "${sources[@]}" -o "$dest"
+        "${args[@]}" "${common[@]}" "${flags[@]}" tests/duplex/page_fixture.c -o "$dest-pages"
+        "$dest-pages" > "$dest-pages.log"
+        diff -u tests/duplex/pages.txt "$dest-pages.log"
+        cat "$dest-pages.log"
         readelf -hW "$dest" > "$dest.elf"
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"

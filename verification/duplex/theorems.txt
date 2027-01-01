@@ -453,3 +453,8 @@ PagePair.cancelled
 PagePair.committed
 PagePair.stale
 PagePair.budget
+PageFixture.pairing
+PageFixture.compact
+PageFixture.interval
+PageFixture.payload
+PageFixture.untouched

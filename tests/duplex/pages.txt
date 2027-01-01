@@ -1,0 +1,5 @@
+fixture 1 1 640 643
+fixture 2 2 4368 4371
+fixture 3 3 10432 10435
+fixture 4 4 51200 51203
+fixture 0 2 10432 10435
