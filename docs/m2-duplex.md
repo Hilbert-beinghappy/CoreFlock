@@ -607,3 +607,14 @@ The revised runner uses `even8` or `even96` for calibration and the same window 
 | [141](m3-locked-141.csv) | 27536 / 34307 | 395680 | 15272640 | 112 / 135 | 142 stopped on relay observations at both ends |
 
 The observer sampled peer status around TSMP probes for run 139 and used [DISCO probes](https://tailscale.com/docs/reference/ping-types) with status checks for run 141. A missed one probe in run 139. The full attempts were torn down after path changes. No mixed-path result counts toward acceptance. Full distributed completion remains open.
+
+### M3 repeat calibration after path changes
+
+Both reruns used the same duplex-ci-95 executable, host-local runtime layers and the two-millisecond pacing profile. Each completed 96 fills and 96 exchanges with the expected application bytes, two matching locked mapping checks and zero sampled swap on each side. The observer used TSMP and status checks.
+
+| Calibration | Slowest 32 fills / swaps (ms) | Local allowance (ms) | Total budget (ms) | Direct samples A / B | Missed probes A / B |
+| --- | --- | ---: | ---: | --- | --- |
+| [143](m3-locked-143.csv) | 65854 / 85869 | 409344 | 35681280 | 178 / 223 | 10 / 4 |
+| [144](m3-locked-144.csv) | 28542 / 36114 | 395616 | 15937728 | 114 / 136 | 1 / 0 |
+
+The first result exceeded the five-hour cap and stopped at admission. The second fit, but the following attempt stopped before the private transport opened. Neither contributes a completed full-size run. Both endpoints removed their temporary containers.
