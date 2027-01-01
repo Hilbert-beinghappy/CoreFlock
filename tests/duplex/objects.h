@@ -852,7 +852,7 @@ static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char 
                      struct pool_key k, const unsigned char *expected)
 {
     const int tx = t->role == k.sender;
-    const unsigned ref = pool_wire(k.operation,k.sender);
+    const unsigned ref = pool_wire(k.slots,k.operation,k.sender);
     if (!ref || (tx && !sparse_check(limit,p,expected))) return 0;
     const int fd = tx ? t->f.dw : t->f.dr;
     for (unsigned pos=0; pos<2097152; pos+=16384) {
@@ -889,9 +889,9 @@ static int sparse_run(struct swap_trial *t, unsigned char **scratch, unsigned ba
             for (unsigned h=0; h<2; ++h)
                 if (!sparse_check(limit,t->slots[h],v[h].updated)) return 0;
         if (!confirm_step(t,limit,cursor,CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
-        struct pool_key k = {t->generation,11,3,7,1,op,1};
+        struct pool_key k = {t->generation,11,3,7,1,op,1,384};
         if (i < 2) {
-            if (!sparse_generate(t,limit,*scratch,&v[j],pool_block(op,1)) ||
+            if (!sparse_generate(t,limit,*scratch,&v[j],pool_block(384,op,1)) ||
                 !pool_move(t,limit,owner ? *scratch : old,k,v[j].original)) return 0;
         } else {
             const unsigned char *out = i == 4 ? v[1].updated : u[j].updated;
@@ -964,7 +964,7 @@ static int exchange_pool(struct swap_trial *t, struct deadline limit, unsigned o
                          unsigned char *old, unsigned char *scratch, const unsigned char *out,
                          const unsigned char *in, uint64_t *blocked)
 {
-    const struct pool_key key = {t->generation,11,3,7,1,op,t->role};
+    const struct pool_key key = {t->generation,11,3,7,1,op,t->role,384};
     struct pool_transfer rx = {t,limit,scratch,key,in,0,0};
     rx.key.sender = 3u-t->role;
     pthread_t thread;
@@ -997,7 +997,7 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
         if (!hold_signal(t,limit,pass+1,1,9) || !hold_signal(t,limit,pass+1,2,9)) return 0;
         uint64_t group = 0;
         for (unsigned i=0; i<n; ++i) {
-            const unsigned op = pass ? matched_swap(i) : matched_fill(i);
+            const unsigned op = pass ? matched_swap(384,i) : matched_fill(384,i);
             uint64_t started,finished,blocked = 0;
             if (!sample_ms(&started)) return 0;
             const uint32_t left = remaining(limit.start,started,limit.budget);
@@ -1007,8 +1007,8 @@ static int calibration_run(struct swap_trial *t, unsigned char *base, unsigned n
             waits = (struct poll_times){0};
             if (!confirm_ticket(t,operation,full_ticket(cursor,2),CF_REQUEST_RESERVED,CF_RECEIVING)) return 0;
             if (!pass) {
-                const struct pool_key key = {t->generation,11,3,7,1,op,1};
-                if (!sparse_generate(t,operation,scratch,&v[i],pool_block(op,1)) ||
+                const struct pool_key key = {t->generation,11,3,7,1,op,1,384};
+                if (!sparse_generate(t,operation,scratch,&v[i],pool_block(384,op,1)) ||
                     !pool_move(t,operation,owner ? scratch : stable[i],key,v[i].original)) return 0;
             } else if (!exchange_pool(t,operation,op,stable[i],scratch,
                                        owner ? u[i].updated : v[i].original,
@@ -1091,8 +1091,8 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
     const struct ping expected = packet(t->generation,draw,1,phase+1);
     if (memcmp(&request,&expected,sizeof request)) return 0;
     const unsigned op = dependency_pick(phase,draw);
-    const unsigned target = pool_block(op,2);
-    if (!op || target >= 768 || pool_version(op,2) != phase+1) return 0;
+    const unsigned target = pool_block(384,op,2);
+    if (!op || target >= 768 || pool_version(384,op,2) != phase+1) return 0;
     unsigned slot = 384;
     for (unsigned i=0; i<384; ++i) {
         if (directory[i] == target) {
@@ -1111,7 +1111,7 @@ static int dependency_read(struct swap_trial *t, struct deadline limit, unsigned
     const uint64_t held = owner ? t->meter->received[1] : t->meter->bytes[1];
     if (held != before) return 0;
     const unsigned state = dependency_next(1,op,op,held-before,1);
-    const struct pool_key key = {t->generation,11,4,7,1,op,2};
+    const struct pool_key key = {t->generation,11,4,7,1,op,2,384};
     if (state != 2 || !hold_signal(t,d,op,1,2) ||
         !pool_move(t,d,owner ? scratch : stable[slot],key,digest)) return 0;
     const uint64_t after = owner ? t->meter->received[1] : t->meter->bytes[1];
@@ -1148,7 +1148,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
         for (unsigned i=0; i<384; ++i) {
             const uint64_t sent = t->meter->bytes[1], received = t->meter->received[1];
             const unsigned op = 384*phase+i+1, x = full_slot(t->role,phase,i);
-            const unsigned a = pool_block(op,1), b = phase ? pool_block(op,2) : 0;
+            const unsigned a = pool_block(384,op,1), b = phase ? pool_block(384,op,2) : 0;
             uint64_t start,blocked = 0;
             if (x >= 384 || a >= 768 || b >= 768 || !sample_ms(&start)) return 0;
             const uint32_t left = remaining(limit.start,start,limit.budget);
@@ -1157,7 +1157,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             if (!d.budget || !confirm_ticket(t,d,full_ticket(op,2),CF_REQUEST_RESERVED,CF_RECEIVING))
                 return trial_abort(t->meter,d,op,1);
             if (!phase) {
-                const struct pool_key key = {t->generation,11,3,7,1,op,1};
+                const struct pool_key key = {t->generation,11,3,7,1,op,1,384};
                 if (!sparse_generate(t,d,scratch,&table[a],a)) return trial_abort(t->meter,d,op,2);
                 if (!pool_move(t,d,owner ? scratch : stable[x],key,table[a].original)) return trial_abort(t->meter,d,op,3);
             } else {
@@ -1194,7 +1194,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
         }
         for (unsigned i=0; i<384; ++i) {
             const unsigned x = full_slot(t->role,phase,i), op = phase*384+i+1;
-            const unsigned id = !phase && owner ? i : pool_block(op,owner ? 2u : 1u);
+            const unsigned id = !phase && owner ? i : pool_block(384,op,owner ? 2u : 1u);
             if (x >= 384 || id >= 768 || directory[x] != id ||
                 !sparse_check(limit,stable[x],phase ? table[id].updated : table[id].original))
                 return 0;

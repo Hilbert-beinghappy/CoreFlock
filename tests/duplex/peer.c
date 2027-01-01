@@ -402,15 +402,15 @@ static int route_check(void)
     unsigned a[384], b[384], cursor = 1;
     for (unsigned i=0; i<384; ++i) {
         a[i] = i;
-        b[i] = pool_block(i+1,1);
+        b[i] = pool_block(384,i+1,1);
     }
     for (unsigned pass=1; pass<=2; ++pass) {
         for (unsigned side=0; side<=1; ++side) {
             for (unsigned i=0; i<384; ++i) {
                 const unsigned x = full_slot(1,pass,i), y = full_slot(2,pass,i);
                 const unsigned op = 384*pass+1+i;
-                if (x >= 384 || y >= 384 || a[x] != pool_block(op,1) ||
-                    b[y] != pool_block(op,2)) return 1;
+                if (x >= 384 || y >= 384 || a[x] != pool_block(384,op,1) ||
+                    b[y] != pool_block(384,op,2)) return 1;
                 const unsigned id = side ? b[y] : a[x];
                 if (id != cf_visit(384,pass,side,i)) return 1;
                 struct cf_progress_record e = {3,cursor,id,pass,2,side ? a[x] : UINT32_MAX,2*side,1};

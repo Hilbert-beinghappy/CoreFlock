@@ -1167,3 +1167,96 @@ theorem totals :
     3248+32+64+768*32+2*64 = 28048 ∧
     3248+768*2103296 = 1615334576 ∧ 3248+386*2103296 = 811875504 := by decide
 end Dependency
+
+namespace LargeFrame
+def wire (op sender : Nat) :=
+  if 1 ≤ op ∧ op ≤ 1536 ∧ sender = 1 then op
+  else if 1537 ≤ op ∧ op ≤ 4608 ∧ 1 ≤ sender ∧ sender ≤ 2
+    then 1536 + 2*(op-1537) + sender else 0
+
+theorem bound (o s : Nat) : wire o s ≤ 7680 := by
+  unfold wire
+  split <;> try split
+  all_goals omega
+
+theorem unique (o s p t : Nat) (h : wire o s ≠ 0) (k : wire o s = wire p t) :
+    o = p ∧ s = t := by
+  unfold wire at *
+  split at h <;> repeat' split at k
+  all_goals repeat' split at h
+  all_goals omega
+
+theorem fill (o : Nat) (a : 1 ≤ o) (b : o ≤ 1536) :
+    wire o 1 = o ∧ wire o 2 = 0 := by
+  simp [wire,a,b]
+  omega
+
+theorem pair (o : Nat) (a : 1537 ≤ o) (b : o ≤ 4608) :
+    1536 < wire o 1 ∧ wire o 1 + 1 = wire o 2 := by
+  unfold wire
+  repeat' split
+  all_goals omega
+
+theorem bytes : 7680*128*48 = 47185920 ∧ 7680*2097152 = 16106127360 := by decide
+end LargeFrame
+
+namespace LargeFrame
+def block (o s : Nat) :=
+  if o ≤ 1536 then 1535+o
+  else if o ≤ 3072 then
+    if s = 1 then o-1537 else 1536+(5*(o-1537)+1)%1536
+  else if s = 1 then 3071-(o-3073) else (7*(o-3073)+3)%1536
+
+def version (o s : Nat) := if o ≤ 1536 ∨ (o ≤ 3072 ∧ s = 2) then 1 else 2
+def slot (o : Nat) := if o ≤ 1536 then o else 1537
+
+theorem layout (o s : Nat) (h : wire o s ≠ 0) :
+    block o s < 3072 ∧ 1 ≤ slot o ∧ slot o ≤ 1537 ∧
+    (version o s = 1 ∨ version o s = 2) := by
+  have valid : 1 ≤ o ∧ o ≤ 4608 := by
+    unfold wire at h
+    split at h <;> try split at h
+    all_goals omega
+  unfold block version slot
+  repeat' split
+  all_goals omega
+
+theorem sides (o : Nat) (a : 1537 ≤ o) (b : o ≤ 4608) :
+    block o 1 ≠ block o 2 ∧ version o 1 = 2 := by
+  unfold block version
+  repeat' split
+  all_goals omega
+
+theorem fillSlot (o : Nat) (a : 1 ≤ o) (b : o ≤ 1536) :
+    block o 1 = 1536 + (slot o - 1) ∧ version o 1 = 1 := by
+  simp [block,slot,version,b]
+  omega
+end LargeFrame
+
+namespace LargeMatched
+def fill (i : Nat) := if i < 1536 then 1 + ((5*i+1)%1536) else 0
+def swap (i : Nat) := if i < 1536 then 1537+i else 0
+
+theorem bounds (i : Nat) (h : i < 1536) :
+    1 ≤ fill i ∧ fill i ≤ 1536 ∧ 1537 ≤ swap i ∧ swap i ≤ 3072 := by
+  simp [fill,swap,h]
+  omega
+
+theorem same (i : Nat) (h : i < 1536) :
+    LargeFrame.block (fill i) 1 = LargeFrame.block (swap i) 2 ∧
+    LargeFrame.block (swap i) 1 = i := by
+  have a := bounds i h
+  unfold LargeFrame.block
+  rw [ite_eq_left a.2.1,ite_eq_right (by omega : ¬swap i ≤ 1536),ite_eq_left a.2.2.2]
+  simp [fill,swap,h,show ¬1537+i ≤ 1536 by omega,show 1537+i ≤ 3072 by omega]
+  all_goals omega
+
+theorem unique (i j : Nat) (a : i < 1536) (b : j < 1536) (h : fill i = fill j) :
+    i = j := by
+  simp [fill,a,b] at h
+  omega
+
+theorem groups (i : Nat) (h : i < 96) : i / 32 < 3 ∧ (i / 32)*32 + i%32 = i := by omega
+theorem reject (i : Nat) (h : 1536 ≤ i) : fill i = 0 ∧ swap i = 0 := by
+  simp [fill,swap,Nat.not_lt.mpr h]
+end LargeMatched

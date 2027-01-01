@@ -552,3 +552,9 @@ Run 126 used GCC release SHA-256 `68bd4c5d656ac9cdee60f83879dd580fd0e94a06b1c0f7
 All 768 regular transfer records and 24 groups matched on both endpoints. A sent 101,744 control bytes and 1,615,334,576 data bytes. B sent 28,048 and 811,875,504 respectively. Both endpoints reported 822,083,584 locked bytes and zero mapping swap at both snapshots. Peaks were 844,103,680 and 833,024,000 bytes. Durations were 2,062.175 and 2,066.443 seconds. All 1,215 A and 1,532 B path observations were direct. A had nine probe intervals without the expected TSMP reply. Cleanup succeeded.
 
 The formal checks cover selection, version, acceptance rules, time bounds and byte arithmetic. The in-process checker and counter observations test withholding at runtime. This trial keeps B alive and does not establish recovery after loss of its only copy.
+
+### M3 frame layout and matched routes
+
+Batch duplex-ci-84 checked both fixed pool widths offline. At 1,536 slots the initial fill and two exchange passes use 4,608 operations with 7,680 distinct directed transfers. The planned payload is 16,106,127,360 bytes plus 47,185,920 bytes of chunk headers. These counts exclude control and transport overhead. The fixture enumerated every 16 KiB span, rejected a one-bit change in each of its twelve header fields and checked that each matched fill names the block returned by the corresponding first exchange. The pool width is a local configuration parameter. Both ends must use the same profile.
+
+B audited 372 Lean declarations. A passed 517 CBMC checks, all 80 coverage goals, GCC and Clang debug and release tests and the sanitizer controls. The thread control detected the injected race after startup layout retries. These are offline checks. No M3 payload traversed the network in this batch.

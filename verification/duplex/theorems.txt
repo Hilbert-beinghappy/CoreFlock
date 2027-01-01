@@ -357,3 +357,16 @@ Dependency.release
 Dependency.noPayload
 Dependency.ceiling
 Dependency.totals
+LargeFrame.bound
+LargeFrame.unique
+LargeFrame.fill
+LargeFrame.pair
+LargeFrame.bytes
+LargeFrame.layout
+LargeFrame.sides
+LargeFrame.fillSlot
+LargeMatched.bounds
+LargeMatched.same
+LargeMatched.unique
+LargeMatched.groups
+LargeMatched.reject

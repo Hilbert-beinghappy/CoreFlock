@@ -221,10 +221,13 @@ void check_duplex(void)
         advanced == (s == 5 ? 2 : s+1)), "duplex.sequence_guard");
     __CPROVER_assert(!n || n >= 1152 || full_ticket(n,5)+1 == full_ticket(n+1,2),
                      "duplex.sequence_next");
-    const struct pool_key pool = {g,11,3,7,1,n,s};
-    const unsigned wire_id = pool_wire(n,s);
-    __CPROVER_assert(wire_id <= 1920 && (!wire_id || pool_block(n,s) < 768), "duplex.pool_range");
-    __CPROVER_assert(!wire_id || wire_id != pool_wire(lane,bytes) ||
+    _Bool large_pool;
+    __CPROVER_havoc_object(&large_pool);
+    const unsigned slots = large_pool ? 1536u : 384u;
+    const struct pool_key pool = {g,11,3,7,1,n,s,slots};
+    const unsigned wire_id = pool_wire(slots,n,s);
+    __CPROVER_assert(wire_id <= 5*slots && (!wire_id || pool_block(slots,n,s) < 2*slots), "duplex.pool_range");
+    __CPROVER_assert(!wire_id || wire_id != pool_wire(slots,lane,bytes) ||
         (n == lane && s == bytes), "duplex.pool_unique");
     const unsigned pool_next = pool_end(pool,pos,hdr);
     const struct span_header expected_pool = pool_span(pool,pos);
@@ -243,13 +246,13 @@ void check_duplex(void)
     __CPROVER_assert((physical < 392) == (g && g <= 2 && n < 3), "duplex.lock_range");
     __CPROVER_assert(physical >= 392 || physical != locked_slot(g,s) || n == s, "duplex.lock_unique");
     __CPROVER_assert(physical >= 392 || physical*2097152u+2097151u < 822083584u, "duplex.lock_fit");
-    const unsigned fill_op = matched_fill(n), swap_id = matched_swap(n);
-    __CPROVER_assert(n >= 384 || (fill_op && fill_op <= 384 && swap_id == 385+n),
+    const unsigned fill_op = matched_fill(slots,n), swap_id = matched_swap(slots,n);
+    __CPROVER_assert(n >= slots || (fill_op && fill_op <= slots && swap_id == slots+1+n),
                      "duplex.matched_range");
-    __CPROVER_assert(n < 384 || (!fill_op && !swap_id), "duplex.matched_invalid");
-    __CPROVER_assert(n >= 384 || (pool_block(fill_op,1) == pool_block(swap_id,2) &&
-        pool_block(swap_id,1) == n), "duplex.matched_block");
-    __CPROVER_assert(!fill_op || matched_fill(g) != fill_op || n == g, "duplex.matched_unique");
+    __CPROVER_assert(n < slots || (!fill_op && !swap_id), "duplex.matched_invalid");
+    __CPROVER_assert(n >= slots || (pool_block(slots,fill_op,1) == pool_block(slots,swap_id,2) &&
+        pool_block(slots,swap_id,1) == n), "duplex.matched_block");
+    __CPROVER_assert(!fill_op || matched_fill(slots,g) != fill_op || n == g, "duplex.matched_unique");
     const unsigned calibration = calibration_step(n,g,s,lane);
     __CPROVER_assert(!calibration || ((n == 8 || n == 96) && g && g <= 2*n && lane == 1 &&
         calibration == g+1 && full_ticket(g,5) == 4*g+1), "duplex.cal_progress");
@@ -287,7 +290,7 @@ void check_duplex(void)
                      "duplex.route_range");
     __CPROVER_assert(route_slot >= 384 || route_slot*2097152u+2097152u <= 805306368u,
                      "duplex.route_extent");
-    __CPROVER_assert(s >= 384 || pool_block(385u+full_slot(1,2,s),2) == pool_block(769u+s,1),
+    __CPROVER_assert(s >= 384 || pool_block(384,385u+full_slot(1,2,s),2) == pool_block(384,769u+s,1),
                      "duplex.route_return");
     const uint32_t work = trial_work(g,n,s,lane);
     const uint64_t total = 36ULL*g+72ULL*n+3ULL*s;
@@ -307,8 +310,8 @@ void check_duplex(void)
     const unsigned pick = dependency_pick(n,g);
     __CPROVER_assert((pick != 0) == (n < 2), "duplex.pick_valid");
     __CPROVER_assert(!pick || (pick >= 385 && pick <= 1152 &&
-        pool_version(pick,2) == n+1 && pool_block(pick,2) < 768 &&
-        (pool_block(pick,2) >= 384) == (n == 0)), "duplex.pick_target");
+        pool_version(384,pick,2) == n+1 && pool_block(384,pick,2) < 768 &&
+        (pool_block(384,pick,2) >= 384) == (n == 0)), "duplex.pick_target");
     const unsigned read_state = dependency_next(n,g,s,tx,lane);
     __CPROVER_assert((read_state == 3) == (n == 2 && g == s && g >= 385 && g <= 1152 &&
         tx == 2103296 && lane == 1), "duplex.read_commit");
@@ -346,8 +349,10 @@ void check_duplex(void)
     __CPROVER_cover(physical == 384);
     __CPROVER_cover(sparse == 6);
     __CPROVER_cover(n == 5 && g == 388 && s == 1 && !sparse);
+    __CPROVER_cover(wire_id == 7680 && pool_next == 2097152);
+    __CPROVER_cover(slots == 1536 && n == 1535 && fill_op);
     __CPROVER_cover(wire_id == 1 && pool_next == 16384);
-    __CPROVER_cover(wire_id == 1920 && pool_next == 2097152);
+    __CPROVER_cover(slots == 384 && wire_id == 1920 && pool_next == 2097152);
     __CPROVER_cover(ref_full == 4609 && advanced == CF_IDLE);
     __CPROVER_cover(n == 769 && s == 2 && g == 385 && lane == 2 && bytes == 1 && !advanced);
     __CPROVER_cover(quarantine == 1);
