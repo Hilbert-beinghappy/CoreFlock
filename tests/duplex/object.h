@@ -86,10 +86,10 @@ static inline unsigned matched_swap(unsigned n, unsigned i)
     return (n == 384 || n == 1536) && i < n ? n+1u+i : 0;
 }
 
-static inline unsigned calibration_step(unsigned count, unsigned cursor, unsigned op, unsigned ready)
+static inline unsigned calibration_step(unsigned slots, unsigned count, unsigned cursor, unsigned op, unsigned ready)
 {
-    if ((count != 8 && count != 96) || !cursor || cursor > 2*count || ready != 1) return 0;
-    const unsigned expected = cursor <= count ? matched_fill(384,cursor-1) : matched_swap(384,cursor-1-count);
+    if ((slots != 384 && slots != 1536) || (count != 8 && count != 96) || !cursor || cursor > 2*count || ready != 1) return 0;
+    const unsigned expected = cursor <= count ? matched_fill(slots,cursor-1) : matched_swap(slots,cursor-1-count);
     return op == expected ? cursor+1 : 0;
 }
 
@@ -99,9 +99,10 @@ static inline unsigned sparse_step(unsigned cursor, unsigned op, unsigned ready)
     return cursor && cursor <= 5 && ready == 1 && ops[cursor-1] == op ? cursor+1 : 0;
 }
 
-static inline unsigned manifest_offset(unsigned block, unsigned version)
+static inline unsigned manifest_offset(unsigned slots, unsigned block, unsigned version)
 {
-    if (block >= 768 || !version || version > 2) return 49152;
+    if (slots != 384 && slots != 1536) return UINT32_MAX;
+    if (block >= 2*slots || !version || version > 2) return 128*slots;
     return block*64u+(version-1u)*32u;
 }
 

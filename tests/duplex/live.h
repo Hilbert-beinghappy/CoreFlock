@@ -120,7 +120,7 @@ static inline unsigned alarm_seconds(unsigned mode)
 
 static inline unsigned session_alarm(unsigned mode)
 {
-    return mode == 27 ? 1800u : alarm_seconds(mode);
+    return mode == 27 || mode == 30 ? 1800u : alarm_seconds(mode);
 }
 
 static inline unsigned trial_workload(unsigned mode)

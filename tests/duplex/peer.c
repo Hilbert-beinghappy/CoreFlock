@@ -324,7 +324,9 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if ((report >= 14 && report <= 21) &&
         !interrupted_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report)) return 1;
     if (report >= 25 && !locked_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],
-                                      report == 28 ? 384u : report == 27 ? 96u : report == 26 ? 8u : 0u)) return 1;
+                                      report >= 29 ? 1536u : 384u,
+                                      report == 28 ? 384u : report == 27 || report == 30 ? 96u :
+                                      report == 26 || report == 29 ? 8u : 0u)) return 1;
     if (report == 24 && !sparse_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
     if (report && printf("bytes=%llu,%llu\n",(unsigned long long)mtr.bytes[0],
@@ -334,7 +336,7 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 28) return 2;
+    if (report < 0 || report > 30) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
     alarm(report == 28 ? plan.work/1000u+30u : session_alarm((unsigned)report));
@@ -482,6 +484,8 @@ int main(int argc, char **argv)
         mode = !strcmp(argv[3],"sparse") ? 24 : !strcmp(argv[3],"locked") ? 25 : 0;
         if (!strcmp(argv[3],"matched8")) mode = 26;
         if (!strcmp(argv[3],"matched96")) mode = 27;
+        if (!strcmp(argv[3],"large8")) mode = 29;
+        if (!strcmp(argv[3],"large96")) mode = 30;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }
