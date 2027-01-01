@@ -653,3 +653,20 @@ Remote Linux AMD64 batch duplex-ci-99 audited 430 declarations, passed 618 CBMC 
 | Missed probes | 100 | 44 |
 
 The endpoints exchanged 15 GiB of payload. The application data counters also include 128 headers of 48 bytes per directed block and 3,248 warmup bytes per endpoint. All classified samples were direct. A missed probe does not establish the path during that interval. Both processes returned success after the wipe, unlock and unmap checks. The temporary engines or containers and forwarding were cleaned up. This is a functional guest result. The snapshots cannot establish continuous Windows physical residency. The independent failure, recovery and adaptive-granularity trials remain separate.
+
+### Independent 6 GiB dependency trial
+
+The `half-dependency` mode uses the same mapping and half-MiB receiver bounds as `half-formal`. The test stops after initial fill and the first exchange pass. Each barrier seals both directories before the verifier draws a target from B's exclusive set. A checks an independent local block. B reports the requested length and digest while withholding the content. The data counters must stay unchanged and A must find no pending payload. Release reuses the selected operation under read attempt 4, with acknowledgement tags disjoint from the original exchange. Full receipt and digest verification are required before a single successful completion. A second completion is rejected and the scratch slot is wiped.
+
+Linux AMD64 duplex-ci-101 audited 437 Lean declarations, passed 625 CBMC checks, covered 97 goals and passed the four build configurations and sanitizer controls. The thread control detected the injected race after startup retries. The release SHA-256 was `2862986b63447171e8bcb0f02416c69f2e14676eb5898362f852b8e9b065adb1`.
+
+Following [calibration 153](m3-locked-153.csv), run 154 stopped on a relay observation at B. [Calibration 155](m3-locked-155.csv) measured group maxima of 27,797 and 37,906 ms. With 355,136 ms for local work, two 30-second checks, a threefold margin and 240,000 ms setup, the independent window was 10,946,640 ms.
+
+Both logs from run 156 matched on all 3,072 normal operations, 96 groups and these two separate reads.
+
+| Sealed directory | Operation | Block | Version | Payload while held (B) | Payload after release (B) | Completions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial fill | 3034 | 2878 | 1 | 0 | 2097152 | 1 |
+| First exchange pass | 3844 | 792 | 2 | 0 | 2097152 | 1 |
+
+A and B sent 495,088 and 298,384 control bytes and 6,461,328,560 and 3,234,872,496 data bytes including warmup and headers. Each endpoint reported 3,288,334,336 bytes resident and locked at both checks and zero sampled swap. Peaks were 3,308,199,936 and 3,304,714,240 bytes. Local intervals were 4,482.792 and 4,485.878 seconds. The observers recorded 2,439 and 3,051 direct samples with 95 and 57 missed probes. Both workers exited successfully and the temporary environments were removed. This trial tests withholding and release while the provider remains available. Loss of the sole provider requires a separate trial.

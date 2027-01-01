@@ -1651,3 +1651,77 @@ theorem controls (n : Nat) :
     3296+256*n+n*4*16 = 3296+320*n ∧ 3296+64*n+2*n*4*16 = 3296+192*n ∧
     445744+3072*4*16 = 642352 ∧ 150832+4608*4*16 = 445744 := by omega
 end HalfMiB
+
+namespace LargeDependency
+
+def pick (phase draw : Nat) :=
+  if phase < 2 then 1537 + 1536*phase + draw%1536 else 0
+
+theorem target (p d : Nat) (hp : p < 2) :
+    let op := pick p d
+    1537 ≤ op ∧ op ≤ 4608 ∧ LargeFrame.version op 2 = p+1 ∧
+    (if p = 0 then 1536 ≤ LargeFrame.block op 2 ∧ LargeFrame.block op 2 < 3072
+     else LargeFrame.block op 2 < 1536) := by
+  dsimp only [pick,LargeFrame.version,LargeFrame.block]
+  repeat' split
+  all_goals omega
+
+def next (state op reply bytes verified : Nat) :=
+  if 1537 ≤ op ∧ op ≤ 4608 ∧ op = reply ∧ verified = 1 then
+    if state = 1 ∧ bytes = 0 then 2
+    else if state = 2 ∧ bytes = 2103296 then 3 else 0
+  else 0
+
+theorem release (s o r n v : Nat) :
+    next s o r n v = 3 ↔ 1537 ≤ o ∧ o ≤ 4608 ∧ o = r ∧
+    v = 1 ∧ s = 2 ∧ n = 2097152 + 128*48 := by
+  unfold next
+  repeat' split
+  all_goals omega
+
+theorem noPayload (o r v : Nat) : next 1 o r 0 v ≠ 3 ∧ next 3 o r 2103296 v = 0 := by
+  unfold next
+  repeat' split
+  all_goals omega
+
+def work (f x l setup : Nat) :=
+  let total := 144*f + 144*x + 3*l + 180000
+  if 0 < f ∧ 0 < x ∧ 0 < l ∧ setup + total ≤ 18000000 then total - 30000 else 0
+
+theorem ceiling (f x l setup : Nat) (h : work f x l setup ≠ 0) :
+    setup + work f x l setup + 30000 ≤ 18000000 ∧
+    work f x l setup + 30000 = 3*(48*f+48*x+l+60000) := by
+  unfold work at *
+  dsimp only at *
+  split at h
+  · rename_i ok
+    rw [ite_eq_left ok]
+    omega
+  · contradiction
+
+def readTag (i p : Nat) := if HalfMiB.tag i p = 0 then 0 else HalfMiB.tag i p + 262144
+
+theorem disjoint (i p j q : Nat) (h : readTag i p ≠ 0) :
+    readTag i p ≠ HalfMiB.tag j q ∧ readTag i p ≤ 454656 := by
+  have a : HalfMiB.tag i p ≠ 0 := by unfold readTag at h; split at h <;> omega
+  have b := (HalfMiB.separate i p 1 1 a).2
+  have c : HalfMiB.tag j q ≤ 192512 := by
+    by_cases k : HalfMiB.tag j q = 0
+    · omega
+    exact (HalfMiB.separate j q 1 1 k).2
+  unfold readTag
+  split <;> omega
+
+theorem unique (i p j q : Nat) (a : readTag i p ≠ 0) (h : readTag i p = readTag j q) :
+    i = j ∧ p = q := by
+  unfold readTag at *
+  apply HalfMiB.distinct
+  · split at a <;> omega
+  · split at a <;> repeat' split at h
+    all_goals omega
+
+theorem totals :
+    3248+32+64+3072*96+3072*32+2*48+1538*64 = 495088 ∧
+    3248+32+64+3072*32+2*64+3072*64 = 298384 ∧
+    3248+3072*2103296 = 6461328560 ∧ 3248+1538*2103296 = 3234872496 := by decide
+end LargeDependency

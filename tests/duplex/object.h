@@ -16,23 +16,25 @@ static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
     return op+1;
 }
 
-static inline unsigned dependency_pick(unsigned phase, unsigned draw)
+static inline unsigned dependency_pick(unsigned slots, unsigned phase, unsigned draw)
 {
-    return phase < 2 ? 385u + 384u*phase + draw%384u : 0;
+    return (slots == 384 || slots == 1536) && phase < 2 ? slots+1 + slots*phase + draw%slots : 0;
 }
 
-static inline unsigned dependency_next(unsigned state, unsigned op, unsigned reply,
+static inline unsigned dependency_next(unsigned slots, unsigned state, unsigned op, unsigned reply,
                                        uint64_t bytes, unsigned verified)
 {
-    if (op < 385 || op > 1152 || op != reply || verified != 1) return 0;
+    if ((slots != 384 && slots != 1536) || op <= slots || op > 3*slots || op != reply || verified != 1) return 0;
     if (state == 1 && !bytes) return 2;
     return state == 2 && bytes == 2103296 ? 3u : 0u;
 }
 
-static inline unsigned dependency_work(unsigned f, unsigned x, unsigned local, unsigned setup)
+static inline unsigned dependency_work(unsigned slots, unsigned f, unsigned x, unsigned local, unsigned setup)
 {
-    const uint64_t total = 36ULL*f + 36ULL*x + 3ULL*local + 180000;
-    return f && x && local && total+setup <= 7200000 ? (unsigned)(total-30000) : 0;
+    if (slots != 384 && slots != 1536) return 0;
+    const unsigned cap = slots == 1536 ? 18000000u : 7200000u;
+    const uint64_t total = (slots == 1536 ? 144ULL : 36ULL)*(f+(uint64_t)x) + 3ULL*local + 180000;
+    return f && x && local && total+setup <= cap ? (unsigned)(total-30000) : 0;
 }
 
 static inline unsigned trial_work(unsigned slots, unsigned f, unsigned x, unsigned local, unsigned setup)
