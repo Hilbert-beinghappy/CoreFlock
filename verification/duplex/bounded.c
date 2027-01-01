@@ -425,6 +425,12 @@ void check_duplex(void)
     __CPROVER_assert(!g || !n || n > 1536 ||
         (lost_version(g,g,1537,pool_block(1536,n,1)) == pool_version(1536,n,1) &&
          !lost_version(g,g,1537,n-1)), "duplex.loss_sealed");
+    __CPROVER_assert(page_present(tx) == ((tx & 0xff00000000000000ULL) ==
+        0x8100000000000000ULL), "duplex.page_flags");
+    const unsigned advance = page_advance(n,s);
+    __CPROVER_assert((advance != 0) == (n <= 802304 && !(n%512) && s == 512) &&
+        advance <= 802816 && !(advance%512), "duplex.page_scan");
+    __CPROVER_assert(page_file_offset(tx,n) < INT64_MAX-4096, "duplex.page_offset");
     const unsigned pick = dependency_pick(slots,n,g);
     __CPROVER_assert((pick != 0) == (n < 2), "duplex.pick_valid");
     __CPROVER_assert(!pick || (pick > slots && pick <= 3*slots &&
@@ -465,6 +471,8 @@ void check_duplex(void)
     __CPROVER_cover(ch.level == 1 && level == 2 && gw.extra > gw.budget);
     __CPROVER_cover(ch.level && gw.cancelled && ch.blocked);
     __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
+    __CPROVER_cover(advance == 802816 && page_present(tx));
+    __CPROVER_cover(!advance && s == 511 && n == 802304);
     __CPROVER_cover(lost && lane == 1536);
     __CPROVER_cover(lost && lane == 3071);
     __CPROVER_cover(!lost && lane == 1536 && g && g != s && n == 1537);

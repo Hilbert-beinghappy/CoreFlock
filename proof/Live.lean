@@ -1937,3 +1937,34 @@ theorem partialTrace (o p t n b g : Nat) (h : n < p ∨ g ≠ 0) :
   split <;> omega
 
 end HostBacking
+
+namespace PageScan
+
+def good (flags : Nat) := if flags = 129 then 1 else 0
+
+theorem flags (v : Nat) (h : v < 256) :
+    good v = 1 ↔ v/128 = 1 ∧ v%2 = 1 ∧ (v/2)%64 = 0 := by
+  unfold good
+  split <;> omega
+
+def advance (index count : Nat) :=
+  if index < 802816 ∧ index%512 = 0 ∧ count = 512 then index+count else 0
+
+theorem block (i n : Nat) (h : advance i n ≠ 0) :
+    advance i n = i+512 ∧ i+512 ≤ 802816 ∧ (i+512)%512 = 0 := by
+  unfold advance at *
+  split at h
+  · rename_i yes
+    rw [ite_eq_left yes]
+    omega
+  · contradiction
+
+theorem complete (i : Nat) (h : i < 1568) :
+    advance (512*i) 512 = 512*(i+1) ∧ 1568*512*4096 = 3288334336 := by
+  unfold advance
+  split <;> omega
+
+theorem extent (a i : Nat) (ha : a < 18446744073709551616) (hi : i < 802816) :
+    (a/4096 + i)*8 + 4096 < 9223372036854775807 := by omega
+
+end PageScan

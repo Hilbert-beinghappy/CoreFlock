@@ -5,6 +5,21 @@
 #include "cf_authority.h"
 #include "cf_window.h"
 
+static inline int page_present(uint64_t entry)
+{
+    return (entry >> 56) == 129;
+}
+
+static inline unsigned page_advance(unsigned index, unsigned count)
+{
+    return index < 802816 && !(index%512) && count == 512 ? index+count : 0;
+}
+
+static inline uint64_t page_file_offset(uint64_t base, uint32_t index)
+{
+    return (base/4096+index)*8;
+}
+
 /* Only completed data-lane frames are counted. A zero cursor is terminal. */
 static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
     unsigned op, uint64_t sent, uint64_t received)
