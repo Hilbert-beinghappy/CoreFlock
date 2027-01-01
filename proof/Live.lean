@@ -1576,3 +1576,44 @@ theorem gap (s : FormalMeter.State) (t e f b c : Nat)
 theorem control (s : FormalMeter.State) (t e b : Nat) :
     step s t e 0 b = FormalMeter.step s 1 t e 30000 0 0 b := by simp [step]
 end EvenWrites
+
+namespace PoolCredit
+def request (l n : Nat) := if l = 1 then min n 4096 else n
+
+theorem extent (l n : Nat) : request l n ≤ n ∧ (l = 1 → request l n ≤ 4096) ∧
+    (l = 0 → request l n = n) := by
+  unfold request
+  split <;> omega
+
+theorem fragment : 4*request 1 16384 = 16384 ∧ request 1 48 = 48 := by decide
+
+theorem tick (s : FormalMeter.State) (t e b : Nat)
+    (h : (FormalMeter.step s 1 t e 30000 0 1 b).2 = 1) :
+    (FormalMeter.step s 1 t e 30000 0 1 b).1.data = e+1 := by
+  simpa using (FormalMeter.commit _ _ _ _ _ _ _ _ h).2.2.2
+
+def ack (id pos : Nat) :=
+  if 1 ≤ id ∧ id ≤ 7680 ∧ 1 ≤ pos ∧ pos ≤ 2097152 ∧ pos%262144 = 0
+  then 65536 + 8*(id-1) + pos/262144 else 0
+
+theorem range (id pos : Nat) :
+    (ack id pos ≠ 0 ↔ 1 ≤ id ∧ id ≤ 7680 ∧ 1 ≤ pos ∧ pos ≤ 2097152 ∧ pos%262144 = 0) ∧
+    (ack id pos = 0 ∨ 65536 < ack id pos ∧ ack id pos ≤ 126976) := by
+  unfold ack
+  split <;> omega
+
+theorem unique (i p j q : Nat) (a : ack i p ≠ 0) (b : ack i p = ack j q) :
+    i = j ∧ p = q := by
+  unfold ack at *
+  split at a <;> repeat' split at b
+  all_goals omega
+
+theorem bounded (p : Nat) (h : p < 2097152) (a : p%16384 = 0) :
+    (p/262144+1)*262144 ≤ 2097152 ∧
+    p+16384 ≤ (p/262144+1)*262144 ∧
+    (p+16384 = (p/262144+1)*262144 ↔ (p+16384)%262144 = 0) := by omega
+
+theorem controls (n : Nat) :
+    3296+256*n+n*8*16 = 3296+384*n ∧ 3296+64*n+2*n*8*16 = 3296+320*n ∧
+    445744+3072*8*16 = 838960 ∧ 150832+4608*8*16 = 740656 := by omega
+end PoolCredit

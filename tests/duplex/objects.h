@@ -865,6 +865,11 @@ static int pool_move(struct swap_trial *t, struct deadline limit, unsigned char 
         if (last && !tx && !sparse_check(limit,p,expected)) return 0;
         if (cf_receipt_result((struct cf_receipt){ref,pos,end,2097152,ref,16384,1,
             (unsigned)channels_open(t->f),1,last}) != 1u+last) return 0;
+        /* One control writer per receiver, one reader per sender. */
+        if (t->meter->credit && !(end%262144)) {
+            const uint32_t tag = credit_ack(ref,end);
+            if (!tag || !hold_signal(t,limit,ref,3u-k.sender,tag)) return 0;
+        }
     }
     return 1;
 }
@@ -1036,13 +1041,14 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
         }
     }
     const struct meter *m = t->meter;
+    const unsigned a = m->credit ? 384u : 256u, b = m->credit ? 320u : 64u;
     return cursor == 2*n+1 && m->bytes[1] == 3248u+(owner ? 2u : 1u)*n*2103296u &&
            m->received[1] == 3248u+(owner ? 1u : 2u)*n*2103296u &&
-           m->bytes[0] == 3296u+(owner ? 256u : 64u)*n &&
-           m->received[0] == 3296u+(owner ? 64u : 256u)*n;
+           m->bytes[0] == 3296u+(owner ? a : b)*n &&
+           m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit; };
 static struct full_plan plan;
 
 static int full_barrier(struct swap_trial *t, struct deadline limit, unsigned step)
@@ -1215,12 +1221,14 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
             m->received[0]+16 == (owner ? 28048u : 101744u) &&
             m->bytes[1] == (owner ? 1615334576u : 811875504u) &&
             m->received[1] == (owner ? 811875504u : 1615334576u);
-    if (slots == 1536)
+    if (slots == 1536) {
+        const unsigned a = m->credit ? 838960u : 445744u, b = m->credit ? 740656u : 150832u;
         return audit == 4609 && cursor == (owner ? 6145u : 1u) &&
-            m->bytes[0]+16 == (owner ? 445744u : 150832u) &&
-            m->received[0]+16 == (owner ? 150832u : 445744u) &&
+            m->bytes[0]+16 == (owner ? a : b) &&
+            m->received[0]+16 == (owner ? b : a) &&
             m->bytes[1] == (owner ? 9691991216ULL : 6461328560ULL) &&
             m->received[1] == (owner ? 6461328560ULL : 9691991216ULL);
+    }
     return audit == 1153 && cursor == (owner ? 1537u : 1u) &&
         m->bytes[0]+16 == (owner ? 113968u : 40240u) &&
         m->received[0]+16 == (owner ? 40240u : 113968u) &&
