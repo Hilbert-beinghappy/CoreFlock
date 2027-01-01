@@ -435,3 +435,7 @@ LargeDependency.ceiling
 LargeDependency.disjoint
 LargeDependency.unique
 LargeDependency.totals
+ProviderLoss.capacity
+ProviderLoss.extent
+ProviderLoss.sealed
+ProviderLoss.totals

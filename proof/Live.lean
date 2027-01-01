@@ -1725,3 +1725,36 @@ theorem totals :
     3248+32+64+3072*32+2*64+3072*64 = 298384 ∧
     3248+3072*2103296 = 6461328560 ∧ 3248+1538*2103296 = 3234872496 := by decide
 end LargeDependency
+
+namespace ProviderLoss
+
+def fits (blocks durable : Nat) :=
+  0 < blocks ∧ durable ≤ 1 ∧ blocks * (1 + durable) ≤ 3072
+
+theorem capacity : fits 3072 0 ∧ ¬ fits 3072 1 := by
+  unfold fits
+  omega
+
+def lost (epoch reply cursor id : Nat) :=
+  if 0 < epoch ∧ epoch = reply ∧ cursor = 1537 ∧ 1536 ≤ id ∧ id < 3072
+  then 1 else 0
+
+theorem extent (g r c i : Nat) : lost g r c i = 1 ↔
+    0 < g ∧ g = r ∧ c = 1537 ∧ 1536 ≤ i ∧ i < 3072 := by
+  unfold lost
+  split <;> omega
+
+theorem sealed (g o : Nat) (hg : 0 < g) (ho : 1 ≤ o ∧ o ≤ 1536) :
+    lost g g 1537 (LargeFrame.block o 1) = LargeFrame.version o 1 ∧
+    lost g g 1537 (o-1) = 0 := by
+  unfold lost LargeFrame.block LargeFrame.version
+  repeat' split
+  all_goals omega
+
+theorem totals :
+    3248+48+3072*96+1536*32 = 347360 ∧
+    3248+48+1536*96 = 150752 ∧ 150752+16 = 150768 ∧
+    3248+1536*2103296 = 3230665904 ∧
+    (3072-1536)*2097152 = 3221225472 := by decide
+
+end ProviderLoss

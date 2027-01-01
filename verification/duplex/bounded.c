@@ -341,6 +341,14 @@ void check_duplex(void)
     uint64_t tx,rx;
     __CPROVER_havoc_object(&tx);
     __CPROVER_havoc_object(&rx);
+    __CPROVER_assert(pool_fits(n,1) == (n && n <= 1536) &&
+        pool_fits(n,0) == (n && n <= 3072), "duplex.loss_capacity");
+    const unsigned lost = lost_version(g,s,n,lane);
+    __CPROVER_assert((lost == 1) == (g && s == g && n == 1537 && lane >= 1536 && lane < 3072),
+                     "duplex.loss_extent");
+    __CPROVER_assert(!g || !n || n > 1536 ||
+        (lost_version(g,g,1537,pool_block(1536,n,1)) == pool_version(1536,n,1) &&
+         !lost_version(g,g,1537,n-1)), "duplex.loss_sealed");
     const unsigned pick = dependency_pick(slots,n,g);
     __CPROVER_assert((pick != 0) == (n < 2), "duplex.pick_valid");
     __CPROVER_assert(!pick || (pick > slots && pick <= 3*slots &&
@@ -369,6 +377,9 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(lost && lane == 1536);
+    __CPROVER_cover(lost && lane == 3071);
+    __CPROVER_cover(!lost && lane == 1536 && g && g != s && n == 1537);
     __CPROVER_cover(half_id == 131074);
     __CPROVER_cover(half_id == 192512);
     __CPROVER_cover(ack_id == 65537);
