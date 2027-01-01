@@ -701,3 +701,9 @@ At 4 KiB per page the 6 GiB object has 1,572,864 logical indices. One 32-byte en
 The fixture stores two full 512-page halves in one process with an independent byte oracle. Each fixed level and the adaptive policy replay 256 forward requests, 256 reverse requests and 256 strided single-byte requests. Every window includes a cancelled proposal and an adjacent edit. Each moved pair and each requested page and its neighbors are compared, followed by a full scan per window. Only first use of newly imported data contributes to the useful-byte count. The adaptive levels after the windows are 2, 3 and 2. The saved-trip estimate halves the number of scan trips and assumes no saving for strided accesses.
 
 The golden rows give the selected policy (zero for adaptive), final level, exchanged page pairs and issued tickets. These are local correctness counts. The fixture has no transport or host residency evidence and supplies no latency measurements.
+
+### Guest and host observations in run 162
+
+The [short replay](m3-locked-162.csv) used the same release binary as run 159. Both workers completed eight fills and eight exchanges. The two mapping checks per worker showed 3,288,334,336 resident and locked bytes and zero sampled swap. Peaks were 3,303,837,696 bytes on A and 3,302,559,744 bytes on B. All 24 successful path samples were direct with no missed probes.
+
+Each host had no running WSL VM before observation. A temporary Windows Hyper-V VID trace on each host captured one version-zero event 5095 during the startup interval. Both events reported PinBackingPages equal to zero. Only aggregate counts and pin flags were retained. This temporal correlation does not bind a partition identifier to the worker or track individual pages. The guest results cannot establish physical pinning or rule out host paging. There is no positive observation of a page-out here. Both temporary traces, files and listeners were removed.
