@@ -445,3 +445,36 @@ theorem phases (pass side i : Nat) (p : pass = 1 ∨ pass = 2)
   simp only [a,b]
   rcases p with rfl | rfl <;> rcases s with rfl | rfl <;> exact ⟨rfl,rfl⟩
 end LargeDirectoryReplay
+
+namespace FullReclaim
+
+def result (stop last erased unlocked removed written checked bytes : Nat) :=
+  if stop ≤ last ∧ last ≤ erased ∧ erased ≤ unlocked ∧ unlocked ≤ removed ∧
+     removed ≤ written ∧ written ≤ checked ∧ bytes = 3221225472 then
+    if written - stop ≤ 5000000000 then 1 else 2
+  else 0
+
+theorem delivered (a b c d e f g n : Nat) :
+    result a b c d e f g n = 1 ↔
+    a ≤ b ∧ b ≤ c ∧ c ≤ d ∧ d ≤ e ∧ e ≤ f ∧ f ≤ g ∧ n = 786432*4096 ∧
+    f ≤ a + 5000000000 := by
+  unfold result
+  repeat' split
+  all_goals omega
+
+theorem late (a b c d e f g n : Nat) (h : result a b c d e f g n = 2) :
+    f > a + 5000000000 ∧ n = 3221225472 := by
+  unfold result at h
+  split at h
+  · split at h <;> omega
+  · contradiction
+
+theorem noOverlap (a b c d e f g n : Nat) (h : result a b c d e f g n ≠ 0) :
+    a ≤ d ∧ d ≤ e ∧ e ≤ f ∧ f ≤ g ∧ n = 3221225472 := by
+  unfold result at h
+  split at h <;> omega
+
+theorem slices (i : Nat) (h : i < 786432) :
+    i*4096 + 4096 ≤ 3221225472 ∧ i*4096 + 4096 ≤ 3288334336 := by omega
+
+end FullReclaim

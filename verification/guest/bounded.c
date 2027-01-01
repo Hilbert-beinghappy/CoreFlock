@@ -98,6 +98,12 @@ void check_guest(void)
     __CPROVER_assert(!next || !cf_progress(384,1,d,wrong), "guest.read_changed");
     struct reclaim_time t;
     __CPROVER_havoc_object(&t);
+    const unsigned delivery = full_reclaim(t,checked);
+    __CPROVER_assert(!delivery || (t.stop <= t.last && t.last <= t.erased &&
+        t.erased <= t.unlocked && t.unlocked <= t.removed && t.removed <= t.written &&
+        t.written <= t.checked && checked == 3221225472ULL), "guest.delivery");
+    __CPROVER_assert(!delivery || ((delivery == 1) == (t.written-t.stop <= 5000000000ULL)),
+        "guest.deadline");
     const unsigned reuse = reclaim_ok(t,checked);
     __CPROVER_assert(!reuse || (t.stop <= t.removed && t.erased <= t.removed &&
         t.removed <= t.written && t.written <= t.checked), "guest.release");
@@ -146,6 +152,8 @@ void check_guest(void)
     __CPROVER_cover(loan && stop == 1);
     __CPROVER_cover(loan && stop == 2);
     __CPROVER_cover(reuse && t.written > t.removed);
+    __CPROVER_cover(delivery == 1 && t.written-t.stop == 5000000000ULL && t.checked > t.written);
+    __CPROVER_cover(delivery == 2 && t.written-t.stop == 5000000001ULL);
     __CPROVER_cover(!reuse && checked == 16777215 && reclaim_ok(t,16777216));
     __CPROVER_cover(!reuse && checked == 16777216 && t.written < t.removed);
     __CPROVER_cover(d == 1535 && lx < 1536 && ly < 1536);

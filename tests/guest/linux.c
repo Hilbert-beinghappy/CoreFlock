@@ -313,6 +313,67 @@ static int stamp(uint64_t *ns)
     return 1;
 }
 
+static int local_receiver(int request, int release)
+{
+    const size_t bytes = 3221225472ULL;
+    struct reclaim_time t = {0};
+    uint64_t start;
+    if (locked_bytes() || !stamp(&start) ||
+        write(request,&start,sizeof start) != (ssize_t)sizeof start ||
+        read(release,&t,sizeof t) != (ssize_t)sizeof t || t.stop != start) return 1;
+    uint8_t *p = mmap(NULL,bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED || madvise(p,bytes,MADV_DONTDUMP) || madvise(p,bytes,MADV_NOHUGEPAGE) ||
+        mlock(p,bytes) || locked_bytes() != bytes) return 2;
+    memset(p,0xca,bytes);
+    int ok = stamp(&t.written);
+    const volatile uint8_t *view = p;
+    size_t count = 0;
+    while (count < bytes && view[count] == 0xca) ++count;
+    ok = ok && stamp(&t.checked);
+    explicit_bzero(p,bytes);
+    if (munlock(p,bytes) || munmap(p,bytes) || locked_bytes() || !ok) return 3;
+    const unsigned status = full_reclaim(t,count);
+    if (!status || dprintf(STDERR_FILENO,"local %u %zu %" PRIu64 " %" PRIu64 " %" PRIu64
+        " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",status,count,t.last-start,t.erased-start,
+        t.unlocked-start,t.removed-start,t.written-start,t.checked-start) < 0) return 4;
+    return status == 1 ? 0 : 5;
+}
+
+/* Only the original worker has the old mapping. The local request starts
+ * the clock before sending its first byte to that worker. */
+static int handoff(void)
+{
+    const size_t size = 3288334336ULL;
+    int request[2], release[2];
+    if (pipe(request) || pipe(release) || signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 0;
+    uint8_t *p = mmap(NULL,size,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED || madvise(p,size,MADV_DONTFORK) || madvise(p,size,MADV_DONTDUMP) ||
+        madvise(p,size,MADV_NOHUGEPAGE) || mlock(p,size) || locked_bytes() != size) return 0;
+    memset(p,0x35,size);
+    const volatile uint8_t *view = p;
+    const pid_t child = fork();
+    if (!child) {
+        close(request[0]);
+        close(release[1]);
+        _exit(local_receiver(request[1],release[0]));
+    }
+    close(request[1]);
+    close(release[0]);
+    struct reclaim_time t = {0};
+    int ok = child > 0 && read(request[0],&t.stop,sizeof t.stop) == (ssize_t)sizeof t.stop &&
+        view[size-1] == 0x35 && stamp(&t.last);
+    close(request[0]);
+    explicit_bzero(p,size);
+    for (size_t i=0; i<size; ++i) if (view[i]) ok = 0;
+    if (!stamp(&t.erased) || munlock(p,size) || locked_bytes() || !stamp(&t.unlocked)) ok = 0;
+    if (munmap(p,size) || !stamp(&t.removed)) ok = 0;
+    if (ok && write(release[1],&t,sizeof t) != (ssize_t)sizeof t) ok = 0;
+    close(release[1]);
+    int status;
+    return child > 0 && waitpid(child,&status,0) == child && WIFEXITED(status) &&
+        WEXITSTATUS(status) == 0 && ok;
+}
+
 static int reclaim(void)
 {
     const size_t size = 16777216;
@@ -478,6 +539,11 @@ int main(int argc, char **argv)
     if (!budget_examples(1) || !budget_examples(4)) return 28;
     struct rlimit lim;
     if (argc != 2 || sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim)) return 20;
+    if (!strcmp(argv[1],"handoff")) {
+        alarm(90);
+        return lim.rlim_cur == 3288334336ULL && lim.rlim_max == lim.rlim_cur &&
+            !locked_bytes() && handoff() ? 0 : 31;
+    }
     if (!strcmp(argv[1],"large")) {
         if (lim.rlim_cur != 3288334336ULL || lim.rlim_max != lim.rlim_cur || locked_bytes())
             return 20;

@@ -72,6 +72,14 @@ static inline unsigned reclaim_ok(struct reclaim_time t, uint64_t bytes)
         bytes == 16777216;
 }
 
+static inline unsigned full_reclaim(struct reclaim_time t, uint64_t bytes)
+{
+    if (t.stop > t.last || t.last > t.erased || t.erased > t.unlocked ||
+        t.unlocked > t.removed || t.removed > t.written || t.written > t.checked ||
+        bytes != 3221225472ULL) return 0;
+    return t.written-t.stop <= 5000000000ULL ? 1u : 2u;
+}
+
 static inline unsigned reloan_ok(unsigned reason, uint64_t prior, uint64_t current,
     uint64_t observed, unsigned refs, uint64_t locked, uint64_t scanned)
 {

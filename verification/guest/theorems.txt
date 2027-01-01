@@ -146,3 +146,7 @@ LargeDirectoryReplay.reads
 LargeDirectoryReplay.accepted
 LargeDirectoryReplay.changed
 LargeDirectoryReplay.phases
+FullReclaim.delivered
+FullReclaim.late
+FullReclaim.noOverlap
+FullReclaim.slices
