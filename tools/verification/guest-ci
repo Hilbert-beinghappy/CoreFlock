@@ -3,7 +3,13 @@
 set -euo pipefail
 umask 077
 export LC_ALL=C COREFLOCK_UNIT=guest
-test "$#" = 1 && [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,30}$ ]] || exit 64
+modes=(small full)
+if [[ $# == 2 && $2 == large ]]; then
+    modes+=(large)
+elif [[ $# != 1 ]]; then
+    exit 64
+fi
+[[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,30}$ ]] || exit 64
 cd "$(dirname "$0")/../.."
 test -f "$COREFLOCK_GUEST_TRANSPORT" && test -O "$COREFLOCK_GUEST_TRANSPORT" || exit 64
 id=$1
@@ -21,7 +27,7 @@ verify() { shasum -a 256 -c "$out/inputs" > "$out/$1.checked"; }
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/b.log"
 expected=$(shasum -a 256 tests/guest/expected.txt | cut -d ' ' -f1)
 grep -Fx "$expected  trace" "$out/b.log"
-grep -Fx 'AUDITED 133 declarations' "$out/b.log"
+grep -Fx 'AUDITED 139 declarations' "$out/b.log"
 verify proof
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/a.log"
 grep -Fx 'COMPLETE C guest' "$out/a.log"
@@ -34,7 +40,7 @@ blob=$(printf '%s\n' "cd $id-a" 'sha256sum --strict -c SHA256SUMS >/dev/null' \
 test "$(printf '%s' "$blob" | base64 -D | shasum -a 256 | cut -d ' ' -f1)" = "$digest"
 head -12 tests/guest/expected.txt > "$out/small"
 tail -5 tests/guest/expected.txt > "$out/full"
-for mode in small full; do
+for mode in "${modes[@]}"; do
     for role in c lean; do
         prefix=$out/$mode-$role
         verify before-$mode-$role
@@ -44,7 +50,16 @@ for mode in small full; do
         } | timeout -k 12s 115s bash "$COREFLOCK_GUEST_TRANSPORT" "$role" "$mode" 2>&1 | tee "$prefix.log"
         test "$(grep -Fxc "PASS guest $role $mode $digest" "$prefix.log")" = 1
         test "$(tail -1 "$prefix.log")" = "REMOVED $role $mode"
-        if [[ $mode == small ]]; then
+        if [[ $mode == large ]]; then
+            test "$(grep -Fxc 'single refused 6442450944' "$prefix.log")" = 1
+            for epoch in 1 2; do
+                test "$(grep -Fxc "large $epoch 3288334336 3288334336 3288334336 0 released" "$prefix.log")" = 1
+            done
+            grep -E '^(large |single refused |[0-9]+ )' "$prefix.log" > "$prefix.trace"
+            head -1 "$out/small" > "$out/large"
+            printf '%s\n' 'single refused 6442450944' 'large 1 3288334336 3288334336 3288334336 0 released' \
+                'large 2 3288334336 3288334336 3288334336 0 released' >> "$out/large"
+        elif [[ $mode == small ]]; then
             for reason in 0 1 2; do
                 test "$(grep -Fxc "reloan $reason 16777216 0 stale-rejected" "$prefix.log")" = 1
             done
@@ -58,7 +73,9 @@ for mode in small full; do
             done
             test "$(grep -Fxc 'manifest entries=768 bytes=49152 cleared=2097152' "$prefix.log")" = 1
         fi
-        grep -E '^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$' "$prefix.log" > "$prefix.trace"
+        if [[ $mode != large ]]; then
+            grep -E '^[0-9]+ [0-9]+ [0-9]+ [0-9]+ [0-9]+$' "$prefix.log" > "$prefix.trace"
+        fi
         diff -u "$out/$mode" "$prefix.trace"
         verify after-$mode-$role
     done

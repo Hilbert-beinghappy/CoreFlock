@@ -2,6 +2,7 @@
 #ifndef GUEST_EPISODE_H
 #define GUEST_EPISODE_H
 #include <stdint.h>
+#include "cf_mapping.h"
 
 struct record {
     uint32_t order, first, cancel, errors;
@@ -91,5 +92,27 @@ static inline int pool_fits(uint32_t k, struct pool_limits l)
         l.extra > l.soft-l.prior) return 0;
     return k*822083584ULL <= l.soft-l.prior-l.extra && l.extra <= l.io &&
         l.io <= k*33554432ULL && l.control <= k*33554432ULL && l.process <= k*50331648ULL;
+}
+
+static inline int capacity_fits(unsigned k, uint64_t bytes)
+{
+    return (k == 1 || k == 4) && bytes && bytes <= k*805306368ULL;
+}
+
+static inline int capacity_mapping(unsigned k, struct cf_mapping m)
+{
+    if (k != 1 && k != 4) return 0;
+    const uint64_t n = k*822083584ULL;
+    return m.mode == k && m.need == n && m.pid && m.epoch && m.base &&
+        m.pid == m.owner && m.observed == m.epoch && m.lo == m.base && m.count == 1 &&
+        m.page == 4096 && !(m.base%4096) && m.hi > m.lo && m.hi-m.lo == n &&
+        m.size == n && m.rss == n && m.anon == n && m.locked == n &&
+        !m.swap && !m.file && !m.shared && !m.ksm && m.flags == 63;
+}
+
+static inline int capacity_fresh(uint64_t prior, uint64_t current, uint64_t observed,
+                                 uint64_t scanned)
+{
+    return prior && prior < current && observed == current && scanned == 3288334336ULL;
 }
 #endif

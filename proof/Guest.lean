@@ -342,3 +342,40 @@ theorem large :
     pinned 4 = (1536+32)*2097152 ∧ cap 4 = 4294967296 ∧
     2*1536*2097152 = 6442450944 ∧ 1536*2097152 < cap 4 := by decide
 end PoolBudget
+
+namespace Capacity
+open Mapping.Field
+
+def accept (s : Mapping.Sample) (k : Nat) :=
+  (k = 1 ∨ k = 4) ∧ (Mapping.checks k (PoolBudget.pinned k)).all (Mapping.test s) = true
+
+theorem exact (s : Mapping.Sample) (k : Nat) :
+    accept s k ↔ (k = 1 ∨ k = 4) ∧ Mapping.valid s k (k*822083584) := by
+  rw [accept,Mapping.refinement,PoolBudget.pinned]
+
+theorem missing (s : Mapping.Sample) (k : Nat)
+    (h : s locked < k*822083584 ∨ s rss < k*822083584 ∨ 0 < s swap ∨ s count ≠ 1) :
+    ¬ accept s k := by
+  rw [exact]
+  unfold Mapping.valid
+  omega
+
+theorem m2 (s : Mapping.Sample) : accept s 1 ↔ Mapping.verdict s = 2 := by
+  rw [exact,Mapping.exactPool]
+  simp
+
+def fits (k n : Nat) := (k = 1 ∨ k = 4) ∧ 0 < n ∧ n ≤ k*805306368
+
+theorem single (k : Nat) (h : k = 1 ∨ k = 4) :
+    fits k 16777216 ∧ fits k (k*805306368) ∧ ¬ fits k (k*1610612736) := by
+  unfold fits
+  omega
+
+theorem slice (i : Nat) (h : i < 4) :
+    i*822083584 + 200704*4096 ≤ 3288334336 ∧
+    i*822083584 + 200704*4096 = (i+1)*822083584 := by omega
+
+theorem reborrow (p c seen scanned : Nat)
+    (ok : p > 0 ∧ c > p ∧ seen = c ∧ scanned = 3288334336) :
+    seen ≠ p ∧ scanned = 802816*4096 := by omega
+end Capacity
