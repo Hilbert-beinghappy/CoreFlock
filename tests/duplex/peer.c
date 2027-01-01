@@ -46,7 +46,9 @@ static uint32_t reserve(struct meter *meter, struct deadline limit, unsigned lan
     uint32_t permit;
     if (lane > 1 || size > (lane ? 16384u : 1024u) || !sample_ms(&now) ||
         !remaining(limit.start,now,limit.budget))
-        permit = cf_permit(&meter->state,0,0,0,1);
+        permit = meter->window ? formal_charge(&meter->formal,1,meter->window,0,30000,1,0,0) :
+                                 cf_permit(&meter->state,0,0,0,1);
+    else if (meter->window) permit = window_charge(meter,now,lane,(uint32_t)size);
     else permit = charge(meter,now,lane,(uint32_t)size);
     if (pthread_mutex_unlock(&meter_lock)) _exit(3);
     return permit;
@@ -95,7 +97,9 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
         if (ready < 0 && errno == EINTR) continue;
         if (ready != 1 || !(event.revents & event.events) ||
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
-        const size_t request = meter && send_bytes ? burst(meter->spaced,lane,size) : size;
+        size_t request = size;
+        if (meter && send_bytes)
+            request = meter->window ? window_request(lane,size) : burst(meter->spaced,lane,size);
         if (meter && send_bytes) {
             const uint32_t permit = reserve(meter,limit,lane,request);
             if (permit == 2) return 0;
@@ -222,6 +226,11 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     struct deadline limit = {0,role == 1 ? 3000u : 30000u};
     if (!sample_ms(&limit.start)) return 1;
     struct meter mtr = {.start=limit.start,.previous=limit.start};
+    if (report == 28 && plan.slots == 1536) mtr.window = plan.work+30000u;
+    if (report == 35 || report == 36) {
+        mtr.window = report == 35 ? 270000u : 1770000u;
+        report -= 4;
+    }
     const uint32_t other = 3u-role;
     const struct cf_pair key = authority(role,g);
     struct record c = emit_record(key,7,role,1), d = emit_record(key,7,role,2);
@@ -331,8 +340,8 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         report = (int)calibration_profile((unsigned)report);
     }
     if (report >= 25 && !locked_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],
-                                      report >= 29 ? 1536u : 384u,
-                                      report == 28 ? 384u : report == 27 || report == 30 ? 96u :
+                                      report == 28 ? plan.slots : report >= 29 ? 1536u : 384u,
+                                      report == 28 ? plan.slots : report == 27 || report == 30 ? 96u :
                                       report == 26 || report == 29 ? 8u : 0u)) return 1;
     if (report == 24 && !sparse_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0])) return 1;
     if ((report == 0 || report == 7) && !pressure(f,&mtr,role,g,loop,report)) return 1;
@@ -343,10 +352,11 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 34) return 2;
+    if (report < 0 || report > 36) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
-    alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile((unsigned)report)));
+    const unsigned profile = (unsigned)(report >= 35 ? report-4 : report);
+    alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile(profile)));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
     pthread_t thread;
@@ -480,7 +490,8 @@ int main(int argc, char **argv)
     int mode = 1;
     if (argc == 10) {
         plan.dependency = !strcmp(argv[3],"dependency");
-        if ((!plan.dependency && strcmp(argv[3],"formal")) || route_check()) return 2;
+        plan.slots = !strcmp(argv[3],"large-formal") ? 1536u : 384u;
+        if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
         for (unsigned i=0; i<6; ++i) {
             struct cf_decimal d = {0,0};
@@ -489,7 +500,7 @@ int main(int argc, char **argv)
             args[i] = (unsigned)d.value;
         }
         plan.work = plan.dependency ? dependency_work(args[0],args[1],args[2],args[3]) :
-                    trial_work(args[0],args[1],args[2],args[3]);
+                    trial_work(plan.slots,args[0],args[1],args[2],args[3]);
         plan.fill = trial_stall(args[4]);
         plan.swap = trial_stall(args[5]);
         if (!plan.work || !plan.fill || !plan.swap) return 2;
@@ -502,6 +513,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[3],"large96")) mode = 30;
         if (!strcmp(argv[3],"native8")) mode = 31;
         if (!strcmp(argv[3],"native96")) mode = 32;
+        if (!strcmp(argv[3],"even8")) mode = 35;
+        if (!strcmp(argv[3],"even96")) mode = 36;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }

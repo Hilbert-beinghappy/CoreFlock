@@ -35,16 +35,17 @@ static inline unsigned dependency_work(unsigned f, unsigned x, unsigned local, u
     return f && x && local && total+setup <= 7200000 ? (unsigned)(total-30000) : 0;
 }
 
-static inline unsigned trial_work(unsigned f, unsigned x, unsigned local, unsigned setup)
+static inline unsigned trial_work(unsigned slots, unsigned f, unsigned x, unsigned local, unsigned setup)
 {
-    if (setup >= 21600000) return 0;
-    const unsigned end = cf_window(384,f,x,local,21600000u-setup);
+    const unsigned cap = slots == 1536 ? 18000000u : 21600000u;
+    if (setup >= cap) return 0;
+    const unsigned end = cf_window(slots,f,x,local,cap-setup);
     return cf_authority(1,1,end,0,30000,0);
 }
 
-static inline unsigned trial_failure(unsigned op, unsigned stage)
+static inline unsigned trial_failure(unsigned slots, unsigned op, unsigned stage)
 {
-    if (!op || op > 1152 || !stage || stage > 8) return 0;
+    if ((slots != 384 && slots != 1536) || !op || op > 3*slots || !stage || stage > 8) return 0;
     return 8u*(op-1u)+stage;
 }
 

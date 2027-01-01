@@ -297,17 +297,29 @@ void check_duplex(void)
                      "duplex.route_extent");
     __CPROVER_assert(s >= slots || pool_block(slots,slots+1+full_slot(slots,1,2,s),2) == pool_block(slots,2*slots+1+s,1),
                      "duplex.route_return");
-    const uint32_t work = trial_work(g,n,s,lane);
-    const uint64_t total = 36ULL*g+72ULL*n+3ULL*s;
+    const uint32_t work = trial_work(slots,g,n,s,lane);
+    const uint64_t total = (slots == 384 ? 1ULL : 4ULL)*(36ULL*g+72ULL*n)+3ULL*s;
+    const unsigned cap_ms = slots == 384 ? 21600000u : 18000000u;
     __CPROVER_assert((work > 0) == (g && n && s && total > 30000 &&
-        total+lane <= 21600000), "duplex.formal_fit");
+        total+lane <= cap_ms), "duplex.formal_fit");
     __CPROVER_assert(!work || work+30000ULL == total, "duplex.formal_work");
     __CPROVER_assert(trial_stall(g) <= 300000 && (!trial_stall(g) == (!g || g > 75000)),
         "duplex.formal_stall");
-    const unsigned failure = trial_failure(g,n);
-    __CPROVER_assert((failure != 0) == (g && g <= 1152 && n && n <= 8) &&
-                     failure <= 9216, "duplex.fault_range");
-    __CPROVER_assert(!failure || failure != trial_failure(s,lane) ||
+    struct meter timed = {.start=start,.window=g};
+    const unsigned charged = window_charge(&timed,now,lane,bytes);
+    __CPROVER_assert(charged != 1 || (g <= 18000000 && g > 30000 && now >= start &&
+        now-start < g-30000 && lane <= 1 && bytes && bytes <= (lane ? 16384u : 1024u)),
+        "duplex.window_permit");
+    __CPROVER_assert(charged != 2 || window_charge(&timed,start,1,1) == 2, "duplex.window_stop");
+    const size_t chunk = window_request(lane,pending);
+    __CPROVER_assert(chunk <= pending && (lane != 1 || chunk <= 8192) &&
+        (lane || chunk == pending), "duplex.even_extent");
+    __CPROVER_assert(charged != 1 || lane != 1 ||
+        (timed.formal.data == now-start+2 && timed.formal.data < g), "duplex.even_gap");
+    const unsigned failure = trial_failure(slots,g,n);
+    __CPROVER_assert((failure != 0) == (g && g <= 3*slots && n && n <= 8) &&
+                     failure <= 24*slots, "duplex.fault_range");
+    __CPROVER_assert(!failure || failure != trial_failure(slots,s,lane) ||
                      (s == g && lane == n), "duplex.fault_unique");
     uint64_t tx,rx;
     __CPROVER_havoc_object(&tx);
@@ -333,6 +345,10 @@ void check_duplex(void)
     __CPROVER_assert(transfer_step(n,1,s,g,tx,rx) == transfer_step(n,2,s,g,rx,tx),
                      "duplex.audit_mirror");
 #ifdef WITNESSES
+    __CPROVER_cover(slots == 1536 && work && total+lane == 18000000);
+    __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
+    __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
+    __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
     __CPROVER_cover(pick == 385);
     __CPROVER_cover(pick == 1152);
     __CPROVER_cover(read_state == 3);

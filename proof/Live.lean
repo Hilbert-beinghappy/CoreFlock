@@ -1468,3 +1468,111 @@ theorem reads (a : Nat) (es : List Progress.Record)
   have t := Progress.prefixCount 1536 a es (by omega)
   omega
 end LargeRoute
+
+namespace LargeTrial
+def work (f x l setup : Nat) :=
+  Authority.remaining 1 1 (Window.deadline 1536 f x l (18000000 - setup)) 0 30000 0
+
+theorem admitWork (f x l setup : Nat) :
+    work f x l setup > 0 ↔
+    f > 0 ∧ x > 0 ∧ l > 0 ∧ 30000 < 144*f + 288*x + 3*l ∧
+    setup + 144*f + 288*x + 3*l ≤ 18000000 := by
+  unfold work
+  rw [Authority.fit]
+  simp [Window.deadline, Window.allowed, Window.required, Authority.valid]
+  split <;> omega
+
+theorem wall (f x l setup : Nat) (h : work f x l setup > 0) :
+    setup + work f x l setup + 30000 ≤ 18000000 := by
+  have a := Window.within 1536 f x l (18000000 - setup)
+  have b := (admitWork _ _ _ _).mp h
+  have c := Authority.reserve 1 1 (Window.deadline 1536 f x l (18000000 - setup)) 0 30000 0 h
+  unfold work at *
+  omega
+
+theorem accounting :
+    3248 + 16*2 + 16*6 + 3072*96 + 4608*32 = 445744 ∧
+    3248 + 16*2 + 16*6 + 4608*32 = 150832 ∧
+    3248 + 4608*2103296 = 9691991216 ∧
+    3248 + 3072*2103296 = 6461328560 := by decide
+end LargeTrial
+
+namespace LargeTrial
+def failure (op stage : Nat) :=
+  if 1 ≤ op ∧ op ≤ 4608 ∧ 1 ≤ stage ∧ stage ≤ 8 then 8*(op-1)+stage else 0
+
+theorem faultRange (o s : Nat) :
+    (failure o s ≠ 0 ↔ 1 ≤ o ∧ o ≤ 4608 ∧ 1 ≤ s ∧ s ≤ 8) ∧ failure o s ≤ 36864 := by
+  unfold failure
+  split <;> omega
+
+theorem faultUnique (o s p t : Nat) (h : failure o s ≠ 0) (e : failure o s = failure p t) :
+    o = p ∧ s = t := by
+  have a := (faultRange o s).1.mp h
+  have b := (faultRange p t).1.mp (by omega)
+  simp only [failure,ite_eq_left a,ite_eq_left b] at e
+  omega
+
+theorem progressGroup (o : Nat) (h : 1 ≤ o ∧ o ≤ 4608) (k : o%32 = 0) :
+    1 ≤ o/32 ∧ o/32 ≤ 144 ∧ 32*(o/32) = o := by omega
+end LargeTrial
+
+namespace LargeTrial
+theorem dataWidths :
+    4608*2103296 + 3248 < 2^64 ∧ 3072*2103296 > 2^32 ∧
+    1536*2097152 + 32*2097152 = 3288334336 := by decide
+
+theorem shutdown (s : FormalMeter.State) (w e l b : Nat) (h : e ≥ w) :
+    FormalMeter.step s 1 (w+30000) e 30000 0 l b = (FormalMeter.shut,2) := by
+  have a : Authority.remaining 1 1 (w+30000) e 30000 0 = 0 := by
+    unfold Authority.remaining Authority.valid
+    split <;> omega
+  simp [FormalMeter.step,Lane.reserve,a]
+
+theorem rolling (start a b : Nat) (xs ys : List (Nat × Nat))
+    (x : Lane.admitted 0 start a xs) (y : Lane.admitted 1 start b ys) :
+    (xs.map Prod.snd).sum + (ys.map Prod.snd).sum ≤ 20971520 := by
+  have h := Lane.rolling start a b xs ys x y
+  omega
+end LargeTrial
+
+namespace EvenWrites
+def request (lane n : Nat) := if lane = 1 then min n 8192 else n
+
+theorem bound (l n : Nat) : request l n ≤ n ∧ (l = 1 → request l n ≤ 8192) ∧
+    (l = 0 → request l n = n) := by
+  unfold request
+  split <;> omega
+
+theorem spans : 2*request 1 16384 = 16384 ∧ request 1 48 = 48 := by decide
+
+def step (s : FormalMeter.State) (t e l b : Nat) :=
+  let p := FormalMeter.step s 1 t e 30000 0 l b
+  if p.2 = 1 ∧ l = 1 then
+    ({p.1 with data := e+2},p.2)
+  else p
+
+theorem data (s : FormalMeter.State) (t e b : Nat) (h : (step s t e 1 b).2 = 1) :
+    (step s t e 1 b).1.data = e+2 ∧ (step s t e 1 b).1.ctrl = s.ctrl := by
+  have a : (FormalMeter.step s 1 t e 30000 0 1 b).2 = 1 := by
+    unfold step at h
+    dsimp at h
+    split at h <;> exact h
+  have c := FormalMeter.commit _ _ _ _ _ _ _ _ a
+  simp [step,a,c.2.2.1]
+
+theorem ready (s : FormalMeter.State) (t e b : Nat) (h : (step s t e 1 b).2 = 1) :
+    s.data ≤ e ∧ e+2 < t := by
+  unfold step FormalMeter.step Lane.reserve Authority.remaining Authority.valid at h
+  split at h <;> repeat' split at h
+  all_goals simp_all [Lane.closed] <;> omega
+
+theorem gap (s : FormalMeter.State) (t e f b c : Nat)
+    (a : (step s t e 1 b).2 = 1) (d : (step (step s t e 1 b).1 t f 1 c).2 = 1) :
+    e+2 ≤ f := by
+  rw [← (data _ _ _ _ a).1]
+  exact (ready _ _ _ _ d).1
+
+theorem control (s : FormalMeter.State) (t e b : Nat) :
+    step s t e 0 b = FormalMeter.step s 1 t e 30000 0 0 b := by simp [step]
+end EvenWrites

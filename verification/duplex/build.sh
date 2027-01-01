@@ -37,6 +37,9 @@ for cc in gcc-13 clang-18; do
             "$dest" A 1 formal "${fields[@]}" || rc=$?
             test "$rc" = 2
         done
+        rc=0
+        "$dest" A 1 large-formal 40000 40000 160000 240001 1 1 || rc=$?
+        test "$rc" = 2
         "$dest" --large-sequence-test > "$dest.large-sequence"
         "$dest" --large-stale-test > "$dest.large-stale"
         test "$(grep -Fxc 'sequence 4608 18433 idle' "$dest.large-sequence")" = 2
@@ -102,7 +105,7 @@ for cc in gcc-13 clang-18; do
         "$dest" --corrupt-test > "$dest.corrupt"
         test "$(grep -Fxc 'corrupt 514 1 0 0' "$dest.corrupt")" = 2
         test "$(grep -Fxc 'bytes=3376,2106544' "$dest.corrupt")" = 2
-        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace,lane,decision,chunk,receipt}.c tests/duplex/live.c -o "$dest-live"
+        "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{octets,service,pace,lane,window,authority,decision,chunk,receipt}.c tests/duplex/live.c -o "$dest-live"
         "$dest-live" > "$dest.binding"
         cmp tests/duplex/live.txt "$dest.binding"
         "${args[@]}" "${common[@]}" "${flags[@]}" worker/cf_{pair,hello,octets,service,pace,lane,window,authority,visit,progress,decision,chunk,receipt,decimal,touch,mapping}.c worker/resident.c tests/duplex/replay.c -o "$dest-replay"
