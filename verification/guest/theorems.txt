@@ -137,3 +137,12 @@ Capacity.m2
 Capacity.single
 Capacity.slice
 Capacity.reborrow
+LargeSlotRoute.localInverse
+LargeSlotRoute.remoteForward
+LargeSlotRoute.localUnique
+LargeSlotRoute.remoteUnique
+LargeSlotRoute.bounds
+LargeDirectoryReplay.reads
+LargeDirectoryReplay.accepted
+LargeDirectoryReplay.changed
+LargeDirectoryReplay.phases

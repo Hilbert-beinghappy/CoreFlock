@@ -242,65 +242,66 @@ static int once(enum scenario test, size_t need)
 
 struct directory_entry { uint32_t id, version; };
 
-static uint32_t replay_read(uint32_t cursor, struct directory_entry src,
+static uint32_t replay_read(uint32_t n, uint32_t cursor, struct directory_entry src,
                             struct directory_entry evicted)
 {
     const struct cf_progress_record e = {1,cursor,src.id,src.version,2,evicted.id,evicted.version,1};
-    const uint32_t next = cf_progress(STABLE_BLOCKS,1,cursor,e);
-    if (!next || cf_progress(STABLE_BLOCKS,1,next,e)) return 0;
+    const uint32_t next = cf_progress(n,1,cursor,e);
+    if (!next || cf_progress(n,1,next,e)) return 0;
     struct cf_progress_record bad = e;
     bad.attempt = 2;
-    if (cf_progress(STABLE_BLOCKS,1,cursor,bad)) return 0;
+    if (cf_progress(n,1,cursor,bad)) return 0;
     bad = e;
     bad.input = src.version-1;
-    if (cf_progress(STABLE_BLOCKS,1,cursor,bad)) return 0;
+    if (cf_progress(n,1,cursor,bad)) return 0;
     bad = e;
     bad.id ^= 1u;
-    if (cf_progress(STABLE_BLOCKS,1,cursor,bad)) return 0;
+    if (cf_progress(n,1,cursor,bad)) return 0;
     bad = e;
     bad.evict ^= 1u;
-    if (cf_progress(STABLE_BLOCKS,1,cursor,bad)) return 0;
+    if (cf_progress(n,1,cursor,bad)) return 0;
     bad = e;
     bad.verified = 0;
-    return cf_progress(STABLE_BLOCKS,1,cursor,bad) ? 0 : next;
+    return cf_progress(n,1,cursor,bad) ? 0 : next;
 }
 
 /* Replay directory entries only. The two endpoint payloads never coexist here. */
-static int route_trial(void)
+static int route_trial(uint32_t n)
 {
-    struct directory_entry a[STABLE_BLOCKS], b[STABLE_BLOCKS];
+    if (n != 384 && n != 1536) return 0;
+    struct directory_entry a[1536], b[1536];
     uint32_t cursor = 1;
-    for (uint32_t i=0; i<STABLE_BLOCKS; ++i) {
+    for (uint32_t i=0; i<n; ++i) {
         a[i] = (struct directory_entry){i,1};
-        b[i] = (struct directory_entry){STABLE_BLOCKS+i,1};
+        b[i] = (struct directory_entry){n+i,1};
     }
     for (uint32_t pass=1; pass<=2; ++pass) {
-        for (uint32_t i=0; i<STABLE_BLOCKS; ++i) {
-            const uint32_t x = pass == 1 ? i : second_slot(0,i);
-            if (x >= STABLE_BLOCKS || a[x].id != cf_visit(STABLE_BLOCKS,pass,0,i)) return 0;
-            cursor = replay_read(cursor,a[x],(struct directory_entry){UINT32_MAX,0});
+        for (uint32_t i=0; i<n; ++i) {
+            const uint32_t x = pass == 1 ? i : second_slot(n,0,i);
+            if (x >= n || a[x].id != cf_visit(n,pass,0,i)) return 0;
+            cursor = replay_read(n,cursor,a[x],(struct directory_entry){UINT32_MAX,0});
             if (!cursor) return 0;
             a[x].version = 2;
         }
-        for (uint32_t i=0; i<STABLE_BLOCKS; ++i) {
-            const uint32_t local = cf_visit(STABLE_BLOCKS,pass,0,i);
-            const uint32_t remote = cf_visit(STABLE_BLOCKS,pass,1,i);
-            const uint32_t x = pass == 1 ? i : second_slot(0,i);
-            const uint32_t y = pass == 1 ? remote-STABLE_BLOCKS : second_slot(1,i);
-            if (x >= STABLE_BLOCKS || y >= STABLE_BLOCKS || a[x].id != local || b[y].id != remote)
+        for (uint32_t i=0; i<n; ++i) {
+            const uint32_t local = cf_visit(n,pass,0,i);
+            const uint32_t remote = cf_visit(n,pass,1,i);
+            const uint32_t x = pass == 1 ? i : second_slot(n,0,i);
+            const uint32_t y = pass == 1 ? remote-n : second_slot(n,1,i);
+            if (x >= n || y >= n || a[x].id != local || b[y].id != remote)
                 return 0;
-            cursor = replay_read(cursor,b[y],a[x]);
+            cursor = replay_read(n,cursor,b[y],a[x]);
             if (!cursor) return 0;
             b[y] = a[x];
             a[x] = (struct directory_entry){remote,2};
         }
-        for (uint32_t i=0; i<STABLE_BLOCKS; ++i)
-            if (a[i].id/STABLE_BLOCKS != pass%2 || b[i].id/STABLE_BLOCKS != (pass-1)%2 ||
+        for (uint32_t i=0; i<n; ++i)
+            if (a[i].id/n != pass%2 || b[i].id/n != (pass-1)%2 ||
                 a[i].version != 2 || b[i].version != 2) return 0;
     }
-    if (cursor != 1537 || fprintf(stderr,"reads=%u cursor=%u rejected=%u\n",
+    if (cursor != 4*n+1 || fprintf(stderr,"reads=%u cursor=%u rejected=%u\n",
                                   cursor-1,cursor,6u*(cursor-1)) <= 0) return 0;
-    return fprintf(stderr,"directory passes=2 exchanges=768 slots=384 scratch=0\n") > 0;
+    return fprintf(stderr,"directory passes=2 exchanges=%u slots=%u scratch=0\n",2*n,n) > 0;
 }
 
 static int stamp(uint64_t *ns)
@@ -480,6 +481,7 @@ int main(int argc, char **argv)
     if (!strcmp(argv[1],"large")) {
         if (lim.rlim_cur != 3288334336ULL || lim.rlim_max != lim.rlim_cur || locked_bytes())
             return 20;
+        if (!route_trial(1536)) return 25;
         if (!capacity_fits(4,16777216) || once(SECOND,16777216) || run.verdict != 1 ||
             capacity_fits(4,6442450944ULL) || locked_bytes()) return 29;
         if (puts("single refused 6442450944") < 0 || !large_cycle(1) || !large_cycle(2)) return 30;
@@ -495,7 +497,7 @@ int main(int argc, char **argv)
         }
         if (once(SECOND,805306369) || once(SECOND,1610612736)) return 23;
     } else if (!strcmp(argv[1],"full")) {
-        if (!route_trial()) return 25;
+        if (!route_trial(384)) return 25;
         if (once(FULL,822083584) || run.verdict != 2) return 21;
         prior_completion = run.m.observed;
         if (once(AGAIN,822083584) || run.verdict != 2 || run.checked != run.len) return 21;
