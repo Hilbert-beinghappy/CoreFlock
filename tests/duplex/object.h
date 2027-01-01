@@ -76,20 +76,20 @@ static inline unsigned full_slot(unsigned role, unsigned phase, unsigned i)
     return role == 1 ? (77u*(766u-i))%384u : (5u*((7u*i+3u)%384u)+1u)%384u;
 }
 
-static inline unsigned matched_fill(unsigned i)
+static inline unsigned matched_fill(unsigned n, unsigned i)
 {
-    return i < 384 ? 1u+(5u*i+1u)%384u : 0;
+    return (n == 384 || n == 1536) && i < n ? 1u+(5u*i+1u)%n : 0;
 }
 
-static inline unsigned matched_swap(unsigned i)
+static inline unsigned matched_swap(unsigned n, unsigned i)
 {
-    return i < 384 ? 385u+i : 0;
+    return (n == 384 || n == 1536) && i < n ? n+1u+i : 0;
 }
 
 static inline unsigned calibration_step(unsigned count, unsigned cursor, unsigned op, unsigned ready)
 {
     if ((count != 8 && count != 96) || !cursor || cursor > 2*count || ready != 1) return 0;
-    const unsigned expected = cursor <= count ? matched_fill(cursor-1) : matched_swap(cursor-1-count);
+    const unsigned expected = cursor <= count ? matched_fill(384,cursor-1) : matched_swap(384,cursor-1-count);
     return op == expected ? cursor+1 : 0;
 }
 
@@ -106,27 +106,28 @@ static inline unsigned manifest_offset(unsigned block, unsigned version)
 }
 
 struct pool_key {
-    uint32_t binding, job, attempt, policy, object, operation, sender;
+    uint32_t binding, job, attempt, policy, object, operation, sender, slots;
 };
 
-static inline uint32_t pool_wire(uint32_t op, uint32_t sender)
+static inline uint32_t pool_wire(uint32_t n, uint32_t op, uint32_t sender)
 {
-    if (!op || op > 1152 || !sender || sender > 2) return 0;
-    if (op <= 384) return sender == 1 ? op : 0;
-    return 384u+2u*(op-385u)+sender;
+    if ((n != 384 && n != 1536) || !op || op > 3*n || !sender || sender > 2) return 0;
+    if (op <= n) return sender == 1 ? op : 0;
+    return n+2u*(op-n-1u)+sender;
 }
 
-static inline uint32_t pool_block(uint32_t op, uint32_t sender)
+static inline uint32_t pool_block(uint32_t n, uint32_t op, uint32_t sender)
 {
-    if (!pool_wire(op,sender)) return UINT32_MAX;
-    if (op <= 384) return 383u+op;
-    if (op <= 768) return sender == 1 ? op-385u : 384u+(5u*(op-385u)+1u)%384u;
-    return sender == 1 ? 767u-(op-769u) : (7u*(op-769u)+3u)%384u;
+    if (!pool_wire(n,op,sender)) return UINT32_MAX;
+    if (op <= n) return n-1u+op;
+    if (op <= 2*n) return sender == 1 ? op-n-1u : n+(5u*(op-n-1u)+1u)%n;
+    return sender == 1 ? 4*n-op : (7u*(op-2*n-1u)+3u)%n;
 }
 
-static inline uint32_t pool_version(uint32_t op, uint32_t sender)
+static inline uint32_t pool_version(uint32_t n, uint32_t op, uint32_t sender)
 {
-    return op <= 384 || (op <= 768 && sender == 2) ? 1u : 2u;
+    if (!pool_wire(n,op,sender)) return 0;
+    return op <= n || (op <= 2*n && sender == 2) ? 1u : 2u;
 }
 
 static inline struct span_header pool_span(struct pool_key k, uint32_t pos)
@@ -134,8 +135,8 @@ static inline struct span_header pool_span(struct pool_key k, uint32_t pos)
     const uint32_t op = k.operation;
     return (struct span_header){{
         cf_encode32(k.binding),cf_encode32(k.job),cf_encode32(k.attempt),cf_encode32(k.policy),
-        cf_encode32(pool_wire(op,k.sender)),cf_encode32(k.object),cf_encode32(pool_block(op,k.sender)),
-        cf_encode32(pool_version(op,k.sender)),cf_encode32(op <= 384 ? op : 385u),
+        cf_encode32(pool_wire(k.slots,op,k.sender)),cf_encode32(k.object),cf_encode32(pool_block(k.slots,op,k.sender)),
+        cf_encode32(pool_version(k.slots,op,k.sender)),cf_encode32(op <= k.slots ? op : k.slots+1u),
         cf_encode32(2097152),cf_encode32(pos),cf_encode32(16384)
     }};
 }
@@ -143,10 +144,10 @@ static inline struct span_header pool_span(struct pool_key k, uint32_t pos)
 static inline uint32_t pool_end(struct pool_key k, uint32_t pos, struct span_header h)
 {
     const uint32_t op = k.operation;
-    if (pos%16384 || cf_decode32(h.word[11]) != 16384) return 0;
+    if (!pool_wire(k.slots,op,k.sender) || pos%16384 || cf_decode32(h.word[11]) != 16384) return 0;
     return cf_chunk_end((struct cf_chunk){
-        k.binding,k.job,k.attempt,k.policy,pool_wire(op,k.sender),k.object,pool_block(op,k.sender),
-        pool_version(op,k.sender),op <= 384 ? op : 385u,2097152,pos,1,
+        k.binding,k.job,k.attempt,k.policy,pool_wire(k.slots,op,k.sender),k.object,pool_block(k.slots,op,k.sender),
+        pool_version(k.slots,op,k.sender),op <= k.slots ? op : k.slots+1u,2097152,pos,1,
         cf_decode32(h.word[0]),cf_decode32(h.word[1]),cf_decode32(h.word[2]),
         cf_decode32(h.word[3]),cf_decode32(h.word[4]),cf_decode32(h.word[5]),
         cf_decode32(h.word[6]),cf_decode32(h.word[7]),cf_decode32(h.word[8]),
