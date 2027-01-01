@@ -573,3 +573,16 @@ Linux AMD64 duplex-ci-86 audited 387 declarations, passed 522 CBMC checks and co
 Both endpoints reported 3,288,334,336 bytes resident and locked with zero sampled swap at both barriers, completed cleanup and removed the temporary forwards. A missed one probe in run 128. No successful observation reported a relay. These runs sampled the guest mapping and exercised a subset of the logical object.
 
 Run 128 took at most 85,197 ms per 32 fills and 86,363 ms per 32 exchanges. Single operations reached 2,729 and 2,949 ms. The larger ungrouped interval was 9,395 ms. Scaling that by 32 and adding 120,000 ms gives a conservative local allowance of 420,640 ms. The threefold window for 48 fill groups and 96 exchange groups including 240,000 ms setup is 38,642,832 ms. This projection applies only to this pacing profile.
+
+### M3 calibration with the standard application rate limiter
+
+The `native8` and `native96` modes keep the large layout, deadlines and transfer checks. Both use the common rate limiter without the additional four-millisecond delay. The limiter admits at most one control request of up to 1,024 bytes and one data request of up to 16,384 bytes per monotonic millisecond. Across 1,001 ticks this bounds admitted application bytes per sender at 17,425,408. This count excludes external transport overhead.
+
+Batch duplex-ci-87 audited 393 declarations, passed 528 CBMC checks, covered 84 goals and passed four Linux AMD64 builds and sanitizer controls. The thread control detected the injected race after startup retries. Release SHA-256 was `63e93081160144f1d9161628a320fb7aea88a2f3fe3c2a3d183c81e0775c0122`.
+
+| Run | Pairs | Peak A (B) | Peak B (B) | Control A / B (B) | Data A / B (B) | Direct samples A / B |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| [129](m3-locked-129.csv) | 8 | 3303403520 | 3303227392 | 5360 / 3824 | 33655984 / 16829616 | 6 / 8 |
+| [130](m3-locked-130.csv) | 96 | 3304296448 | 3303096320 | 27888 / 9456 | 403836080 / 201919664 | 76 / 91 |
+
+A missed two probes during run 130. All classified samples were direct. Both endpoints passed mutual TLS checks, showed 3,288,334,336 bytes resident and locked and zero sampled swap at both barriers, and finished cleanup. Run 130 took at most 19,581 ms per 32 fills and 29,854 ms per 32 exchanges. The longest individual operations took 810 and 1,070 ms. The ungrouped intervals were 4,855 and 9,051 ms. Using the same allowance rule as run 128 gives 409,632 ms for local work and a total projected window of 12,886,512 ms including setup and the threefold margin. A complete run still needs a fresh calibration with the final build.

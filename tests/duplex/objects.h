@@ -980,7 +980,6 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
                            struct deadline limit)
 {
     if ((slots != 384 && slots != 1536) || (n != 8 && n != 96)) return 0;
-    t->meter->spaced = 1;
     struct sparse_digest u[96], v[96];
     unsigned char *stable[96], *scratch = base+(size_t)slots*2097152;
     const int owner = t->role == 1;
