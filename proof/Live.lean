@@ -1758,3 +1758,73 @@ theorem totals :
     (3072-1536)*2097152 = 3221225472 := by decide
 
 end ProviderLoss
+
+namespace Grain
+
+def width (k : Nat) := if k = 1 then 4096 else if k = 2 then 65536
+  else if k = 3 then 262144 else if k = 4 then 2097152 else 0
+
+theorem aligned (k : Nat) (h : 1 ≤ k ∧ k ≤ 4) :
+    4096 ≤ width k ∧ width k % 4096 = 0 ∧ 2097152 % width k = 0 := by
+  unfold width
+  repeat' split
+  all_goals first | omega | decide
+
+def target (k streak useful fetched extra cap saved pressure : Nat) :=
+  if 4*useful < fetched ∨ cap < extra then max 1 (k-1)
+  else if streak = 1 ∧ 3*fetched ≤ 4*useful ∧ 0 < saved ∧ pressure = 0
+  then min 4 (k+1) else k
+
+theorem neighbor (k h u f e b s p : Nat) (hk : 1 ≤ k ∧ k ≤ 4) :
+    let t := target k h u f e b s p
+    1 ≤ t ∧ t ≤ 4 ∧ t ≤ k+1 ∧ k ≤ t+1 := by
+  unfold target
+  split
+  · omega
+  split <;> omega
+
+theorem rise (k h u f e b s p : Nat) (hk : 1 ≤ k) (hf : 0 < f) :
+    k < target k h u f e b s p ↔
+    k < 4 ∧ h = 1 ∧ 3*f ≤ 4*u ∧ e ≤ b ∧ 0 < s ∧ p = 0 := by
+  unfold target
+  split
+  · omega
+  split <;> omega
+
+theorem fall (k h u f e b s p : Nat) (hk : k ≤ 4) :
+    target k h u f e b s p < k ↔ 1 < k ∧ (4*u < f ∨ b < e) := by
+  unfold target
+  split
+  · omega
+  split <;> omega
+
+def commit (k t busy cancelled : Nat) :=
+  if busy = 0 ∧ cancelled = 0 then t else k
+
+theorem drained (k t busy cancelled : Nat) :
+    commit k t busy cancelled ≠ k ↔ busy = 0 ∧ cancelled = 0 ∧ t ≠ k := by
+  unfold commit
+  split <;> omega
+
+theorem counters (u f : Nat) (h : u ≤ f ∧ f ≤ 256*2097152) :
+    4*u ≤ 2147483648 ∧ 3*f ≤ 1610612736 := by omega
+
+def ready (busy cancelled pressure : Nat) :=
+  if busy = 0 ∧ cancelled = 0 ∧ pressure = 0 then 1 else 0
+
+def remember (k t u f e b busy cancelled pressure : Nat) :=
+  if ready busy cancelled pressure = 1 ∧ k = t ∧ 3*f ≤ 4*u ∧ e ≤ b then 1 else 0
+
+theorem history (k t u f e b busy cancelled pressure : Nat) :
+    remember k t u f e b busy cancelled pressure = 1 ↔
+    busy = 0 ∧ cancelled = 0 ∧ pressure = 0 ∧ k = t ∧ 3*f ≤ 4*u ∧ e ≤ b := by
+  unfold remember ready
+  repeat' split
+  all_goals omega
+
+theorem noPrefetch (busy cancelled pressure : Nat) (hp : 0 < pressure) :
+    ready busy cancelled pressure = 0 := by
+  unfold ready
+  split <;> omega
+
+end Grain

@@ -439,3 +439,11 @@ ProviderLoss.capacity
 ProviderLoss.extent
 ProviderLoss.sealed
 ProviderLoss.totals
+Grain.aligned
+Grain.neighbor
+Grain.rise
+Grain.fall
+Grain.drained
+Grain.counters
+Grain.history
+Grain.noPrefetch
