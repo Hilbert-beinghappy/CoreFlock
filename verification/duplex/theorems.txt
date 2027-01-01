@@ -465,3 +465,8 @@ PageScan.flags
 PageScan.block
 PageScan.complete
 PageScan.extent
+LiveWithdrawal.exact
+LiveWithdrawal.initial
+LiveWithdrawal.updated
+LiveWithdrawal.deadline
+LiveWithdrawal.bytes

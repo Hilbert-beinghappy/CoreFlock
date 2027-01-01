@@ -31,6 +31,11 @@ static inline unsigned transfer_step(unsigned n, unsigned role, unsigned cursor,
     return op+1;
 }
 
+static inline unsigned withdraw_version(unsigned role, unsigned cursor, unsigned id)
+{
+    return id < 1536 && (role == 1 || role == 2) && cursor == 1536*role+1 ? role : 0;
+}
+
 static inline int pool_fits(unsigned blocks, unsigned durable)
 {
     return blocks && durable <= 1 && blocks*(1ULL+durable) <= 3072;

@@ -8,6 +8,7 @@
 #include "../guest/mapping_probe.h"
 #include "../guest/capacity_mapping.h"
 #include <sys/mman.h>
+#include "../guest/receiver.h"
 #include <sys/resource.h>
 #include <inttypes.h>
 #include <stdlib.h>
@@ -1075,8 +1076,19 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
            m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw; };
 static struct full_plan plan;
+static int local_fd = -1;
+static struct reclaim_time timing;
+
+static int stop_local(void)
+{
+    const unsigned char request = 1;
+    return local_fd >= 0 && write(local_fd,&request,1) == 1 &&
+        read(local_fd,&timing.stop,sizeof timing.stop) == (ssize_t)sizeof timing.stop &&
+        stamp(&timing.last) && timing.last >= timing.stop &&
+        timing.last-timing.stop <= 1000000000ULL;
+}
 
 static int full_barrier(struct swap_trial *t, struct deadline limit, unsigned step)
 {
@@ -1163,7 +1175,7 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
     struct sparse_digest table[3072];
     unsigned char *stable[1536], *scratch = base+(size_t)slots*2097152;
     unsigned directory[1536], cursor = 1, audit = 1;
-    if (plan.loss && (slots != 1536 || plan.credit != 2 || plan.dependency ||
+    if ((plan.loss || plan.withdraw) && (slots != 1536 || plan.credit != 2 || plan.dependency ||
         pool_fits(2*slots,1) || !pool_fits(2*slots,0) ||
         printf("rejected lossless 3072 before-fill\n") < 0 || fflush(stdout))) return 0;
     t->meter->spaced = slots == 384;
@@ -1239,6 +1251,25 @@ static int full_run(struct swap_trial *t, unsigned char *base, struct deadline l
                 return 0;
         }
         if (!full_barrier(t,limit,2*phase+2)) return 0;
+        if (plan.withdraw == phase+1) {
+            if (audit != slots*plan.withdraw+1 || cursor != (owner && phase ? 3073u : 1u)) return 0;
+            for (unsigned i=0; i<slots; ++i)
+                if (withdraw_version(plan.withdraw,audit,directory[i]) !=
+                    (t->role == plan.withdraw ? plan.withdraw : 0u)) return 0;
+            if (t->role == plan.withdraw) {
+                if (owner) {
+                    if (directory[0] || !sparse_check(limit,stable[0],table[0].original)) return 0;
+                    for (unsigned j=0; j<1048576; ++j) stable[0][j] ^= 255u;
+                    unsigned char partial_digest[32];
+                    if (!binary_digest(limit,stable[0],partial_digest) ||
+                        !memcmp(partial_digest,table[0].original,32) ||
+                        !memcmp(partial_digest,table[0].updated,32)) return 0;
+                }
+                if (!stop_local()) return 0;
+            }
+            explicit_bzero(table,sizeof table);
+            return 1;
+        }
         if (plan.loss) break;
         if (plan.dependency) {
             if (!dependency_read(t,limit,phase,stable,scratch,directory,table)) return 0;
@@ -1339,14 +1370,35 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
     ok = ok && scan_pool(slots,p,0) && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
          (n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
-         (plan.loss || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
+         (plan.loss || plan.withdraw || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
     if (pinned) {
         explicit_bzero(p,len);
         for (size_t i=0; i<len; ++i) if (((volatile unsigned char *)p)[i]) ok = 0;
         if (ok && !scan_pool(slots,p,UINT32_MAX)) ok = 0;
+        if (plan.withdraw == role && !stamp(&timing.erased)) ok = 0;
         if (munlock(p,len)) ok = 0;
+        if (plan.withdraw == role && (!stamp(&timing.unlocked) || locked_bytes())) ok = 0;
     }
     if (munmap(p,len) || !pool_snapshot(k,base,generation,1)) return 0;
+    if (plan.withdraw) {
+        const unsigned who = plan.withdraw;
+        if (!ok) return 0;
+        if (role == who) {
+            unsigned char ack;
+            if (!stamp(&timing.removed) ||
+                write(local_fd,&timing,sizeof timing) != (ssize_t)sizeof timing ||
+                read(local_fd,&ack,1) != 1 || ack != 1) return 0;
+        }
+        if (!hold_signal(&t,limit,who,who,12) || !hold_signal(&t,limit,who,3-who,13)) return 0;
+        const unsigned ac = who == 1 ? 347376u : 494864u;
+        const unsigned bc = who == 1 ? 150768u : 298256u;
+        const uint64_t ad = who == 1 ? 3230665904ULL : 6461328560ULL;
+        const uint64_t bd = who == 1 ? 3248u : 3230665904ULL;
+        if (m->bytes[0] != (role == 1 ? ac : bc) || m->received[0] != (role == 1 ? bc : ac) ||
+            m->bytes[1] != (role == 1 ? ad : bd) || m->received[1] != (role == 1 ? bd : ad)) return 0;
+        return printf("lost U 0 1536 %u 3221225472 terminal\nlocked %u %zu 0\n",
+                      who,slots*who,len) > 0;
+    }
     return ok && printf("locked %u %zu 0\n",plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif
