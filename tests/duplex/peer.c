@@ -323,6 +323,10 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
         !old_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report == 13)) return 1;
     if ((report >= 14 && report <= 21) &&
         !interrupted_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],report)) return 1;
+    if (report >= 26 && report != 28) {
+        mtr.spaced = calibration_spacing((unsigned)report);
+        report = (int)calibration_profile((unsigned)report);
+    }
     if (report >= 25 && !locked_trial(f,&mtr,role,g,loop->fd[0][1],loop->fd[1][0],
                                       report >= 29 ? 1536u : 384u,
                                       report == 28 ? 384u : report == 27 || report == 30 ? 96u :
@@ -336,10 +340,10 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 30) return 2;
+    if (report < 0 || report > 32) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
-    alarm(report == 28 ? plan.work/1000u+30u : session_alarm((unsigned)report));
+    alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile((unsigned)report)));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
     pthread_t thread;
@@ -486,6 +490,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[3],"matched96")) mode = 27;
         if (!strcmp(argv[3],"large8")) mode = 29;
         if (!strcmp(argv[3],"large96")) mode = 30;
+        if (!strcmp(argv[3],"native8")) mode = 31;
+        if (!strcmp(argv[3],"native96")) mode = 32;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }

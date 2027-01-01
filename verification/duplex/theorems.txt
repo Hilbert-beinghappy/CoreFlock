@@ -385,3 +385,9 @@ LargeCalibration.alarm
 LargeCalibration.placement
 LargeCalibration.mapping
 LargeCalibration.controls
+NativeCalibration.select
+NativeCalibration.shape
+NativeCalibration.legacy
+NativeCalibration.window
+NativeCalibration.write
+NativeCalibration.limit

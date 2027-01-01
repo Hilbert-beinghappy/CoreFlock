@@ -261,9 +261,14 @@ void check_duplex(void)
     __CPROVER_assert(calibration || !calibration_step(slots,n,calibration,s,1), "duplex.cal_stop");
     __CPROVER_assert(session_alarm(n) == (n == 27 || n == 30 ? 1800u : seconds) &&
         session_alarm(n)+300 <= 7200, "duplex.cal_alarm");
+    const unsigned profile = calibration_profile(n), gap = calibration_spacing(n);
+    __CPROVER_assert(n == 31 || n == 32 ? !gap && profile+2 == n :
+        gap == 1 && profile == n, "duplex.native_shape");
+    __CPROVER_assert(session_alarm(profile)+300 <= 7200, "duplex.native_window");
     size_t pending, got;
     __CPROVER_havoc_object(&pending);
     __CPROVER_havoc_object(&got);
+    __CPROVER_assert(gap || burst(gap,lane,pending) == pending, "duplex.native_request");
     const size_t request = burst(n,lane,pending);
     __CPROVER_assert(request <= pending && (!n || lane != 1 || request <= 4096) &&
         (lane || request == pending), "duplex.burst_bound");
@@ -335,6 +340,8 @@ void check_duplex(void)
     __CPROVER_cover(audit == 1153 && n == 384);
     __CPROVER_cover(audit == 4609 && n == 1536);
     __CPROVER_cover(audit && !tx && rx == 2103296);
+    __CPROVER_cover(!gap && profile == 29 && session_alarm(profile) == 360);
+    __CPROVER_cover(!gap && profile == 30 && session_alarm(profile) == 1800);
     __CPROVER_cover(offset == 49120);
     __CPROVER_cover(slots == 384 && offset == 49152);
     __CPROVER_cover(slots == 1536 && offset == 196576);

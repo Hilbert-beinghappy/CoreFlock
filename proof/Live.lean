@@ -1351,3 +1351,35 @@ theorem controls (n : Nat) :
     3248 + 3*16 + n*2*96 + 2*n*2*16 = 3296 + 256*n ∧
     3248 + 3*16 + 2*n*2*16 = 3296 + 64*n := by omega
 end LargeCalibration
+
+namespace NativeCalibration
+def profile (m : Nat) := if m = 31 ∨ m = 32 then m-2 else m
+def spaced (m : Nat) := if m = 31 ∨ m = 32 then 0 else 1
+
+theorem select (m : Nat) : spaced m = 0 ↔ m = 31 ∨ m = 32 := by
+  unfold spaced
+  split <;> omega
+
+theorem shape (m : Nat) (h : spaced m = 0) :
+    (m = 31 ∧ profile m = 29) ∨ (m = 32 ∧ profile m = 30) := by
+  rw [select] at h
+  unfold profile
+  split <;> omega
+
+theorem legacy (m : Nat) (h : m ≤ 30) : profile m = m ∧ spaced m = 1 := by
+  unfold profile spaced
+  split <;> omega
+
+theorem window (m : Nat) :
+    LargeCalibration.alarmSeconds (profile m) + 300 ≤ 7200 :=
+  (LargeCalibration.alarm (profile m)).2
+
+theorem write (m lane n : Nat) (h : spaced m = 0) :
+    SpacedData.burst (spaced m) lane n = n := by simp [SpacedData.burst,h]
+
+theorem limit (s : Pace.State) (es : List Pace.Event) (start : Nat)
+    (h : ∀ e ∈ es, start ≤ e.tick ∧ e.tick < start+1001) :
+    Pace.total s es + 3546112 ≤ 20971520 := by
+  have a := Pace.rolling s es start h
+  omega
+end NativeCalibration
