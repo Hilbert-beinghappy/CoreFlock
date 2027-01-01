@@ -463,7 +463,8 @@ int main(int argc, char **argv)
     const char *modes[] = {"objects","a2b","b2a","both","swap","pressure","swap-cal","withhold","corrupt","wrong-page","old-version","old-content","half","truncated","before","prepared","lost-promise","lost-settlement","promise-eof","publish-eof"};
     int mode = 1;
     if (argc == 10) {
-        if (strcmp(argv[3],"formal") || route_check()) return 2;
+        plan.dependency = !strcmp(argv[3],"dependency");
+        if ((!plan.dependency && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
         for (unsigned i=0; i<6; ++i) {
             struct cf_decimal d = {0,0};
@@ -471,7 +472,8 @@ int main(int argc, char **argv)
             if (d.state != 1 || !d.value || d.value > UINT32_MAX) return 2;
             args[i] = (unsigned)d.value;
         }
-        plan.work = trial_work(args[0],args[1],args[2],args[3]);
+        plan.work = plan.dependency ? dependency_work(args[0],args[1],args[2],args[3]) :
+                    trial_work(args[0],args[1],args[2],args[3]);
         plan.fill = trial_stall(args[4]);
         plan.swap = trial_stall(args[5]);
         if (!plan.work || !plan.fill || !plan.swap) return 2;

@@ -535,3 +535,20 @@ Run 114 passed the short rehearsal. [Calibration 115](m2-locked-115.csv) precede
 | Probe intervals without expected TSMP reply | 14 | 0 |
 
 Each endpoint reported 822,083,584 locked bytes and zero mapping swap at both snapshots. Both temporary environments and forwarding sessions were removed. The observed byte difference was zero. This evidence covers the guest workload and application counters. It cannot establish uninterrupted Windows physical residency, detect every path transition between samples or establish recovery after an arbitrary failure.
+
+### Dependency checks at sealed directories
+
+Use the separate `dependency` mode with a fresh matched calibration. Stop after initial fill and one exchange pass. For each of those two barriers both workers scan their stable slots against the expected digests before A samples a new index. A verifies an unrelated local block before requesting a B block. A must find no local directory entry for the target. B must find exactly one. A checks the metadata digest against its manifest and polls for unexpected payload. The data counter must remain unchanged until release. The same selected operation then returns a verified block to scratch using a separate read attempt. A accepts it once, clears scratch and leaves the stable directory intact.
+
+The two-hour budget includes setup and three times the sum of 12 fill groups, 12 exchange groups, the local allowance and 60 seconds for two reads. Reserve 30 seconds for cleanup. [Calibration 125](m2-locked-125.csv) measured maxima of 85,151 and 85,879 ms per group and 2,706 and 2,757 ms per operation. With 172,032 ms of local allowance and 240,000 ms for setup the budget was 7,093,176 ms. Both reads had 30-second limits.
+
+Run 126 used GCC release SHA-256 `68bd4c5d656ac9cdee60f83879dd580fd0e94a06b1c0f7fd63c47dadad1c1b58` from duplex-ci-82. The batch audited 359 Lean declarations and passed 499 CBMC checks with 78 witnesses. Both workers reported these identical results.
+
+| Barrier | Operation | Block | Version | Withheld payload received (B) | Released payload (B) | Accepted reads |
+|---|---:|---:|---:|---:|---:|---:|
+| After fill | 452 | 720 | 1 | 0 | 2,097,152 | 1 |
+| After first exchange pass | 904 | 180 | 2 | 0 | 2,097,152 | 1 |
+
+All 768 regular transfer records and 24 groups matched on both endpoints. A sent 101,744 control bytes and 1,615,334,576 data bytes. B sent 28,048 and 811,875,504 respectively. Both endpoints reported 822,083,584 locked bytes and zero mapping swap at both snapshots. Peaks were 844,103,680 and 833,024,000 bytes. Durations were 2,062.175 and 2,066.443 seconds. All 1,215 A and 1,532 B path observations were direct. A had nine probe intervals without the expected TSMP reply. Cleanup succeeded.
+
+The formal checks cover selection, version, acceptance rules, time bounds and byte arithmetic. The in-process checker and counter observations test withholding at runtime. This trial keeps B alive and does not establish recovery after loss of its only copy.
