@@ -27,7 +27,7 @@ verify() { shasum -a 256 -c "$out/inputs" > "$out/$1.checked"; }
 bash tools/verification/batch lean "$id-b" "${common[@]}" "${spec[@]}" 2>&1 | tee "$out/b.log"
 expected=$(shasum -a 256 tests/guest/expected.txt | cut -d ' ' -f1)
 grep -Fx "$expected  trace" "$out/b.log"
-grep -Fx 'AUDITED 139 declarations' "$out/b.log"
+grep -Fx 'AUDITED 148 declarations' "$out/b.log"
 verify proof
 bash tools/verification/batch c "$id-a" "${common[@]}" "${kernel[@]}" 2>&1 | tee "$out/a.log"
 grep -Fx 'COMPLETE C guest' "$out/a.log"
@@ -51,6 +51,8 @@ for mode in "${modes[@]}"; do
         test "$(grep -Fxc "PASS guest $role $mode $digest" "$prefix.log")" = 1
         test "$(tail -1 "$prefix.log")" = "REMOVED $role $mode"
         if [[ $mode == large ]]; then
+            test "$(grep -Fxc 'reads=6144 cursor=6145 rejected=36864' "$prefix.log")" = 1
+            test "$(grep -Fxc 'directory passes=2 exchanges=3072 slots=1536 scratch=0' "$prefix.log")" = 1
             test "$(grep -Fxc 'single refused 6442450944' "$prefix.log")" = 1
             for epoch in 1 2; do
                 test "$(grep -Fxc "large $epoch 3288334336 3288334336 3288334336 0 released" "$prefix.log")" = 1

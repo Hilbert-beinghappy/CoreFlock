@@ -379,3 +379,69 @@ theorem reborrow (p c seen scanned : Nat)
     (ok : p > 0 ∧ c > p ∧ seen = c ∧ scanned = 3288334336) :
     seen ≠ p ∧ scanned = 802816*4096 := by omega
 end Capacity
+
+namespace LargeSlotRoute
+def localSlot (i : Nat) := (1229 * (3070 - i)) % 1536
+def remoteSlot (i : Nat) := (5 * ((7*i + 3) % 1536) + 1) % 1536
+
+theorem localInverse (i : Nat) (hi : i < 1536) :
+    Visit.block 1536 1 1 (localSlot i) = Visit.block 1536 2 0 i := by
+  have bound : localSlot i < 1536 := Nat.mod_lt _ (by decide)
+  simp [Visit.block,Visit.supported,bound,hi]
+  unfold localSlot
+  omega
+
+theorem remoteForward (i : Nat) (hi : i < 1536) :
+    Visit.block 1536 1 1 (Visit.block 1536 2 1 i) = 1536 + remoteSlot i := by
+  have bound : (7*i+3)%1536 < 1536 := Nat.mod_lt _ (by decide)
+  simp [Visit.block,Visit.supported,bound,hi,remoteSlot]
+
+theorem localUnique (i j : Nat) (a : i < 1536) (b : j < 1536)
+    (h : localSlot i = localSlot j) : i = j := by
+  apply Visit.localUnique 1536 i j (Or.inr rfl) a b
+  rw [← localInverse i a,← localInverse j b,h]
+
+theorem remoteUnique (i j : Nat) (a : i < 1536) (b : j < 1536)
+    (h : remoteSlot i = remoteSlot j) : i = j := by
+  have ok : Visit.supported 1536 := Or.inr rfl
+  apply Visit.secondUnique 1536 i j ok a b
+  apply Visit.firstUnique 1536 _ _ ok (Visit.halves 1536 i ok a).2.2.2.2.2
+    (Visit.halves 1536 j ok b).2.2.2.2.2
+  rw [remoteForward i a,remoteForward j b,h]
+
+theorem bounds (i : Nat) : localSlot i < 1536 ∧ remoteSlot i < 1536 :=
+  ⟨Nat.mod_lt _ (by decide),Nat.mod_lt _ (by decide)⟩
+end LargeSlotRoute
+
+namespace LargeDirectoryReplay
+open Progress
+
+theorem reads (a : Nat) (events : List Record)
+    (h : events.foldl (step 1536 a) 1 = 6145) : events.length = 6144 := by
+  have done := prefixCount 1536 a events (by omega)
+  omega
+
+theorem accepted (a c : Nat) (e : Record) (h : step 1536 a c e ≠ 0) :
+    e = expected 1536 a c ∧ e.seq = c ∧ e.verified = 1 ∧ c ≤ 6144 := by
+  have x := (exact 1536 a c e).mp h
+  have y := advance 1536 a c e h
+  exact ⟨x.2.2.2.2,y.2.2.1,y.2.2.2,x.2.2.2.1⟩
+
+theorem changed (a c : Nat) (e bad : Record) (h : step 1536 a c e ≠ 0) (k : bad ≠ e) :
+    step 1536 a c bad = 0 := by
+  apply Classical.byContradiction
+  intro ok
+  exact k ((accepted a c bad ok).1.trans (accepted a c e h).1.symm)
+
+theorem phases (pass side i : Nat) (p : pass = 1 ∨ pass = 2)
+    (s : side = 0 ∨ side = 1) (hi : i < 1536) :
+    let c := ((pass-1)*2+side)*1536+i+1
+    (expected 1536 1 c).id = Visit.block 1536 pass side i ∧
+    (expected 1536 1 c).input = pass := by
+  dsimp only
+  have a : (((pass-1)*2+side)*1536+i+1-1)/1536 = (pass-1)*2+side := by omega
+  have b : (((pass-1)*2+side)*1536+i+1-1)%1536 = i := by omega
+  unfold expected
+  simp only [a,b]
+  rcases p with rfl | rfl <;> rcases s with rfl | rfl <;> exact ⟨rfl,rfl⟩
+end LargeDirectoryReplay

@@ -69,11 +69,17 @@ void check_guest(void)
     __CPROVER_assert(!accepted || (stable && scratch > stable && scratch == need), "guest.epoch");
     __CPROVER_assert(!stable || scratch <= stable ||
         fresh_tenant(stable,scratch,scratch,822083584), "guest.fresh");
-    const uint32_t x = second_slot(0,d), y = second_slot(1,d);
+    const uint32_t x = second_slot(384,0,d), y = second_slot(384,1,d);
     __CPROVER_assert(d >= 384 || (x < 384 && y < 384), "guest.route_bounds");
     __CPROVER_assert(d >= 384 || (5*x+1)%384 == 383-d, "guest.route_local");
     __CPROVER_assert(d >= 384 || y == (35*d+16)%384, "guest.route_remote");
-    __CPROVER_assert((g <= 1 && d < 384) || second_slot(g,d) == UINT32_MAX, "guest.route_invalid");
+    __CPROVER_assert((g <= 1 && d < 384) || second_slot(384,g,d) == UINT32_MAX, "guest.route_invalid");
+    const uint32_t lx = second_slot(1536,0,d), ly = second_slot(1536,1,d);
+    __CPROVER_assert(d >= 1536 || (lx < 1536 && ly < 1536), "guest.large_bounds");
+    __CPROVER_assert(d >= 1536 || (5*lx+1)%1536 == 1535-d, "guest.large_local");
+    __CPROVER_assert(d >= 1536 || ly == (35*d+16)%1536, "guest.large_remote");
+    __CPROVER_assert((g <= 1 && d < 1536) || second_slot(1536,g,d) == UINT32_MAX, "guest.large_invalid");
+    __CPROVER_assert(g == 384 || g == 1536 || second_slot(g,0,d) == UINT32_MAX, "guest.invalid_size");
     const uint32_t stage = stream_complete(d,g,stop,mask);
     __CPROVER_assert(!stage || (d >= 384 && d < 768 && g == d && stop == 1 && mask == 1),
                      "guest.stage_guard");
@@ -142,6 +148,8 @@ void check_guest(void)
     __CPROVER_cover(reuse && t.written > t.removed);
     __CPROVER_cover(!reuse && checked == 16777215 && reclaim_ok(t,16777216));
     __CPROVER_cover(!reuse && checked == 16777216 && t.written < t.removed);
+    __CPROVER_cover(d == 1535 && lx < 1536 && ly < 1536);
+    __CPROVER_cover(d == 1536 && lx == UINT32_MAX && ly == UINT32_MAX);
     __CPROVER_cover(next == 1537);
     __CPROVER_cover(next == 386);
     __CPROVER_cover(stage == 768);
