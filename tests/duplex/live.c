@@ -27,6 +27,18 @@ int main(void)
         window_charge(&windowed,7200004,1,48) != 1 ||
         window_charge(&windowed,17970001,0,1) != 2 ||
         window_charge(&windowed,7200003,1,1) != 2) return 1;
+    struct meter credited = {.window=18000000,.credit=1};
+    if (credit_request(1,16384) != 4096 || credit_request(1,48) != 48 ||
+        window_charge(&credited,1,1,4096) != 1 || window_charge(&credited,1,1,48) ||
+        window_charge(&credited,2,1,4096) != 1) return 1;
+    unsigned tag = 65536;
+    for (unsigned id=1; id<=7680; ++id) {
+        for (unsigned end=262144; end<=2097152; end+=262144) {
+            if (credit_ack(id,end) != ++tag || credit_ack(id,end-1) || credit_ack(id,end+1))
+                return 1;
+        }
+    }
+    if (tag != 126976 || credit_ack(7681,262144)) return 1;
     const unsigned seq[] = {1,2,3,199,200};
     for (unsigned i=0; i<5; ++i)
         if (printf("%u\n",reply_bytes(seq[i])) < 0) return 1;

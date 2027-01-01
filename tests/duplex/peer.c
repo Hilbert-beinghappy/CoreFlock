@@ -99,7 +99,8 @@ static int io(struct deadline limit, struct meter *meter, unsigned lane, int fd,
             (event.revents & (POLLERR | POLLNVAL)) || !wait_ms(limit)) return 0;
         size_t request = size;
         if (meter && send_bytes)
-            request = meter->window ? window_request(lane,size) : burst(meter->spaced,lane,size);
+            request = meter->credit ? credit_request(lane,size) :
+                      meter->window ? window_request(lane,size) : burst(meter->spaced,lane,size);
         if (meter && send_bytes) {
             const uint32_t permit = reserve(meter,limit,lane,request);
             if (permit == 2) return 0;
@@ -227,6 +228,8 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
     if (!sample_ms(&limit.start)) return 1;
     struct meter mtr = {.start=limit.start,.previous=limit.start};
     if (report == 28 && plan.slots == 1536) mtr.window = plan.work+30000u;
+    mtr.credit = (report == 28 && plan.credit) || report == 37 || report == 38;
+    if (report == 37 || report == 38) report -= 2;
     if (report == 35 || report == 36) {
         mtr.window = report == 35 ? 270000u : 1770000u;
         report -= 4;
@@ -352,10 +355,10 @@ static int exchange(struct streams f, uint32_t role, uint32_t g, int report,
 
 static int run(struct streams f, uint32_t role, uint32_t g, int report)
 {
-    if (report < 0 || report > 36) return 2;
+    if (report < 0 || report > 38) return 2;
     if (report == 28 && (!plan.work || !plan.fill || !plan.swap)) return 2;
     /* The existing resident may close earlier than the formal ceiling. */
-    const unsigned profile = (unsigned)(report >= 35 ? report-4 : report);
+    const unsigned profile = (unsigned)(report >= 37 ? report-6 : report >= 35 ? report-4 : report);
     alarm(report == 28 ? plan.work/1000u+30u : session_alarm(calibration_profile(profile)));
     report = (int)trial_workload((unsigned)report);
     struct local_loop loop = {0};
@@ -490,7 +493,8 @@ int main(int argc, char **argv)
     int mode = 1;
     if (argc == 10) {
         plan.dependency = !strcmp(argv[3],"dependency");
-        plan.slots = !strcmp(argv[3],"large-formal") ? 1536u : 384u;
+        plan.credit = !strcmp(argv[3],"credit-formal");
+        plan.slots = plan.credit || !strcmp(argv[3],"large-formal") ? 1536u : 384u;
         if ((!plan.dependency && plan.slots == 384 && strcmp(argv[3],"formal")) || route_check()) return 2;
         unsigned args[6];
         for (unsigned i=0; i<6; ++i) {
@@ -515,6 +519,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[3],"native96")) mode = 32;
         if (!strcmp(argv[3],"even8")) mode = 35;
         if (!strcmp(argv[3],"even96")) mode = 36;
+        if (!strcmp(argv[3],"credit8")) mode = 37;
+        if (!strcmp(argv[3],"credit96")) mode = 38;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }

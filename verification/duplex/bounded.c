@@ -316,6 +316,18 @@ void check_duplex(void)
         (lane || chunk == pending), "duplex.even_extent");
     __CPROVER_assert(charged != 1 || lane != 1 ||
         (timed.formal.data == now-start+2 && timed.formal.data < g), "duplex.even_gap");
+    const unsigned ack_id = credit_ack(n,s);
+    __CPROVER_assert((ack_id != 0) == (n && n <= 7680 && s && s <= 2097152 && !(s%262144)) &&
+        (!ack_id || (ack_id > 65536 && ack_id <= 126976)), "duplex.credit_range");
+    __CPROVER_assert(!ack_id || ack_id != credit_ack(g,lane) || (n == g && s == lane),
+                     "duplex.credit_unique");
+    const size_t piece = credit_request(lane,pending);
+    __CPROVER_assert(piece <= pending && (lane != 1 || piece <= 4096) &&
+        (lane || piece == pending), "duplex.credit_size");
+    struct meter fast = {.window=18000000,.credit=1};
+    const unsigned accepted_credit = window_charge(&fast,now,1,4096);
+    __CPROVER_assert(accepted_credit != 1 || (fast.formal.data == now+1 &&
+        window_charge(&fast,now,1,4096) == 0), "duplex.credit_tick");
     const unsigned failure = trial_failure(slots,g,n);
     __CPROVER_assert((failure != 0) == (g && g <= 3*slots && n && n <= 8) &&
                      failure <= 24*slots, "duplex.fault_range");
@@ -349,6 +361,9 @@ void check_duplex(void)
     __CPROVER_cover(slots == 1536 && !work && total+lane == 18000001 && g && n && s);
     __CPROVER_cover(charged == 1 && now-start > 7200000 && lane == 1);
     __CPROVER_cover(charged == 1 && lane == 1 && bytes == 8192 && chunk == 8192);
+    __CPROVER_cover(ack_id == 65537);
+    __CPROVER_cover(ack_id == 126976);
+    __CPROVER_cover(accepted_credit == 1 && piece == 4096);
     __CPROVER_cover(pick == 385);
     __CPROVER_cover(pick == 1152);
     __CPROVER_cover(read_state == 3);

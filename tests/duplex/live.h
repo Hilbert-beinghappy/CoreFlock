@@ -43,11 +43,22 @@ static inline uint32_t formal_charge(struct formal_meter *m, uint32_t calibrated
 struct meter {
     struct cf_pace state;
     struct formal_meter formal;
-    uint32_t window;
+    uint32_t window, credit;
     unsigned spaced;
     uint64_t start, previous;
     uint64_t bytes[2], received[2];
 };
+
+static inline size_t credit_request(unsigned lane, size_t pending)
+{
+    return lane == 1 && pending > 4096 ? 4096 : pending;
+}
+
+static inline uint32_t credit_ack(uint32_t ref, uint32_t end)
+{
+    if (!ref || ref > 7680 || !end || end > 2097152 || end%262144) return 0;
+    return 65536u+8u*(ref-1u)+end/262144u;
+}
 
 static inline size_t window_request(unsigned lane, size_t pending)
 {
@@ -60,7 +71,7 @@ static inline uint32_t window_charge(struct meter *m, uint64_t now, uint32_t lan
     const uint32_t tick = stop ? 0 : (uint32_t)(now-m->start);
     const uint32_t permit = formal_charge(&m->formal,1,m->window,tick,30000,
                                           stop ? 1u : 0u,lane,bytes);
-    if (permit == 1 && lane == 1) m->formal.data = tick+2u;
+    if (!m->credit && permit == 1 && lane == 1) m->formal.data = tick+2u;
     return permit;
 }
 

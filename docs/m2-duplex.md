@@ -618,3 +618,13 @@ Both reruns used the same duplex-ci-95 executable, host-local runtime layers and
 | [144](m3-locked-144.csv) | 28542 / 36114 | 395616 | 15937728 | 114 / 136 | 1 / 0 |
 
 The first result exceeded the five-hour cap and stopped at admission. The second fit, but the following attempt stopped before the private transport opened. Neither contributes a completed full-size run. Both endpoints removed their temporary containers.
+
+### Bounded receiver acknowledgements
+
+The [146 calibration](m3-locked-146.csv) on duplex-ci-95 passed with a 15,335,712 ms projection. The next trial stopped after B observed a switch from direct to relay. Both temporary environments closed. No earlier pass was combined with this partial run.
+
+The opt-in `credit8`, `credit96` and `credit-formal` modes admit up to 4 KiB per application data write. A receiver sends a 16-byte control acknowledgement every 256 KiB of payload. The sender waits before advancing. The generation, directed transfer number, sender and segment tag must all match. The final acknowledgement follows digest verification. None of these acknowledgements commits the directory. The exchange still requires the two-sided decision. The additional control budget per endpoint for a full trial is 393,216 bytes on A and 589,824 on B.
+
+Linux AMD64 batch duplex-ci-97 audited 425 declarations, passed 615 CBMC properties and covered 92 goals. Four builds exercised all 61,440 tags and rejected the adjacent byte offsets. Sanitizer controls passed after thread runtime layout retries. Release SHA-256 was `dda9aa805655eb58331ae73b1bf84d81e7f9d1b45b82763ddb4390291f8911ed`.
+
+[Run 148](m3-locked-148.csv) completed eight pairs and [run 149](m3-locked-149.csv) completed 96. Both hosts reported 3,288,334,336 bytes resident and locked and zero sampled swap at both barriers. In run 149, A and B sent 40,176 and 34,032 control bytes and 403,836,080 and 201,919,664 data bytes respectively. The 303 classified observations were direct, with two missed probes on A. Peak charges were 3,313,012,736 and 3,303,198,720 bytes. Both containers and temporary forwarding were removed. The slowest groups took 34,216 and 42,054 ms. With 406,368 ms local allowance and 240,000 ms setup, the 18,497,760 ms projection exceeded the five-hour cap. Admission stopped before full allocation.

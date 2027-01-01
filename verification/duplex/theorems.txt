@@ -416,3 +416,10 @@ EvenWrites.data
 EvenWrites.ready
 EvenWrites.gap
 EvenWrites.control
+PoolCredit.extent
+PoolCredit.fragment
+PoolCredit.tick
+PoolCredit.range
+PoolCredit.unique
+PoolCredit.bounded
+PoolCredit.controls
