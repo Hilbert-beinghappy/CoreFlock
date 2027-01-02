@@ -35,6 +35,12 @@ void check_duplex(void)
         trace_req.bytes == 2 && trace_req.write), "duplex.trace_cross");
     __CPROVER_assert(logical != 5 || !trace_req.bytes || trace_req.write == (width_pages%10 < 3),
         "duplex.trace_mix");
+    const unsigned trace_span = page_span(trace_req.address,trace_req.bytes);
+    __CPROVER_assert(trace_span <= trace_req.bytes && (!trace_req.bytes || trace_span) &&
+        trace_req.address%4096+trace_span <= 4096, "duplex.trace_piece");
+    __CPROVER_assert(trace_span == trace_req.bytes || ((trace_req.address+trace_span)%4096 == 0 &&
+        page_span(trace_req.address+trace_span,trace_req.bytes-trace_span) == trace_req.bytes-trace_span),
+        "duplex.trace_tail");
     struct cf_page_pair pp;
     uint32_t move_id,page_verified,stop_move;
     __CPROVER_havoc_object(&pp);

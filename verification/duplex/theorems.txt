@@ -496,3 +496,9 @@ PageTrace.bounded
 PageTrace.crosses
 PageTrace.mix
 PageTrace.windows
+ReplayRange.piece
+ReplayRange.remainder
+ReplayRange.edit
+ReplayRange.useOnce
+ReplayRange.total
+ReplayRange.bit

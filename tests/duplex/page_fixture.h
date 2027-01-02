@@ -20,6 +20,12 @@ static inline unsigned first_page(unsigned i, unsigned width)
     return i-i%width;
 }
 
+static inline unsigned page_span(unsigned pos, unsigned left)
+{
+    const unsigned room = 4096-pos%4096;
+    return left < room ? left : room;
+}
+
 struct page_request { unsigned address, bytes, write; };
 
 static inline struct page_request page_trace(unsigned t, unsigned n)

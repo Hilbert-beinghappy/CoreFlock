@@ -2143,3 +2143,37 @@ theorem mix (n : Nat) : write 5 n ↔ n%10 < 3 := by simp [write]
 theorem windows : 1280 = 5*256 ∧ 1280 = 128*10 ∧ 640*2 = 1280 := by decide
 
 end PageTrace
+
+namespace ReplayRange
+
+def span (a b : Nat) := min b (4096-a%4096)
+
+theorem piece (a b : Nat) (h : a+b ≤ 4194304) (hb : 0 < b) :
+    0 < span a b ∧ span a b ≤ b ∧ a/4096 < 1024 ∧
+    a%4096 + span a b ≤ 4096 ∧ a + span a b ≤ 4194304 := by
+  unfold span
+  omega
+
+theorem remainder (a b : Nat) (hb : b ≤ 4096)
+    (hs : span a b < b) :
+    (a+span a b)%4096 = 0 ∧ (a+span a b)/4096 = a/4096+1 ∧
+    span (a+span a b) (b-span a b) = b-span a b := by
+  unfold span at *
+  omega
+
+theorem edit (i pos x : Nat) (old : Nat → Nat) (h : i ≠ pos) :
+    (if i = pos then x else old i) = old i := by simp [h]
+
+theorem useOnce (useful fetched count : Nat) (h : useful+count ≤ fetched)
+    (hf : fetched ≤ 536870912) :
+    useful+count ≤ 536870912 ∧ 4*(useful+count) < 4294967296 ∧
+    fetched-(useful+count)+(useful+count) = fetched := by omega
+
+theorem total (requests swaps : Nat) (r : requests ≤ 1280)
+    (s : swaps ≤ requests*2*512) :
+    swaps + 5 < 4294967296 ∧ swaps*4096*2 < 18446744073709551616 := by omega
+
+theorem bit (offset : Nat) (h : offset < 4096) :
+    offset / 8 < 512 ∧ offset % 8 < 8 ∧ offset / 8*8 + offset%8 = offset := by omega
+
+end ReplayRange
