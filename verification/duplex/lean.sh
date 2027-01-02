@@ -5,7 +5,7 @@ cd proof
 test ! -e .lake
 lean --version | grep -F 'version 4.37.1,'
 lake --version
-sources=(Window.lean Visit.lean Progress.lean Touch.lean Mapping.lean Decision.lean Authority.lean Lane.lean Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean Service.lean Resident.lean Pace.lean Chunk.lean Receipt.lean Replica.lean ObjectTrial.lean Live.lean LiveMain.lean)
+sources=(Window.lean Visit.lean Progress.lean Touch.lean Mapping.lean Decision.lean Authority.lean Lane.lean Hello.lean Octets.lean Pair.lean Session.lean RecordInput.lean Duplex.lean DuplexMain.lean Service.lean Resident.lean Pace.lean Chunk.lean Receipt.lean Replica.lean ObjectTrial.lean Live.lean LiveMain.lean PageTraceMain.lean)
 if grep -Enw 'sorry|admit|sorryAx|axiom|unsafe|native_decide|implemented_by|extern|run_tac|run_cmd|trustCompiler|set_option|partial|opaque' "${sources[@]}"; then
   echo 'Unexpected trust boundary' >&2
   exit 1
@@ -52,3 +52,6 @@ lake env lean -DwarningAsError=true --run LiveMain.lean > live
 diff -u ../tests/duplex/live.txt live
 test "$(wc -l < live)" = 305
 sha256sum Live.lean LiveMain.lean live
+lake env lean -DwarningAsError=true --run PageTraceMain.lean > page-requests
+test "$(wc -l < page-requests)" = 10240
+sha256sum PageTraceMain.lean page-requests

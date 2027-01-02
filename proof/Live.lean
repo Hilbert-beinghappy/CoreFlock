@@ -2095,3 +2095,51 @@ theorem fallback (m p ready version checked : Nat) :
   omega
 
 end Scrub
+
+namespace PageTrace
+
+def seed (n : Nat) := (2*n*n + 65537*n + 2139119) % 4194304
+
+def cluster (n : Nat) :=
+  if n%10 = 9 then 419430 + seed n % 3774874 else seed n % 419430
+
+def address (t n : Nat) :=
+  if t = 0 then n%1024*4096
+  else if t = 1 then (1023-n%1024)*4096
+  else if t = 3 then cluster n
+  else if t = 4 then (seed n % 1023)*4096+4095
+  else if t = 6 then (cluster n + (if n < 640 then 0 else 2097152)) % 4194304
+  else seed n
+
+def width (t : Nat) := if t < 2 then 4096 else if t = 4 then 2 else 1
+def write (t n : Nat) := t = 4 ∨ (t = 5 ∧ n%10 < 3) ∨ t = 7
+
+theorem arithmetic (n : Nat) (hn : n < 1280) :
+    2*n*n + 65537*n + 2139119 < 4294967296 := by
+  have h := Nat.mul_le_mul (Nat.mul_le_mul_left 2 (show n ≤ 1279 by omega))
+    (show n ≤ 1279 by omega)
+  omega
+
+theorem extent (n : Nat) : seed n < 4194304 := Nat.mod_lt _ (by decide)
+
+theorem hot (n : Nat) : cluster n < 4194304 ∧ (cluster n < 419430 ↔ n%10 ≠ 9) := by
+  unfold cluster
+  split <;> omega
+
+theorem bounded (t n : Nat) : address t n + width t ≤ 4194304 := by
+  have := extent n
+  have := (hot n).1
+  unfold address width
+  repeat' split
+  all_goals omega
+
+theorem crosses (n : Nat) :
+    address 4 n % 4096 = 4095 ∧ address 4 n / 4096 < 1023 ∧ width 4 = 2 := by
+  simp [address,width]
+  <;> omega
+
+theorem mix (n : Nat) : write 5 n ↔ n%10 < 3 := by simp [write]
+
+theorem windows : 1280 = 5*256 ∧ 1280 = 128*10 ∧ 640*2 = 1280 := by decide
+
+end PageTrace

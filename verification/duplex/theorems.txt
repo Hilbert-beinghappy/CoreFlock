@@ -489,3 +489,10 @@ Scrub.extent
 Scrub.frozen
 Scrub.interval
 Scrub.fallback
+PageTrace.arithmetic
+PageTrace.extent
+PageTrace.hot
+PageTrace.bounded
+PageTrace.crosses
+PageTrace.mix
+PageTrace.windows

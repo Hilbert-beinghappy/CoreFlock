@@ -19,4 +19,21 @@ static inline unsigned first_page(unsigned i, unsigned width)
     if (i >= 1024 || (width != 1 && width != 16 && width != 64 && width != 512)) return 1024;
     return i-i%width;
 }
+
+struct page_request { unsigned address, bytes, write; };
+
+static inline struct page_request page_trace(unsigned t, unsigned n)
+{
+    if (t >= 8 || n >= 1280) return (struct page_request){0,0,0};
+    const unsigned seed = (2*n*n+65537*n+2139119)%4194304;
+    const unsigned cluster = n%10 == 9 ? 419430+seed%3774874 : seed%419430;
+    unsigned pos = seed;
+    if (!t) pos = n%1024*4096;
+    else if (t == 1) pos = (1023-n%1024)*4096;
+    else if (t == 3) pos = cluster;
+    else if (t == 4) pos = seed%1023*4096+4095;
+    else if (t == 6) pos = (cluster+(n < 640 ? 0u : 2097152u))%4194304;
+    return (struct page_request){pos,t < 2 ? 4096u : t == 4 ? 2u : 1u,
+        t == 4 || (t == 5 && n%10 < 3) || t == 7};
+}
 #endif

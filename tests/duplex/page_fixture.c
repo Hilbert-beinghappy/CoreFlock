@@ -101,8 +101,26 @@ static int replay(unsigned fixed)
     return moved && printf("fixture %u %u %u %u\n",fixed,level,moved,ticket) > 0;
 }
 
-int main(void)
+static int emit_requests(void)
 {
+    for (unsigned t=0; t<8; ++t) {
+        unsigned writes = 0, hits = 0;
+        for (unsigned n=0; n<1280; ++n) {
+            const struct page_request r = page_trace(t,n);
+            if (!r.bytes || r.address > sizeof store-r.bytes ||
+                printf("%u %u %u %u %u\n",t,n,r.address,r.bytes,r.write) < 0) return 1;
+            writes += r.write;
+            if (r.address < 419430) ++hits;
+        }
+        if ((t == 5 && writes != 384) || (t == 3 && hits != 1152)) return 1;
+    }
+    return fflush(stdout) != 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 2 && !strcmp(argv[1],"requests")) return emit_requests();
+    if (argc != 1) return 1;
     for (unsigned i=1; i<=5; ++i) if (!replay(i%5)) return 1;
     return 0;
 }

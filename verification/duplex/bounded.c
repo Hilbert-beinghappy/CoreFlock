@@ -28,6 +28,13 @@ void check_duplex(void)
         "duplex.fixture_range");
     __CPROVER_assert((compact_page(logical) < 1024) == (logical < 512 ||
         (logical >= 786432 && logical < 786944)), "duplex.fixture_physical");
+    const struct page_request trace_req = page_trace(logical,width_pages);
+    __CPROVER_assert((trace_req.bytes != 0) == (logical < 8 && width_pages < 1280) &&
+        trace_req.address+trace_req.bytes <= 4194304, "duplex.trace_extent");
+    __CPROVER_assert(logical != 4 || !trace_req.bytes || (trace_req.address%4096 == 4095 &&
+        trace_req.bytes == 2 && trace_req.write), "duplex.trace_cross");
+    __CPROVER_assert(logical != 5 || !trace_req.bytes || trace_req.write == (width_pages%10 < 3),
+        "duplex.trace_mix");
     struct cf_page_pair pp;
     uint32_t move_id,page_verified,stop_move;
     __CPROVER_havoc_object(&pp);
@@ -490,6 +497,9 @@ void check_duplex(void)
     __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
     __CPROVER_cover(advance == 802816 && page_present(tx));
     __CPROVER_cover(!advance && s == 511 && n == 802304);
+    __CPROVER_cover(logical == 4 && trace_req.bytes == 2);
+    __CPROVER_cover(logical == 6 && width_pages == 640 && trace_req.address >= 2097152);
+    __CPROVER_cover(logical == 7 && width_pages == 1279 && trace_req.write);
     __CPROVER_cover(extent == 2097152);
     __CPROVER_cover(!extent && s == 5 && g == 1 && n == 1 && lane == 1);
     __CPROVER_cover(scrub_due(tx,rx) && rx-tx == 100000000ULL);
