@@ -11,12 +11,12 @@ mkdir "$out"
 spec=(verification/duplex/{lean.sh,theorems.txt} proof/{lean-toolchain,lakefile.toml,Window.lean,Visit.lean,Progress.lean,Touch.lean,Mapping.lean,Decision.lean,Authority.lean,Lane.lean,Hello.lean,Octets.lean,Pair.lean,Session.lean,RecordInput.lean,Duplex.lean,DuplexMain.lean,Service.lean,Resident.lean,Pace.lean,Chunk.lean,Receipt.lean,Replica.lean,ObjectTrial.lean,Live.lean,LiveMain.lean,PageTraceMain.lean} docs/m2-duplex.md)
 kernel=(worker/cf_replica.h worker/cf_backing.h worker/cf_page_pair.h worker/cf_grain.h verification/{runtime.sh,race/control.c} include/cf_slot.h tests/ledger/detectors.c
         verification/duplex/{build.sh,c.sh,bounded.c} worker/cf_{pair,hello,octets,service,pace,lane,window,authority,visit,progress,decision,chunk,receipt,decimal,touch,mapping}.{c,h}
-        tests/session/binding.h tests/record/input.h worker/resident.{c,h} tests/guest/{receiver,reclaim_time,capacity_mapping,mapping_probe}.h tests/duplex/{page_fixture.h,page_fixture.c,pages.txt,object.h,objects.h,ping.h,peer.c,replay.c,live.c,live.h})
+        tests/session/binding.h tests/record/input.h worker/resident.{c,h} tests/guest/{receiver,reclaim_time,capacity_mapping,mapping_probe}.h tests/duplex/{page_transport.h,page_fixture.h,page_fixture.c,pages.txt,object.h,objects.h,ping.h,peer.c,replay.c,live.c,live.h})
 trace=tests/duplex/expected.txt
 shasum -a 256 "${spec[@]}" "${kernel[@]}" "$trace" tests/duplex/live.txt tools/verification/{duplex-ci,batch} > "$out/inputs"
 shasum -a 256 "$out/inputs"
 bash tools/verification/batch lean "$1-b" "${spec[@]}" "$trace" tests/duplex/live.txt 2>&1 | tee "$out/lean.log"
-grep -Fx 'AUDITED 504 declarations' "$out/lean.log"
+grep -Fx 'AUDITED 510 declarations' "$out/lean.log"
 grep -Fx "$(shasum -a 256 "$trace" | cut -d ' ' -f1)  trace" "$out/lean.log"
 grep -Fx "$(shasum -a 256 tests/duplex/live.txt | cut -d ' ' -f1)  live" "$out/lean.log"
 shasum -a 256 -c "$out/inputs" > "$out/before"

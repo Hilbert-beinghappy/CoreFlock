@@ -20,6 +20,11 @@ static inline unsigned first_page(unsigned i, unsigned width)
     return i-i%width;
 }
 
+static inline unsigned page_ticket(unsigned trace, unsigned n, unsigned part)
+{
+    return trace < 8 && n < 1280 && part < 2 ? 1+trace*2560+n*2+part : 0;
+}
+
 static inline unsigned page_span(unsigned pos, unsigned left)
 {
     const unsigned room = 4096-pos%4096;

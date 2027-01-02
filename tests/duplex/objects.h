@@ -1076,7 +1076,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
            m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw, integrity; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw, integrity, pages; };
 static struct full_plan plan;
 static int local_fd = -1;
 static struct reclaim_time timing;
@@ -1452,6 +1452,8 @@ static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadl
         m->received[1] == (owner ? 3248u : 159853744u);
 }
 
+#include "page_transport.h"
+
 static int locked_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
                         int command, int reply, unsigned slots, unsigned n)
 {
@@ -1484,7 +1486,8 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && scan_pool(slots,p,0) && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         (plan.integrity ? (slots == 1536 && n == 96 && integrity_run(&t,p,limit)) :
+         (plan.pages ? (slots == 1536 && n == 96 && page_transport(&t,p,limit,plan.pages%5)) :
+          plan.integrity ? (slots == 1536 && n == 96 && integrity_run(&t,p,limit)) :
           n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
          (plan.loss || plan.withdraw || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
@@ -1516,6 +1519,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         return printf("lost U 0 1536 %u 3221225472 terminal\nlocked %u %zu 0\n",
                       who,slots*who,len) > 0;
     }
-    return ok && printf("locked %u %zu 0\n",plan.integrity ? 80u : plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
+    return ok && printf("locked %u %zu 0\n",plan.pages ? 10240u : plan.integrity ? 80u : plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif

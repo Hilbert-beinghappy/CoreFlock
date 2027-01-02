@@ -41,6 +41,11 @@ void check_duplex(void)
     __CPROVER_assert(trace_span == trace_req.bytes || ((trace_req.address+trace_span)%4096 == 0 &&
         page_span(trace_req.address+trace_span,trace_req.bytes-trace_span) == trace_req.bytes-trace_span),
         "duplex.trace_tail");
+    const unsigned trace_ticket = page_ticket(logical,width_pages,1);
+    __CPROVER_assert((trace_ticket != 0) == (trace_req.bytes != 0) && trace_ticket <= 20480 &&
+        (!trace_ticket || (trace_ticket-1 == page_ticket(logical,width_pages,0) &&
+        (trace_ticket-1)/2560 == logical && (trace_ticket-1)%2560/2 == width_pages)),
+        "duplex.trace_ticket");
     struct cf_page_pair pp;
     uint32_t move_id,page_verified,stop_move;
     __CPROVER_havoc_object(&pp);
