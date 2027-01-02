@@ -755,3 +755,9 @@ The two workers produced identical [quarantine records](m3-integrity-186.csv) fo
 The detector rejected every injected candidate. The fixture does not expose rejected bytes to an application. Its zero field records the rejection branch, not a separate application byte counter. A directory mismatch stopped the case even with a good copy. Only 16 cases qualified for retransmission. Each used a distinct attempt and a fresh receive slot with another digest check. The other 64 stopped without retransmission. Each case wiped and checked the candidate, backup and receive slots.
 
 The 60 initial transfers and 16 repairs accounted for 159,853,744 data-stream bytes from A including warmup and headers. B sent 3,248. Control counts were 12,560 and 9,744. Both TLS channels shut down cleanly. Each VM had one matching pin event and was removed. The phase markers exercise the verification rule on real transferred data. They do not independently exercise a production directory commit or time-based background scrub.
+
+### R12 view and scrub checks
+
+The integrity fixture reserves a fourth 2 MiB slot as the consumer view. The detector rechecks the candidate at each simulated transition. For the resident phase it samples the monotonic clock before corruption and waits at least 100 ms before checking again. Each failed attempt enters stage 5 and must deny a second request even with a positive verification flag. A repair starts from stage zero in a separate slot. B hashes the copied view and checks that another delivery from the completed stage is denied.
+
+Each `view` row lists operation, original local stage (zero on the passive end), rejected bytes copied, verified repair bytes copied and resident interval in ns. Both ends clear the view after each case. This measures a single scheduled check per resident fault within the fixture. Continuous background checks and the full directory lifecycle require separate trials.

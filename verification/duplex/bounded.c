@@ -419,6 +419,13 @@ void check_duplex(void)
     __CPROVER_havoc_object(&rx);
     __CPROVER_assert(pool_fits(n,1) == (n && n <= 1536) &&
         pool_fits(n,0) == (n && n <= 3072), "duplex.loss_capacity");
+    const unsigned extent = replica_view_bytes(s,g,n,lane);
+    __CPROVER_assert(extent == (s == 3 && g == 1 && n == 1 && lane == 1 ? 2097152u : 0u),
+        "duplex.view_extent");
+    __CPROVER_assert(!replica_view_bytes(cf_replica_stage(s,0),g,n,lane) &&
+        cf_replica_stage(cf_replica_stage(s,0),lane) == 5, "duplex.view_frozen");
+    __CPROVER_assert(scrub_due(tx,rx) == (rx >= 100000000ULL && rx-100000000ULL >= tx),
+        "duplex.scrub_due");
     const unsigned action_code = integrity_action(g,n,s,lane,level,hot,move_id);
     __CPROVER_assert((action_code == 1) == (g == 1 && n == 2097152 && s == 2 && lane == 1),
         "duplex.integrity_delivery");
@@ -483,6 +490,10 @@ void check_duplex(void)
     __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
     __CPROVER_cover(advance == 802816 && page_present(tx));
     __CPROVER_cover(!advance && s == 511 && n == 802304);
+    __CPROVER_cover(extent == 2097152);
+    __CPROVER_cover(!extent && s == 5 && g == 1 && n == 1 && lane == 1);
+    __CPROVER_cover(scrub_due(tx,rx) && rx-tx == 100000000ULL);
+    __CPROVER_cover(!scrub_due(tx,rx) && rx >= tx && rx-tx == 99999999ULL);
     __CPROVER_cover(action_code == 1 && !level);
     __CPROVER_cover(action_code == 2 && n == 2093056);
     __CPROVER_cover(!action_code && g == 1 && level == 2 && !hot && move_id == 1);

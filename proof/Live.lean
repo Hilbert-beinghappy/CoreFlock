@@ -1,3 +1,4 @@
+import Replica
 import Window
 import Progress
 import Touch
@@ -2065,3 +2066,32 @@ theorem mismatch (x y : Nat) (h : x ≠ y) (b v d c a k : Nat) :
   simp [h,action]
 
 end Integrity
+
+namespace Scrub
+
+def view (stage directory permission verified : Nat) :=
+  if Replica.advance stage verified = 4 ∧ Replica.action directory permission verified 0 2 0 0 = 1
+  then 2097152 else 0
+
+theorem extent (s d p v : Nat) : view s d p v = 2097152 ↔
+    s = 3 ∧ d = 1 ∧ p = 1 ∧ v = 1 := by
+  unfold view Replica.advance Replica.action
+  repeat' split
+  all_goals omega
+
+theorem frozen (s d p v : Nat) : view (Replica.advance s 0) d p v = 0 := by
+  simp [view,Replica.advance]
+
+def due (start now : Nat) := if start ≤ now ∧ now-start ≥ 100000000 then 1 else 0
+
+theorem interval (s n : Nat) : due s n = 1 ↔ s+100000000 ≤ n := by
+  unfold due
+  split <;> omega
+
+theorem fallback (m p ready version checked : Nat) :
+    Replica.action m p 0 ready 2 version checked = 2 ↔
+    m = 1 ∧ p = 1 ∧ ready = 1 ∧ version = 2 ∧ checked = 1 := by
+  rw [Replica.retry]
+  omega
+
+end Scrub
