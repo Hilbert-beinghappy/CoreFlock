@@ -508,3 +508,8 @@ PageWire.slots
 PageWire.stop
 PageWire.frame
 PageWire.rank
+LocalTouch.exact
+LocalTouch.rank
+LocalTouch.address
+LocalTouch.complete
+LocalTouch.traffic
