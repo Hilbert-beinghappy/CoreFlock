@@ -6,6 +6,11 @@
 #include "cf_window.h"
 #include "cf_replica.h"
 
+static inline unsigned local_threshold(uint64_t idle, uint64_t busy)
+{
+    return busy <= idle || busy-idle <= 5000000 || busy-idle <= idle/10;
+}
+
 static inline unsigned replica_view_bytes(unsigned stage, unsigned directory,
                                           unsigned permission, unsigned verified)
 {

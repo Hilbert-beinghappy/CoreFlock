@@ -1076,7 +1076,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
            m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw, integrity, pages; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw, integrity, pages, latency; };
 static struct full_plan plan;
 static int local_fd = -1;
 static struct reclaim_time timing;
@@ -1454,6 +1454,77 @@ static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadl
 
 #include "page_transport.h"
 
+struct touch_job {
+    volatile unsigned char *p;
+    uint64_t start, end;
+    unsigned char value;
+    int ok;
+};
+
+static void *sample_touch(void *arg)
+{
+    struct touch_job *job = arg;
+    if (!sample_ns(&job->start)) return NULL;
+    for (unsigned i=0; i<4096; ++i) job->p[i*4096] = job->value;
+    if (!sample_ns(&job->end) || job->end < job->start) return NULL;
+    for (unsigned i=0; i<4096; ++i) if (job->p[i*4096] != job->value) return NULL;
+    job->ok = 1;
+    return NULL;
+}
+
+static int finish_touch(struct touch_job *job, pthread_t thread, uint64_t *sorted, unsigned n)
+{
+    if (pthread_join(thread,NULL)) _exit(3);
+    if (!job->ok || n > 100) return 0;
+    if (n) {
+        const uint64_t dt = job->end-job->start;
+        unsigned k = n-1;
+        while (k && sorted[k-1] > dt) {
+            sorted[k] = sorted[k-1];
+            --k;
+        }
+        sorted[k] = dt;
+    }
+    return 1;
+}
+
+static int latency_run(struct swap_trial *t, unsigned char *base, struct deadline d)
+{
+    const unsigned who = plan.latency;
+    const int tx = t->role != who;
+    const int fd = tx ? t->f.dw : t->f.dr;
+    uint64_t idle[100], busy[100];
+    for (unsigned n=0; n<=100; ++n) {
+        struct touch_job solo = {base+2097152,0,0,(unsigned char)(2*n),0};
+        struct touch_job loaded = {base+2097152,0,0,(unsigned char)(2*n+1),0};
+        pthread_t thread;
+        const unsigned char pattern = (unsigned char)(n+27);
+        if (tx) memset(base,pattern,2097152);
+        if (!tx && (pthread_create(&thread,NULL,sample_touch,&solo) ||
+            !finish_touch(&solo,thread,idle,n))) return 0;
+        if (!hold_signal(t,d,n+1,who,42) || !channels_open(t->f) ||
+            !io(d,t->meter,1,fd,base,4096,tx)) return 0;
+        uint64_t first = 0, last = 0;
+        if (!tx && (!sample_ns(&first) || pthread_create(&thread,NULL,sample_touch,&loaded))) return 0;
+        const int moved = io(d,t->meter,1,fd,base+4096,2093056,tx);
+        if (!tx) {
+            const int stamped = sample_ns(&last);
+            if (!finish_touch(&loaded,thread,busy,n) || !stamped || !moved ||
+                first > loaded.start || loaded.end > last) return 0;
+            for (unsigned i=0; i<2097152; ++i) if (base[i] != pattern) return 0;
+            if (n && printf("latency %u %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
+                n,solo.end-solo.start,loaded.end-loaded.start,last-first) < 0) return 0;
+        }
+        if (!moved || !hold_signal(t,d,n+1,3-who,43)) return 0;
+    }
+    const struct meter *m = t->meter;
+    if (m->bytes[0]+16 != 4896 || m->received[0]+16 != 4896 ||
+        m->bytes[1] != (tx ? 211815600u : 3248u) ||
+        m->received[1] != (tx ? 3248u : 211815600u)) return 0;
+    return tx || printf("touch %u %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %u\n",
+        who,idle[94],busy[94],idle[99],busy[99],local_threshold(idle[94],busy[94])) > 0;
+}
+
 static int locked_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
                         int command, int reply, unsigned slots, unsigned n)
 {
@@ -1486,7 +1557,8 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && scan_pool(slots,p,0) && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         (plan.pages ? (slots == 1536 && n == 96 && page_transport(&t,p,limit,plan.pages%5)) :
+         (plan.latency ? (slots == 1536 && n == 96 && latency_run(&t,p,limit)) :
+          plan.pages ? (slots == 1536 && n == 96 && page_transport(&t,p,limit,plan.pages%5)) :
           plan.integrity ? (slots == 1536 && n == 96 && integrity_run(&t,p,limit)) :
           n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
@@ -1519,6 +1591,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         return printf("lost U 0 1536 %u 3221225472 terminal\nlocked %u %zu 0\n",
                       who,slots*who,len) > 0;
     }
-    return ok && printf("locked %u %zu 0\n",plan.pages ? 10240u : plan.integrity ? 80u : plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
+    return ok && printf("locked %u %zu 0\n",plan.latency ? 101u : plan.pages ? 10240u : plan.integrity ? 80u : plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif

@@ -2211,3 +2211,27 @@ theorem rank : (256*50+99)/100 = 128 ∧ (256*95+99)/100 = 244 ∧
     (256*99+99)/100 = 254 := by decide
 
 end PageWire
+
+namespace LocalTouch
+
+def threshold (idle busy : Nat) :=
+  if busy ≤ idle then 1
+  else if busy-idle ≤ 5000000 ∨ busy-idle ≤ idle/10 then 1 else 0
+
+theorem exact (i b : Nat) : threshold i b = 1 ↔ b ≤ i + max 5000000 (i/10) := by
+  unfold threshold
+  repeat' split
+  all_goals omega
+
+theorem rank : (100*95+99)/100 = 95 ∧ 94+1 = 95 ∧ 99+1 = 100 := by decide
+
+theorem address (i : Nat) (h : i < 4096) :
+    2097152 ≤ 2097152+i*4096 ∧ 2097152+i*4096+4096 ≤ 18874368 := by omega
+
+theorem complete (s e a b : Nat) (h : s ≤ a ∧ a ≤ b ∧ b ≤ e) :
+    b-a ≤ e-s ∧ s ≤ b ∧ a ≤ e := by omega
+
+theorem traffic : 3248 + 101*2097152 = 211815600 ∧
+    3248 + 16*103 = 4896 := by decide
+
+end LocalTouch
