@@ -2009,3 +2009,59 @@ theorem bytes :
     347360 + 32 + 1536*96 + 16 = 494864 ∧ 150752+32+1536*96+16 = 298256 := by decide
 
 end LiveWithdrawal
+
+namespace Integrity
+
+def action (directory length version digest copy permission checked : Nat) :=
+  if directory ≠ 1 then 0
+  else if length = 2097152 ∧ version = 2 ∧ digest = 1 then 1
+  else if copy = 2 ∧ permission = 1 ∧ checked = 1 then 2 else 0
+
+theorem delivery (d l v h c p k : Nat) :
+    action d l v h c p k = 1 ↔ d = 1 ∧ l = 2097152 ∧ v = 2 ∧ h = 1 := by
+  unfold action
+  repeat' split
+  all_goals omega
+
+theorem repair (d l v h c p k : Nat) :
+    action d l v h c p k = 2 ↔ d = 1 ∧ (l ≠ 2097152 ∨ v ≠ 2 ∨ h ≠ 1) ∧
+        c = 2 ∧ p = 1 ∧ k = 1 := by
+  unfold action
+  repeat' split
+  all_goals omega
+
+theorem ambiguity (l v h c p k : Nat) : action 0 l v h c p k = 0 := by
+  simp [action]
+
+def index (phase fault source : Nat) := 20*phase+4*fault+source
+
+theorem unique (a b c x y z : Nat) (hb : b < 5) (hy : y < 5)
+    (hc : c < 4) (hz : z < 4) (h : index a b c = index x y z) :
+    a = x ∧ b = y ∧ c = z := by
+  unfold index at h
+  omega
+
+theorem binding (i : Nat) (hi : i < 80) :
+    LargeFrame.block (1537+i) 1 = i ∧ LargeFrame.version (1537+i) 1 = 2 ∧
+    index (i/20) ((i/4)%5) (i%4) = i := by
+  unfold LargeFrame.block LargeFrame.version index
+  repeat' split
+  all_goals omega
+
+theorem traffic : 60 + 16 = 76 ∧ 3248+76*2103296 = 159853744 ∧
+    3248+32+80*96+(80+20)*16 = 12560 ∧ 3248+32+76*64+(60+40)*16 = 9744 := by decide
+
+def report (phase expected observed : Nat) :=
+  if phase < 4 then (if phase = 0 then 1 else 2, if expected = observed then 22 else 23)
+  else (0,0)
+
+theorem notice (p i j : Nat) (h : p < 4) :
+    ((report p i j).1 = 1 ↔ p = 0) ∧ ((report p i j).2 = 23 ↔ i ≠ j) := by
+  unfold report
+  simp [h]
+
+theorem mismatch (x y : Nat) (h : x ≠ y) (b v d c a k : Nat) :
+    action (if x = y then 1 else 0) b v d c a k = 0 := by
+  simp [h,action]
+
+end Integrity

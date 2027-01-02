@@ -5,6 +5,16 @@
 #include "cf_authority.h"
 #include "cf_window.h"
 
+/* Only 1 permits delivery. A 2 permits a new transfer into scratch,
+ * which must itself pass the complete delivery check. */
+static inline unsigned integrity_action(unsigned directory, unsigned bytes, unsigned version,
+    unsigned digest, unsigned copy, unsigned permission, unsigned checked)
+{
+    if (directory != 1) return 0;
+    if (bytes == 2097152 && version == 2 && digest == 1) return 1;
+    return copy == 2 && permission == 1 && checked == 1 ? 2u : 0u;
+}
+
 static inline int page_present(uint64_t entry)
 {
     return (entry >> 56) == 129;

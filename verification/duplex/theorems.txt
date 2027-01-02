@@ -470,3 +470,11 @@ LiveWithdrawal.initial
 LiveWithdrawal.updated
 LiveWithdrawal.deadline
 LiveWithdrawal.bytes
+Integrity.delivery
+Integrity.repair
+Integrity.ambiguity
+Integrity.unique
+Integrity.binding
+Integrity.traffic
+Integrity.notice
+Integrity.mismatch

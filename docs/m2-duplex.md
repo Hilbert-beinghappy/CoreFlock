@@ -741,3 +741,17 @@ The two modes share the [offline receiver](m2-guest.md) and release clock. Both 
 | 185 | B | 2 | 3072 | 23900 | 1519288200 | 1545053900 | 1589441900 | 2133408500 | 2781232200 |
 
 Each time is relative to the request. The local process verified all 3,221,225,472 bytes in each trial. Each endpoint passed 50 page scans in run 183 and 98 in run 185. Both trials reconciled the entire operation prefix and completed explicit TLS shutdown. Both VMs in each pair reported matching pin policies and were removed. These tests exercise a local request during paired work. Windows host reuse, CLI dispatch and automatic pressure sensing are separate measurements.
+
+### Integrity matrix in run 186
+
+The two workers produced identical [quarantine records](m3-integrity-186.csv) for operations 1537–1616. The release SHA-256 was `302230e9a4fc75c8c46cb343954e57c4229721a3b5495b5f9d50f50f89e06be3`. Each case used one 2 MiB candidate within the locked mapping. The columns use zero-based codes.
+
+| Dimension | 0 | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| Phase | Source read | Receipt | Before switch | Resident check | |
+| Fault | One bit | Wrong page | Old version | Wrong directory ID | Middle page removed |
+| Source | Verified copy | Absent | Revoked | Corrupt | |
+
+The detector rejected every injected candidate. The fixture does not expose rejected bytes to an application. Its zero field records the rejection branch, not a separate application byte counter. A directory mismatch stopped the case even with a good copy. Only 16 cases qualified for retransmission. Each used a distinct attempt and a fresh receive slot with another digest check. The other 64 stopped without retransmission. Each case wiped and checked the candidate, backup and receive slots.
+
+The 60 initial transfers and 16 repairs accounted for 159,853,744 data-stream bytes from A including warmup and headers. B sent 3,248. Control counts were 12,560 and 9,744. Both TLS channels shut down cleanly. Each VM had one matching pin event and was removed. The phase markers exercise the verification rule on real transferred data. They do not independently exercise a production directory commit or time-based background scrub.
