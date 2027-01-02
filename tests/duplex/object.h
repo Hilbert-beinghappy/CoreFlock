@@ -6,6 +6,18 @@
 #include "cf_window.h"
 #include "cf_replica.h"
 
+static inline int host_release_command(uint64_t locked, unsigned ready, unsigned command)
+{
+    return locked == 3288334336ULL && ready == 1 && command == 82;
+}
+
+static inline int host_return_observed(uint64_t initial, uint64_t current,
+                                        uint64_t before, uint64_t after)
+{
+    return initial >= current && initial-current >= 3221225472ULL &&
+        after >= before && after-before >= 3221225472ULL;
+}
+
 static inline unsigned local_threshold(uint64_t idle, uint64_t busy)
 {
     return busy <= idle || busy-idle <= 5000000 || busy-idle <= idle/10;

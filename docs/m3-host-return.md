@@ -1,0 +1,9 @@
+# Windows reuse after a dedicated worker exits
+
+[Runs 195–204](m3-host-return.csv) used release `a4309b630d4b7221e9393399455b3866290ad306314767f27e62c09e6637fe81` from duplex-ci-129. Each trial ran one offline, disposable guest. A local serial request started the stopwatch. The guest stopped, wiped the mapping and verified it was gone. The host terminated only that guest. One VID 5095 matched the instance with pinning enabled. The working set proxy was the sole new VM memory process above 3 GiB. Its exit counts as a zero working set. This association is observational. The trace does not map every guest page to an individual host frame.
+
+Three consecutive samples had to show at least 3 GiB of both working set decrease and host available memory increase. The CSV reports the smaller observed return in each series. With at least 10 GiB available, the host then wrote 192 segments of 16 MiB into an unnamed mapping and checked one distinct marker per segment. Times are cumulative milliseconds from the request. Writer gain is the change in process working set. Peak is the guest worker parent cgroup peak in bytes.
+
+Runs 195 and 196 measured return alone. Starting at 197, the launcher stopped the idle container immediately after the worker exited and signaled completion before waiting for the disposable engine to exit. Run 197 failed to create the unnamed host mapping because the launcher supplied an empty string. Run 198 used an explicit null name and completed late. An independent A control took 22,399 ms with WriteArray versus 1,487 ms with one Marshal.Copy per segment.
+
+Runs 199–204 used bulk copies. All six trials finished the host write within five seconds and verified 192 markers. This measures reuse after ending an isolated synthetic job. Live VM shrinking, continuing other workloads, host pressure sensing and uninterrupted physical residency require separate evidence.

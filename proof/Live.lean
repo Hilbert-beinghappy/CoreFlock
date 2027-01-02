@@ -2235,3 +2235,31 @@ theorem traffic : 3248 + 101*2097152 = 211815600 ∧
     3248 + 16*103 = 4896 := by decide
 
 end LocalTouch
+
+namespace HostReturn
+
+def grant (locked ready command : Nat) :=
+  if locked = 3288334336 ∧ ready = 1 ∧ command = 82 then 1 else 0
+
+theorem exact (b r c : Nat) : grant b r c = 1 ↔
+    b = 3288334336 ∧ r = 1 ∧ c = 82 := by simp [grant]
+
+def observed (initial current free available : Nat) :=
+  if initial ≥ current ∧ initial-current ≥ 3221225472 ∧
+    available ≥ free ∧ available-free ≥ 3221225472 then 1 else 0
+
+theorem both (a b c d : Nat) : observed a b c d = 1 ↔
+    b+3221225472 ≤ a ∧ c+3221225472 ≤ d := by
+  unfold observed
+  split <;> omega
+
+theorem three (a b c : Nat) (ha : a ≤ 1) (hb : b ≤ 1) (hc : c ≤ 1) :
+    a+b+c = 3 ↔ a = 1 ∧ b = 1 ∧ c = 1 := by omega
+
+theorem sizes : 4*822083584 = 3288334336 ∧ 192*16777216 = 3221225472 ∧
+    3288334336-3221225472 = 67108864 := by decide
+
+theorem segment (i : Nat) (h : i < 192) :
+    i*16777216+16777216 ≤ 3221225472 ∧ i+1 ≤ 255 := by omega
+
+end HostReturn

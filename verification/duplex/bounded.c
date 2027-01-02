@@ -437,6 +437,15 @@ void check_duplex(void)
     __CPROVER_havoc_object(&rx);
     __CPROVER_assert(pool_fits(n,1) == (n && n <= 1536) &&
         pool_fits(n,0) == (n && n <= 3072), "duplex.loss_capacity");
+    __CPROVER_assert(host_release_command(tx,n,s) == (tx == 3288334336ULL &&
+        n == 1 && s == 82), "duplex.host_command");
+    uint64_t free_before,free_after;
+    __CPROVER_havoc_object(&free_before);
+    __CPROVER_havoc_object(&free_after);
+    __CPROVER_assert(host_return_observed(tx,rx,free_before,free_after) ==
+        (tx >= 3221225472ULL && rx <= tx-3221225472ULL &&
+        free_after >= 3221225472ULL && free_before <= free_after-3221225472ULL),
+        "duplex.host_return");
     __CPROVER_assert(local_threshold(tx,rx) == (rx <= tx ||
         (rx-tx <= (tx/10 > 5000000 ? tx/10 : 5000000))), "duplex.local_threshold");
     const unsigned extent = replica_view_bytes(s,g,n,lane);
@@ -515,6 +524,8 @@ void check_duplex(void)
     __CPROVER_cover(logical == 7 && width_pages == 1279 && trace_req.write);
     __CPROVER_cover(tx == 1000000 && rx == 6000000 && local_threshold(tx,rx));
     __CPROVER_cover(tx == 60000000 && rx == 66000001 && !local_threshold(tx,rx));
+    __CPROVER_cover(host_release_command(tx,n,s));
+    __CPROVER_cover(host_return_observed(tx,rx,free_before,free_after));
     __CPROVER_cover(extent == 2097152);
     __CPROVER_cover(!extent && s == 5 && g == 1 && n == 1 && lane == 1);
     __CPROVER_cover(scrub_due(tx,rx) && rx-tx == 100000000ULL);
