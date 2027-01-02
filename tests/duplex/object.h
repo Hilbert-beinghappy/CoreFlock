@@ -4,6 +4,19 @@
 #include "cf_decision.h"
 #include "cf_authority.h"
 #include "cf_window.h"
+#include "cf_replica.h"
+
+static inline unsigned replica_view_bytes(unsigned stage, unsigned directory,
+                                          unsigned permission, unsigned verified)
+{
+    return cf_replica_stage(stage,verified) == 4 &&
+        cf_replica(directory,permission,verified,0,2,0,0) == CF_DELIVER ? 2097152u : 0u;
+}
+
+static inline int scrub_due(uint64_t start, uint64_t now)
+{
+    return now >= start && now-start >= 100000000ULL;
+}
 
 /* Only 1 permits delivery. A 2 permits a new transfer into scratch,
  * which must itself pass the complete delivery check. */
@@ -12,7 +25,7 @@ static inline unsigned integrity_action(unsigned directory, unsigned bytes, unsi
 {
     if (directory != 1) return 0;
     if (bytes == 2097152 && version == 2 && digest == 1) return 1;
-    return copy == 2 && permission == 1 && checked == 1 ? 2u : 0u;
+    return cf_replica(directory,permission,0,copy == 2,2,copy,checked);
 }
 
 static inline int page_present(uint64_t entry)

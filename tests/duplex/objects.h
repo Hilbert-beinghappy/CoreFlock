@@ -1336,10 +1336,19 @@ static int pool_snapshot(unsigned k, uintptr_t base, unsigned generation, int re
                   m.size,m.rss,m.locked,m.swap) > 0;
 }
 
+static unsigned copy_view(unsigned char *view, const unsigned char *slot, unsigned stage,
+                          unsigned directory, unsigned verified)
+{
+    const unsigned count = replica_view_bytes(stage,directory,1,verified);
+    if (count) memcpy(view,slot,count);
+    return count;
+}
+
 static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadline d)
 {
     const int owner = t->role == 1;
     unsigned char *candidate = base, *backup = base+2097152, *fresh = base+4194304;
+    unsigned char *view = base+6291456;
     unsigned repairs = 0;
     for (unsigned i=0; i<80; ++i) {
         const unsigned phase = i/20, fault = i/4%5, source = i%4, op = 1537+i;
@@ -1354,12 +1363,19 @@ static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadl
         }
         if (phase && !pool_move(t,d,candidate,key,digest.updated)) return 0;
         const int inject = owner == (phase == 0);
+        unsigned stage = 0, rejected = 0, delivered = 0;
+        uint64_t start = 0, end = 0;
         unsigned id = i, length = 2097152, version = 2;
         unsigned char hash[32];
         if (inject) {
             if (!sparse_check(d,candidate,digest.updated)) return 0;
             if (phase >= 2 && !hold_signal(t,d,op,2,phase == 2 ? 20u : 21u)) return 0;
-            if (phase == 3 && !scan_pool(1536,base,op)) return 0;
+            while (stage < phase) {
+                if (replica_view_bytes(stage,1,1,1) || !sparse_check(d,candidate,digest.updated))
+                    return 0;
+                stage = cf_replica_stage(stage,1);
+            }
+            if (phase == 3 && (!scan_pool(1536,base,op) || !sample_ns(&start))) return 0;
             switch (fault) {
                 case 0: candidate[1048576] ^= 1; break;
                 case 1: memcpy(candidate+4096,candidate+8192,4096); break;
@@ -1374,8 +1390,16 @@ static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadl
                     length -= 4096;
                     break;
             }
-            if (!binary_digest(d,candidate,hash) ||
-                integrity_action(id == i,length,version,!memcmp(hash,digest.updated,32),0,0,0)) return 0;
+            if (phase == 3) {
+                const struct timespec delay = {0,100000000};
+                if (nanosleep(&delay,NULL) || !sample_ns(&end) || !scrub_due(start,end)) return 0;
+            }
+            if (!binary_digest(d,candidate,hash)) return 0;
+            const unsigned valid = integrity_action(id == i,length,version,
+                !memcmp(hash,digest.updated,32),0,0,0) == CF_DELIVER;
+            rejected = copy_view(view,candidate,stage,id == i,valid);
+            stage = cf_replica_stage(stage,valid);
+            if (stage != 5 || rejected || copy_view(view,candidate,stage,1,1)) return 0;
         } else if (phase >= 2 && !hold_signal(t,d,op,2,phase == 2 ? 20u : 21u)) return 0;
 
         /* The side that inspected the bytes emits the directory verdict.
@@ -1402,10 +1426,23 @@ static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadl
             unsigned char *p = owner ? backup : fresh;
             if (!pool_move(t,d,p,key,digest.updated) || !binary_digest(d,p,hash) ||
                 integrity_action(1,2097152,2,!memcmp(hash,digest.updated,32),0,0,0) != 1) return 0;
+            if (!owner) {
+                unsigned incoming = 0;
+                while (incoming < 3) {
+                    if (!sparse_check(d,fresh,digest.updated)) return 0;
+                    incoming = cf_replica_stage(incoming,1);
+                }
+                if (!binary_digest(d,fresh,hash)) return 0;
+                delivered = copy_view(view,fresh,incoming,trusted,!memcmp(hash,digest.updated,32));
+                if (delivered != 2097152 || !sparse_check(d,view,digest.updated) ||
+                    copy_view(view,fresh,cf_replica_stage(incoming,1),1,1)) return 0;
+            }
             ++repairs;
         }
+        if (!wipe_slot(view) || printf("view %u %u %u %u %llu\n",op,stage,rejected,delivered,
+            (unsigned long long)(end-start)) < 0) return 0;
         if (!wipe_slot(candidate) || !wipe_slot(backup) || !wipe_slot(fresh) ||
-            printf("quarantine %u %u %u %u 2097152 0 %u cleared\n",op,phase,fault,source,retry) < 0)
+            printf("quarantine %u %u %u %u 2097152 %u %u cleared\n",op,phase,fault,source,rejected,retry) < 0)
             return 0;
     }
     const struct meter *m = t->meter;

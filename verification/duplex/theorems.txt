@@ -173,6 +173,13 @@ Receipt.noEarly
 Receipt.consumed
 Receipt.finalByte
 Receipt.prefixByte
+Replica.deliver
+Replica.retry
+Replica.isolated
+Replica.stop
+Replica.recheck
+Replica.next
+Replica.quarantine
 ObjectTrial.progress
 ObjectTrial.linked
 ObjectTrial.ready
@@ -478,3 +485,7 @@ Integrity.binding
 Integrity.traffic
 Integrity.notice
 Integrity.mismatch
+Scrub.extent
+Scrub.frozen
+Scrub.interval
+Scrub.fallback
