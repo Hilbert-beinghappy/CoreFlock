@@ -26,6 +26,9 @@ for cc in gcc-13 clang-18; do
         "$dest-pages" > "$dest-pages.log"
         diff -u tests/duplex/pages.txt "$dest-pages.log"
         cat "$dest-pages.log"
+        "$dest-pages" requests > "$dest-requests"
+        test "$(wc -l < "$dest-requests")" = 10240
+        sha256sum "$dest-requests"
         readelf -hW "$dest" > "$dest.elf"
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"
