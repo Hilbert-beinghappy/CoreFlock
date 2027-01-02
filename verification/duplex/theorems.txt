@@ -502,3 +502,9 @@ ReplayRange.edit
 ReplayRange.useOnce
 ReplayRange.total
 ReplayRange.bit
+PageWire.unique
+PageWire.bound
+PageWire.slots
+PageWire.stop
+PageWire.frame
+PageWire.rank

@@ -2177,3 +2177,37 @@ theorem bit (offset : Nat) (h : offset < 4096) :
     offset / 8 < 512 ∧ offset % 8 < 8 ∧ offset / 8*8 + offset%8 = offset := by omega
 
 end ReplayRange
+
+namespace PageWire
+
+def ticket (trace op part : Nat) := 1 + trace*2560 + op*2 + part
+
+theorem unique (t n p u m q : Nat) (hn : n < 1280) (hm : m < 1280)
+    (hp : p < 2) (hq : q < 2) :
+    ticket t n p = ticket u m q ↔ t = u ∧ n = m ∧ p = q := by
+  unfold ticket
+  omega
+
+theorem bound (t n p : Nat) (ht : t < 8) (hn : n < 1280) (hp : p < 2) :
+    1 ≤ ticket t n p ∧ ticket t n p ≤ 20480 := by
+  unfold ticket
+  omega
+
+theorem slots (i : Nat) (h : i < 512) :
+    i*4096+4096 ≤ 2097152 ∧
+    2097152+i*4096+4096 ≤ 4194304 ∧ 4194304+i*4096+4096 ≤ 6291456 := by omega
+
+def commit (sent received localOK remoteOK : Nat) :=
+  if sent = 1 ∧ received = 1 ∧ localOK = 1 ∧ remoteOK = 1 then 1 else 0
+
+theorem stop (s r l p : Nat) : commit s r l p = 1 ↔
+    s = 1 ∧ r = 1 ∧ l = 1 ∧ p = 1 := by simp [commit]
+
+theorem frame (count trips : Nat) (hc : count ≤ 512*trips) (ht : trips ≤ 20480) :
+    count*4096+16*trips+3248 < 18446744073709551616 ∧
+    16*trips+3280 < 4294967296 := by omega
+
+theorem rank : (256*50+99)/100 = 128 ∧ (256*95+99)/100 = 244 ∧
+    (256*99+99)/100 = 254 := by decide
+
+end PageWire
