@@ -44,14 +44,19 @@ static void edit(unsigned i, unsigned offset, unsigned char value)
     ++versions[i];
 }
 
-static int replay(unsigned fixed)
+static void initialize(unsigned dirty)
 {
     for (unsigned i=0; i<COUNT; ++i) {
-        map[i] = (struct cf_page){i < 512 ? i : i-512+786432,1,1,0,1,1,0,0};
+        map[i] = (struct cf_page){i < 512 ? i : i-512+786432,1,1,0,dirty ? 3u : 1u,1,0,0};
         versions[i] = 1;
         for (unsigned j=0; j<PAGE; ++j)
             store[i][j] = oracle[i][j] = (unsigned char)((i*29+j*17+i/256)%251);
     }
+}
+
+static int replay(unsigned fixed)
+{
+    initialize(0);
     unsigned level = fixed ? fixed : 2, hot = 0, ticket = 0, moved = 0;
     for (unsigned window=0; window<3; ++window) {
         const unsigned width = cf_grain_bytes(level)/PAGE;
@@ -101,6 +106,79 @@ static int replay(unsigned fixed)
     return moved && printf("fixture %u %u %u %u\n",fixed,level,moved,ticket) > 0;
 }
 
+/* Instrumentation belongs to the reference fixture, outside the worker directory. */
+static unsigned char used[COUNT][PAGE/8], imported[COUNT];
+
+static int play_trace(unsigned fixed, unsigned t)
+{
+    initialize(t == 7);
+    unsigned level = fixed ? fixed : 2, hot = 0, ticket = 0;
+    for (unsigned window=0; window<5; ++window) {
+        const unsigned width = cf_grain_bytes(level)/PAGE;
+        struct cf_grain_window w = {.budget=524288};
+        unsigned reads = 0, writes = 0;
+        memset(imported,0,sizeof imported);
+        for (unsigned n=window*256; n<(window+1)*256; ++n) {
+            const struct page_request r = page_trace(t,n);
+            if (!r.bytes || r.address > sizeof store-r.bytes) return 0;
+            unsigned pos = r.address, left = r.bytes;
+            while (left) {
+                const unsigned i = pos/PAGE, off = pos%PAGE, len = page_span(pos,left);
+                const unsigned start = first_page(i,width);
+                if (!len || start >= COUNT || !check_page(i)) return 0;
+                if (map[i].position >= 786432) {
+                    ++w.trips;
+                    for (unsigned k=start; k<start+width; ++k) {
+                        if (map[k].position < 786432) continue;
+                        if (!exchange_page(k,++ticket,0)) return 0;
+                        imported[k] = 1;
+                        imported[mate_page(k)] = 0;
+                        memset(used[k],0,sizeof used[k]);
+                        w.fetched += PAGE;
+                    }
+                }
+                if (map[i].position >= 786432 || !check_page(i)) return 0;
+                if (imported[i]) {
+                    for (unsigned j=off; j<off+len; ++j) {
+                        const unsigned char mask = (unsigned char)(1u << (j%8));
+                        if (!(used[i][j/8] & mask)) ++w.useful;
+                        used[i][j/8] |= mask;
+                    }
+                }
+                if (r.write) {
+                    if (len != 1) return 0;
+                    edit(i,off,(unsigned char)(n+pos));
+                    writes += len;
+                } else {
+                    if (memcmp(store[compact_page(map[i].position)]+off,oracle[i]+off,len)) return 0;
+                    reads += len;
+                }
+                if (!check_page(i) || (i && !check_page(i-1)) ||
+                    (i+1 < COUNT && !check_page(i+1))) return 0;
+                left -= len;
+                pos += len;
+            }
+            ++w.completed;
+        }
+        if (!exchange_page(511,++ticket,1) || w.useful > w.fetched) return 0;
+        for (unsigned i=0; i<COUNT; ++i) if (!check_page(i)) return 0;
+        w.extra = w.fetched-w.useful;
+        /* Sequential groups can combine adjacent trips at the next level. */
+        w.saved = t < 2 && level < 4 ? w.trips/2 : 0;
+        const unsigned previous = level;
+        if (!fixed && w.fetched) {
+            const struct cf_grain_choice next = cf_grain_step(level,hot,w);
+            if (!next.level || next.blocked) return 0;
+            level = next.level;
+            hot = next.hot;
+        } else hot = 0;
+        if (printf("range %u %u %u %u %u %u %u %u %u %u %u\n",
+            fixed,t,window,previous,level,reads,writes,w.fetched,w.useful,w.trips,w.saved) < 0)
+            return 0;
+    }
+    return 1;
+}
+
 static int emit_requests(void)
 {
     for (unsigned t=0; t<8; ++t) {
@@ -120,6 +198,11 @@ static int emit_requests(void)
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1],"requests")) return emit_requests();
+    if (argc == 2 && !strcmp(argv[1],"ranges")) {
+        for (unsigned i=1; i<=5; ++i)
+            for (unsigned t=0; t<8; ++t) if (!play_trace(i%5,t)) return 1;
+        return fflush(stdout) != 0;
+    }
     if (argc != 1) return 1;
     for (unsigned i=1; i<=5; ++i) if (!replay(i%5)) return 1;
     return 0;

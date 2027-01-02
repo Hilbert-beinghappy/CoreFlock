@@ -767,3 +767,9 @@ Each `view` row lists operation, original local stage (zero on the passive end),
 For the 4 MiB fixture, Lean and each C build emit 1,280 requests per trace, five windows of 256. The runner compares SHA-256 across all four builds and Lean. Each row holds trace ID, sequence, byte offset, byte count and write flag.
 
 IDs 0 and 1 scan whole pages in ascending and descending order. ID 2 samples single bytes using a deterministic polynomial permutation modulo 2²². ID 3 puts 1,152 requests in the first 419,430 bytes. ID 4 edits both sides of a page boundary. ID 5 contains 896 reads and 384 writes. ID 6 moves the hot region by 2 MiB halfway through. ID 7 issues writes for use with an initially dirty, full fixture. The list check covers request generation only. It provides no network or latency measurements.
+
+### R10 reference content replay
+
+Each build replays the eight input lists against four fixed widths and the adaptive policy. Each trace resets a full pair of 2 MiB halves, with all pages dirty for trace 7. Requests spanning pages complete in fragments. The reference fixture checks content and versions on each exchange, checks the requested page and neighbors after each fragment, cancels a pending exchange and checks all 1,024 pages after each window.
+
+The 200 deterministic rows per build report policy, trace, window, current and next levels, application read and write bytes, imported bytes, unique imported bytes touched, trips and estimated saved trips. Each imported byte counts at most once per import within a window. Each import exchanges the same number of bytes in the other direction. The reference arrays and usage bitmap belong to the test harness. This run measures simulated page movements in one process. The paired worker trial must measure network overhead and latency separately.

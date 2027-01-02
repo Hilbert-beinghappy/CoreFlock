@@ -29,6 +29,13 @@ for cc in gcc-13 clang-18; do
         "$dest-pages" requests > "$dest-requests"
         test "$(wc -l < "$dest-requests")" = 10240
         sha256sum "$dest-requests"
+        "$dest-pages" ranges > "$dest-ranges"
+        test "$(wc -l < "$dest-ranges")" = 200
+        if [[ $dest = duplex/gcc-13-debug ]]; then
+            cat "$dest-ranges"
+        else
+            cmp duplex/gcc-13-debug-ranges "$dest-ranges"
+        fi
         readelf -hW "$dest" > "$dest.elf"
         grep -Eq "Machine: +$machine$" "$dest.elf"
         sha256sum "$dest"
