@@ -419,6 +419,12 @@ void check_duplex(void)
     __CPROVER_havoc_object(&rx);
     __CPROVER_assert(pool_fits(n,1) == (n && n <= 1536) &&
         pool_fits(n,0) == (n && n <= 3072), "duplex.loss_capacity");
+    const unsigned action_code = integrity_action(g,n,s,lane,level,hot,move_id);
+    __CPROVER_assert((action_code == 1) == (g == 1 && n == 2097152 && s == 2 && lane == 1),
+        "duplex.integrity_delivery");
+    __CPROVER_assert((action_code == 2) == (g == 1 && (n != 2097152 || s != 2 || lane != 1) &&
+        level == 2 && hot == 1 && move_id == 1), "duplex.integrity_repair");
+    __CPROVER_assert(g == 1 || !action_code, "duplex.integrity_directory");
     const unsigned withdrew = withdraw_version(g,n,s);
     __CPROVER_assert((withdrew != 0) == (s < 1536 &&
         ((g == 1 && n == 1537) || (g == 2 && n == 3073))), "duplex.withdraw_range");
@@ -477,6 +483,9 @@ void check_duplex(void)
     __CPROVER_cover(ch.hot && gw.fetched == 536870912 && gw.useful == 402653184);
     __CPROVER_cover(advance == 802816 && page_present(tx));
     __CPROVER_cover(!advance && s == 511 && n == 802304);
+    __CPROVER_cover(action_code == 1 && !level);
+    __CPROVER_cover(action_code == 2 && n == 2093056);
+    __CPROVER_cover(!action_code && g == 1 && level == 2 && !hot && move_id == 1);
     __CPROVER_cover(withdrew == 1 && !s);
     __CPROVER_cover(withdrew == 2 && s == 1535);
     __CPROVER_cover(lost && lane == 1536);

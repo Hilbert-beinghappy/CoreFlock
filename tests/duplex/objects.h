@@ -1076,7 +1076,7 @@ static int calibration_run(unsigned slots, struct swap_trial *t, unsigned char *
            m->received[0] == 3296u+(owner ? b : a)*n;
 }
 
-struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw; };
+struct full_plan { uint32_t work, fill, swap, dependency, slots, credit, loss, withdraw, integrity; };
 static struct full_plan plan;
 static int local_fd = -1;
 static struct reclaim_time timing;
@@ -1336,6 +1336,85 @@ static int pool_snapshot(unsigned k, uintptr_t base, unsigned generation, int re
                   m.size,m.rss,m.locked,m.swap) > 0;
 }
 
+static int integrity_run(struct swap_trial *t, unsigned char *base, struct deadline d)
+{
+    const int owner = t->role == 1;
+    unsigned char *candidate = base, *backup = base+2097152, *fresh = base+4194304;
+    unsigned repairs = 0;
+    for (unsigned i=0; i<80; ++i) {
+        const unsigned phase = i/20, fault = i/4%5, source = i%4, op = 1537+i;
+        struct sparse_digest digest;
+        struct pool_key key = {t->generation,11,3,7,1,op,1,1536};
+        if (pool_block(1536,op,1) != i || pool_version(1536,op,1) != 2 ||
+            !sparse_generate(1536,t,d,candidate,&digest,i)) return 0;
+        if (owner) {
+            if (!sparse_update(d,candidate,&digest)) return 0;
+            if (source != 1) memcpy(backup,candidate,2097152);
+            if (source == 3) backup[4096] ^= 1;
+        }
+        if (phase && !pool_move(t,d,candidate,key,digest.updated)) return 0;
+        const int inject = owner == (phase == 0);
+        unsigned id = i, length = 2097152, version = 2;
+        unsigned char hash[32];
+        if (inject) {
+            if (!sparse_check(d,candidate,digest.updated)) return 0;
+            if (phase >= 2 && !hold_signal(t,d,op,2,phase == 2 ? 20u : 21u)) return 0;
+            if (phase == 3 && !scan_pool(1536,base,op)) return 0;
+            switch (fault) {
+                case 0: candidate[1048576] ^= 1; break;
+                case 1: memcpy(candidate+4096,candidate+8192,4096); break;
+                case 2:
+                    for (unsigned j=0; j<2097152; ++j) candidate[j] ^= 255u;
+                    version = 1;
+                    if (!sparse_check(d,candidate,digest.original)) return 0;
+                    break;
+                case 3: id ^= 1; break;
+                default:
+                    memmove(candidate+1048576,candidate+1052672,1044480);
+                    length -= 4096;
+                    break;
+            }
+            if (!binary_digest(d,candidate,hash) ||
+                integrity_action(id == i,length,version,!memcmp(hash,digest.updated,32),0,0,0)) return 0;
+        } else if (phase >= 2 && !hold_signal(t,d,op,2,phase == 2 ? 20u : 21u)) return 0;
+
+        /* The side that inspected the bytes emits the directory verdict.
+         * Both observers independently check it against the planned fault. */
+        const unsigned detector = phase ? 2u : 1u;
+        struct ping notice = packet(t->generation,op,detector,id == i ? 22u : 23u);
+        const struct ping required = packet(t->generation,op,detector,fault == 3 ? 23u : 22u);
+        if (!hold_control(t,d,detector,&notice,sizeof notice) ||
+            memcmp(&notice,&required,sizeof notice)) return 0;
+        const unsigned trusted = cf_decode32(notice.lane) == 22;
+        const unsigned retry = source == 0 && fault != 3;
+        if (owner) {
+            const unsigned allowed = source != 2, copy = source == 1 ? 0u : 2u;
+            unsigned checked = 0;
+            if (allowed && copy && trusted) {
+                if (!binary_digest(d,backup,hash)) return 0;
+                checked = !memcmp(hash,digest.updated,32);
+            }
+            if (integrity_action(trusted,0,0,0,copy,allowed,checked) != 2*retry) return 0;
+        }
+        if (!hold_signal(t,d,op,1,24+retry)) return 0;
+        if (retry) {
+            key.attempt = 4;
+            unsigned char *p = owner ? backup : fresh;
+            if (!pool_move(t,d,p,key,digest.updated) || !binary_digest(d,p,hash) ||
+                integrity_action(1,2097152,2,!memcmp(hash,digest.updated,32),0,0,0) != 1) return 0;
+            ++repairs;
+        }
+        if (!wipe_slot(candidate) || !wipe_slot(backup) || !wipe_slot(fresh) ||
+            printf("quarantine %u %u %u %u 2097152 0 %u cleared\n",op,phase,fault,source,retry) < 0)
+            return 0;
+    }
+    const struct meter *m = t->meter;
+    return repairs == 16 && m->bytes[0]+16 == (owner ? 12560u : 9744u) &&
+        m->received[0]+16 == (owner ? 9744u : 12560u) &&
+        m->bytes[1] == (owner ? 159853744u : 3248u) &&
+        m->received[1] == (owner ? 3248u : 159853744u);
+}
+
 static int locked_trial(struct streams f, struct meter *m, unsigned role, unsigned generation,
                         int command, int reply, unsigned slots, unsigned n)
 {
@@ -1368,7 +1447,8 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         else t.slots[i] = address;
     }
     ok = ok && scan_pool(slots,p,0) && hold_signal(&t,limit,1,1,7) && hold_signal(&t,limit,1,2,7) &&
-         (n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
+         (plan.integrity ? (slots == 1536 && n == 96 && integrity_run(&t,p,limit)) :
+          n == slots ? full_run(&t,p,limit) : n ? calibration_run(slots,&t,p,n,limit) : sparse_run(&t,&scratch,16)) &&
          pool_snapshot(k,base,generation,0) &&
          (plan.loss || plan.withdraw || (hold_signal(&t,limit,769,1,8) && hold_signal(&t,limit,769,2,8)));
     if (pinned) {
@@ -1399,6 +1479,6 @@ static int locked_trial(struct streams f, struct meter *m, unsigned role, unsign
         return printf("lost U 0 1536 %u 3221225472 terminal\nlocked %u %zu 0\n",
                       who,slots*who,len) > 0;
     }
-    return ok && printf("locked %u %zu 0\n",plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
+    return ok && printf("locked %u %zu 0\n",plan.integrity ? 80u : plan.loss ? slots : n == slots ? (plan.dependency ? 2*slots : 3*slots) : n ? 2*n : 5u,len) > 0;
 }
 #endif

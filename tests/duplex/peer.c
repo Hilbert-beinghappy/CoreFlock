@@ -527,7 +527,8 @@ int main(int argc, char **argv)
         if (!strcmp(argv[3],"credit8")) mode = 37;
         if (!strcmp(argv[3],"credit96")) mode = 38;
         if (!strcmp(argv[3],"half8")) mode = 39;
-        if (!strcmp(argv[3],"half96")) mode = 40;
+        if (!strcmp(argv[3],"integrity")) plan.integrity = 1;
+        if (plan.integrity || !strcmp(argv[3],"half96")) mode = 40;
         for (size_t i=0; i<sizeof modes/sizeof *modes; ++i) if (!strcmp(argv[3],modes[i])) mode = (int)i+2;
         if (!mode) return 2;
     }
