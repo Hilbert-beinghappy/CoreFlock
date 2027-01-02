@@ -785,3 +785,9 @@ Each paired row follows the reference window fields, then gives nearest-rank p50
 Modes `touch-a` and `touch-b` exercise one receiver at a time. A local thread writes and then verifies a single byte per 4 KiB page across a separate 16 MiB region of the locked arena. The timer covers the writes only. Both conditions use the same thread setup. The quiet sample runs before requesting data. The loaded sample must start after receipt of the first 4 KiB and finish before the remaining bytes of the 2 MiB transfer have arrived. The receiver checks all payload bytes. One warmup pair precedes 100 alternating pairs. Each row records the sample number, quiet time, loaded time and receive interval in ns. The summary reports both 95th order statistics, both maxima and whether the increase fits the larger of 5 ms and 10% of quiet p95.
 
 A timing failure invalidates the run. An observed threshold miss is retained as a result. These samples measure the selected operation inside the guest, without measuring desktop interaction or memory reuse by the host.
+
+### Dedicated guest return control
+
+The offline `--host-return` mode checks the exact 3,136 MiB locked mapping and scans its 802,816 pages. It waits for a single release byte (ASCII R) on standard input. It acknowledges the stop, clears the region, checks a byte per page, unlocks and verifies removal. EOF or an unexpected byte fails the trial after cleanup.
+
+For the separate host observation, compare the specific guest working set and available host RAM against their pre-request values. Require three consecutive samples showing at least 3 GiB returned by both measures before testing local writes. An exit qualifies only for the disposable guest. Host memory availability alone cannot identify original physical pages.

@@ -467,8 +467,39 @@ static int stalled(void)
 }
 
 int main(int argc, char **argv);
+/* One disposable, offline worker. Only a one-byte release request is accepted. */
+static int host_return_trial(void)
+{
+    const size_t len = 3288334336ULL;
+    struct rlimit lim;
+    if (sysconf(_SC_PAGESIZE) != 4096 || getrlimit(RLIMIT_MEMLOCK,&lim) ||
+        lim.rlim_cur != len || lim.rlim_max != len || locked_bytes()) return 1;
+    unsigned char *p = mmap(NULL,len,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+    if (p == MAP_FAILED) return 1;
+    const uintptr_t base = (uintptr_t)p;
+    int ok = !madvise(p,len,MADV_DONTDUMP) && !madvise(p,len,MADV_NOHUGEPAGE) &&
+        !madvise(p,len,MADV_DONTFORK);
+    for (unsigned i=0; ok && i<4; ++i)
+        ok = cf_touch(p+i*822083584ULL,200704,90) == 200704;
+    const int pinned = ok && !mlock(p,len);
+    unsigned char command = 0;
+    ok = pinned && pool_snapshot(4,base,1,0) && scan_pool(1536,p,0) &&
+        puts("HOST_READY") >= 0 && !fflush(stdout) && read(0,&command,1) == 1 &&
+        host_release_command(locked_bytes(),1,command);
+    if (ok) ok = puts("HOST_STOP") >= 0 && !fflush(stdout);
+    if (pinned) {
+        explicit_bzero(p,len);
+        for (size_t i=0; i<len; i+=4096)
+            if (((volatile unsigned char *)p)[i]) ok = 0;
+        if (munlock(p,len)) ok = 0;
+    }
+    if (munmap(p,len) || !pool_snapshot(4,base,1,1)) return 1;
+    return !ok || puts("HOST_UNLOCKED") < 0 || fflush(stdout);
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1],"--host-return")) return host_return_trial();
     if (signal(SIGPIPE,SIG_IGN) == SIG_ERR) return 2;
     if (argc == 2 && !strcmp(argv[1],"--route-test")) return route_check();
     if (argc == 2 && !strcmp(argv[1],"--samples")) report_samples = 1;

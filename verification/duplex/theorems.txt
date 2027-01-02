@@ -513,3 +513,8 @@ LocalTouch.rank
 LocalTouch.address
 LocalTouch.complete
 LocalTouch.traffic
+HostReturn.exact
+HostReturn.both
+HostReturn.three
+HostReturn.sizes
+HostReturn.segment
